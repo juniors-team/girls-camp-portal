@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-sans: var(--font-body);
+}
+
+/* Brand palette — placeholders until brand team locks. Phase 6 will replace. */
+:root {
+  --color-bg: #fafaf7;        /* warm cream */
+  --color-fg: #1c1917;        /* soft charcoal */
+  --color-primary: #d97757;   /* coral */
+  --color-accent-1: #e8c4d8;  /* lavender pink */
+  --color-accent-2: #f5d27e;  /* warm gold */
+  --color-surface: #ffffff;
+  --color-muted: #78716c;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+/* Utility: display font for headings */
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+  font-feature-settings: "ss01";
+}
