@@ -1,25 +1,25 @@
 "use client";
 
 import { useActionState } from "react";
-import { loginGirl, type LoginResult } from "@/lib/auth-actions";
+import { submitSquadName, type LoginResult } from "@/lib/auth-actions";
 import { PillButton } from "@/components/pill-button";
 
 const CAMP_NAME = process.env.NEXT_PUBLIC_CAMP_NAME || "Founders Club";
 
 export default function GirlLogin() {
   const [state, formAction, pending] = useActionState<LoginResult | null, FormData>(
-    loginGirl,
+    submitSquadName,
     null
   );
 
-  // Split the camp name to italicize the final word.
+  // Italicize the final word of the camp name as a coral accent.
   const nameParts = CAMP_NAME.split(" ");
   const primary = nameParts.slice(0, -1).join(" ");
   const accent = nameParts[nameParts.length - 1];
 
   return (
     <main className="min-h-dvh flex items-center justify-center bg-[var(--pink-soft)] p-4 relative overflow-hidden">
-      {/* Decorative circles behind card — sticker-pack energy */}
+      {/* Decorative circles behind card */}
       <span
         aria-hidden
         className="pointer-events-none absolute -top-10 -right-10 size-[180px] rounded-full bg-[var(--yellow)] opacity-60"
@@ -45,30 +45,30 @@ export default function GirlLogin() {
         </h1>
 
         <p className="mt-3 text-center text-sm text-[var(--brown)]">
-          Hey founder. Type your ID to start.
+          Hey founder. What squad are you in?
         </p>
 
         <form action={formAction} className="mt-8 space-y-4">
           <div>
             <label
-              htmlFor="displayId"
+              htmlFor="squadName"
               className="block mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--brown)]"
             >
-              Your ID
+              Your squad
             </label>
             <input
-              id="displayId"
-              name="displayId"
+              id="squadName"
+              name="squadName"
               type="text"
-              inputMode="numeric"
               required
-              placeholder="045"
+              placeholder="Amber"
               autoComplete="off"
+              autoCapitalize="words"
               autoFocus
-              className="w-full bg-white border-2 border-[var(--charcoal)] rounded-[14px] px-4 py-4 text-center text-[22px] font-semibold tracking-[0.08em] text-[var(--charcoal)] placeholder:text-[var(--charcoal)]/30 outline-none focus:ring-2 focus:ring-[var(--coral)]"
+              className="w-full bg-white border-2 border-[var(--charcoal)] rounded-[14px] px-4 py-4 text-center text-[22px] font-medium tracking-[0.04em] text-[var(--charcoal)] placeholder:text-[var(--charcoal)]/30 outline-none focus:ring-2 focus:ring-[var(--coral)]"
             />
             <p className="mt-2 text-xs text-[var(--brown)]">
-              Your ID is on your squad card. 1-3 digits.
+              Your squad name is on your card. Then you&apos;ll tap your name.
             </p>
           </div>
 
@@ -83,7 +83,7 @@ export default function GirlLogin() {
             size="lg"
             className="w-full"
           >
-            {pending ? "Letting you in..." : "Let's go →"}
+            {pending ? "Finding your squad..." : "Next →"}
           </PillButton>
         </form>
 

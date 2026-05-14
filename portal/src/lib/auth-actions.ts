@@ -6,12 +6,18 @@ import { createSession, destroySession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-const girlLoginSchema = z.object({
-  displayId: z
+const squadSubmitSchema = z.object({
+  squadName: z
     .string()
     .trim()
-    .regex(/^\d{1,10}$/, "ID must be 1-10 digits")
-    .transform((s) => parseInt(s, 10)),
+    .min(2)
+    .max(40)
+    .regex(/^[a-zA-Z][a-zA-Z\s-]*$/, "Letters only")
+    .transform((s) => s.trim()),
+});
+
+const girlSelectSchema = z.object({
+  girlId: z.string().cuid(),
 });
 
 const adminLoginSchema = z.object({
@@ -21,25 +27,69 @@ const adminLoginSchema = z.object({
 
 export type LoginResult = { error: string } | { ok: true };
 
-export async function loginGirl(
+/**
+ * Step 1 of the girl login flow: she types her squad's name (e.g., "Amber").
+ * On success we redirect to /login/select?squad=Amber where she'll tap her
+ * name from the squad's roster.
+ */
+export async function submitSquadName(
   _prev: LoginResult | null,
   formData: FormData
 ): Promise<LoginResult> {
-  const parsed = girlLoginSchema.safeParse({
-    displayId: formData.get("displayId"),
+  const parsed = squadSubmitSchema.safeParse({
+    squadName: formData.get("squadName"),
   });
   if (!parsed.success) {
-    return { error: "ID must be a number." };
+    return { error: "Squad name should only contain letters." };
   }
 
-  const girl = await prisma.girl.findUnique({
-    where: { displayId: parsed.data.displayId },
-    include: {
-      slot: { include: { squad: true } },
-      period: true,
+  // Squads are stored canonically capitalized: "Amber", "Coral", "Mauve", etc.
+  // Resolve case-insensitively for friendliness.
+  const squads = await prisma.squad.findMany();
+  const match = squads.find(
+    (s) => s.name.toLowerCase() === parsed.data.squadName.toLowerCase()
+  );
+  if (!match) return { error: "Squad not found. Check the spelling." };
+
+  const activePeriod = await prisma.campPeriod.findFirst({
+    where: { isActive: true },
+  });
+  if (!activePeriod) {
+    return { error: "No active camp period. Ask your squad lead." };
+  }
+
+  const girlCount = await prisma.girl.count({
+    where: {
+      slot: { squadId: match.id },
+      periodId: activePeriod.id,
     },
   });
-  if (!girl) return { error: "ID not found." };
+  if (girlCount === 0) {
+    return { error: `${match.name} has no girls in this period.` };
+  }
+
+  redirect(`/login/select?squad=${encodeURIComponent(match.name)}`);
+}
+
+/**
+ * Step 2 of the girl login flow: she tapped her name (or rather, the form
+ * button carrying her girlId). Create her session and send her to the
+ * dashboard.
+ */
+export async function selectGirl(
+  _prev: LoginResult | null,
+  formData: FormData
+): Promise<LoginResult> {
+  const parsed = girlSelectSchema.safeParse({
+    girlId: formData.get("girlId"),
+  });
+  if (!parsed.success) return { error: "Couldn't read your pick. Try again." };
+
+  const girl = await prisma.girl.findUnique({
+    where: { id: parsed.data.girlId },
+    include: { period: true },
+  });
+  if (!girl) return { error: "That girl is no longer on the roster." };
 
   await createSession({
     userType: "girl",
