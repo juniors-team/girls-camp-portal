@@ -11,6 +11,24 @@
 
 Phases 0-3 of the portal are built, committed, and pushed to `main`. Local dev runs fine. **Vercel production deploy is failing** — likely a webhook/cache issue, not a code issue. Need to (1) get the Vercel deploy green, (2) plan the DB swap to Turso (SQLite-compat hosted), (3) move to Phase 4: the reusable Prompt Builder pattern.
 
+## ⚡ NEW (May 14, 2026) — plan changes Sarah landed
+
+### Change 1 — Login is by Girl ID, not slot code
+
+- Girls now log in with their unique **Girl `displayId`** (auto-incrementing integer, e.g. `045`), not by typing `AMBER-01`.
+- Schema change needed on `Girl` model: add `displayId Int @unique @default(autoincrement())`.
+- Update `src/lib/auth-actions.ts` → `loginGirl` to look up `Girl` by `displayId` directly, not via `Slot.memberCode + active period`.
+- Update `src/app/(auth)/login/page.tsx` — input now accepts a number (e.g. `045`), label "Your ID", placeholder "045". Input type still text (preserve leading zeros).
+- The Slot relationship STAYS — used post-login to display her identity (`AMBER-01 · Layan`) and for admin grouping. Slots are still permanent. Periods are still permanent.
+- Why this matters: archives Sarah's ID `001` when Period 1 ends; Hanan joins Period 2 with new ID `045`, inherits the AMBER-01 slot, sees only her own data. Sarah's data stays in DB forever, retrievable by her old ID.
+
+### Change 2 — Visual direction pivoted
+
+- The minimalist Anthropic-style mockup I built first was too quiet. Sarah pulled inspo from Rayo / Fika / Candles / Monsters Art Studio — chunky, saturated, layered color blocks, big serif with italic accents, offset shadows.
+- New tokens in `content/DESIGN.md` (heavy update coming after this handoff).
+- Standalone visual reference: `mockup-v2.html` at the project root — open in any browser.
+- Key visual idioms: 2px charcoal borders, `box-shadow: 4px 4px 0 var(--charcoal)` offset shadow, Fraunces with italic for accent words, multi-color page sections (not all-white), chunky 100px-radius pill buttons.
+
 ---
 
 ## State of repository
@@ -282,10 +300,13 @@ Once that passes, Phase 5 (Day 1 full Idea Funnel) is mostly wiring up the actua
 
 ## Immediate next actions for Claude Code
 
-1. ✅ Read `CLAUDE.md`, `BRIEF.md`, `TIMELINE.md`, `content/RAYDA_VOICE.md`, this HANDOFF.md
-2. ✅ Push the empty commit to unstick Vercel (commands in "What to try" §1)
-3. ⏳ Watch Vercel deploy. If it goes green, share the production URL with Sarah and confirm `/login` page renders.
-4. ⏳ Plan Phase 4 file structure (the prompt-builder layout above is a starting point — refine if you see issues). Show plan, wait for Sarah's approval before writing code.
-5. ⏳ Set Turso swap as a follow-up task — not blocking Phase 4 dev.
+1. ✅ Read `CLAUDE.md`, `BRIEF.md`, `TIMELINE.md`, `content/RAYDA_VOICE.md`, `content/DESIGN.md`, `mockup-v2.html` (open in browser), and this HANDOFF.md
+2. ⏳ **Schema migration: Girl displayId** — add `displayId Int @unique @default(autoincrement())` to Girl model, regenerate migration, update seed to log the displayIds for test girls
+3. ⏳ **Auth refactor** — `loginGirl` server action looks up by `displayId` not memberCode. Update login form input (label/placeholder change).
+4. ⏳ **Push the empty commit to unstick Vercel** (commands in "What to try" §1) — or include the schema/auth changes in the same commit if simpler
+5. ⏳ Watch Vercel deploy. If it goes green, share the production URL with Sarah and confirm `/login` page renders.
+6. ⏳ **Visual refresh in code** — pull tokens from `content/DESIGN.md` (refreshed) and `mockup-v2.html`. Update `globals.css` with the new palette. Restyle login + dashboard to match the v2 chunky+layered aesthetic. This is a one-pass restyle BEFORE Phase 4 starts — getting the visual language locked early means Phase 4 components inherit it.
+7. ⏳ Plan Phase 4 file structure (the prompt-builder layout in this doc is a starting point — refine if you see issues). Show plan, wait for Sarah's approval before writing code.
+8. ⏳ Set Turso swap as a follow-up task — not blocking Phase 4 dev.
 
 That's it. Welcome to the project.

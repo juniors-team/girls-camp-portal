@@ -7,10 +7,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 const girlLoginSchema = z.object({
-  memberCode: z
+  displayId: z
     .string()
-    .min(4)
-    .transform((s) => s.trim().toUpperCase()),
+    .trim()
+    .regex(/^\d{1,10}$/, "ID must be 1-10 digits")
+    .transform((s) => parseInt(s, 10)),
 });
 
 const adminLoginSchema = z.object({
@@ -25,32 +26,26 @@ export async function loginGirl(
   formData: FormData
 ): Promise<LoginResult> {
   const parsed = girlLoginSchema.safeParse({
-    memberCode: formData.get("memberCode"),
+    displayId: formData.get("displayId"),
   });
   if (!parsed.success) {
-    return { error: "Check your code format." };
-  }
-
-  const slot = await prisma.slot.findUnique({
-    where: { memberCode: parsed.data.memberCode },
-  });
-  if (!slot) return { error: "Code not found." };
-
-  const activePeriod = await prisma.campPeriod.findFirst({
-    where: { isActive: true },
-  });
-  if (!activePeriod) {
-    return { error: "No active camp period. Ask your squad lead." };
+    return { error: "ID must be a number." };
   }
 
   const girl = await prisma.girl.findUnique({
-    where: {
-      slotId_periodId: { slotId: slot.id, periodId: activePeriod.id },
+    where: { displayId: parsed.data.displayId },
+    include: {
+      slot: { include: { squad: true } },
+      period: true,
     },
   });
-  if (!girl) return { error: "Code not assigned this period." };
+  if (!girl) return { error: "ID not found." };
 
-  await createSession({ userType: "girl", userId: girl.id });
+  await createSession({
+    userType: "girl",
+    userId: girl.id,
+    archived: !girl.period.isActive,
+  });
   redirect("/dashboard");
 }
 

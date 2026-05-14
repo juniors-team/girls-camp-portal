@@ -16,28 +16,31 @@ export default function GirlLogin() {
           {process.env.NEXT_PUBLIC_CAMP_NAME || "Founders Club"}
         </h1>
         <p className="text-stone-500 mt-1">
-          Hey founder. Type the code on your card.
+          Hey founder. Type your ID to start.
         </p>
 
         <form action={formAction} className="mt-8 space-y-4">
           <div>
             <label
-              htmlFor="memberCode"
+              htmlFor="displayId"
               className="block text-sm font-medium text-stone-700 mb-1"
             >
-              Squad code
+              Your ID
             </label>
             <input
-              id="memberCode"
-              name="memberCode"
+              id="displayId"
+              name="displayId"
               type="text"
+              inputMode="numeric"
               required
-              placeholder="AMBER-01"
+              placeholder="045"
               autoComplete="off"
-              autoCapitalize="characters"
               autoFocus
-              className="w-full rounded-lg border border-stone-300 px-3 py-3 text-base uppercase tracking-wider text-center focus:border-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
+              className="w-full rounded-lg border border-stone-300 px-3 py-3 text-lg tracking-wider text-center focus:border-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
             />
+            <p className="mt-1 text-xs text-stone-500">
+              Your ID is on your squad card. 1-3 digits.
+            </p>
           </div>
 
           {state && "error" in state && (

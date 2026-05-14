@@ -65,11 +65,21 @@ async function main() {
   });
   console.log(`  ✓ Active period: ${period.name}`);
 
-  // 4. Test Girls — one per slot, no PIN
+  // 4. Test Girls — one per slot, no PIN. Deterministic order so displayIds
+  // line up with slots: AMBER-01 → 1, AMBER-02 → 2, ..., SAND-08 → 48.
+  const squadOrder: string[] = SQUAD_CONFIGS.map((c) => c.name);
   const allSlots = await prisma.slot.findMany({ include: { squad: true } });
+  allSlots.sort((a, b) => {
+    const aIdx = squadOrder.indexOf(a.squad.name);
+    const bIdx = squadOrder.indexOf(b.squad.name);
+    if (aIdx !== bIdx) return aIdx - bIdx;
+    return a.position - b.position;
+  });
+  let nextDisplayId = 1;
   for (const slot of allSlots) {
     await prisma.girl.create({
       data: {
+        displayId: nextDisplayId++,
         slotId: slot.id,
         periodId: period.id,
         firstName: `Test${slot.squad.name}${slot.position}`,
@@ -80,9 +90,20 @@ async function main() {
   }
   console.log(`  ✓ ${allSlots.length} test girls created`);
 
+  // 5. Print the assigned displayIds so we know which girl is which.
+  const seededGirls = await prisma.girl.findMany({
+    include: { slot: true },
+    orderBy: { displayId: "asc" },
+  });
   console.log("");
-  console.log("Done. Login with just a squad code:");
-  console.log("  Code: AMBER-01");
+  console.log("Test logins (login with the ID number, no PIN):");
+  console.log("  displayId | memberCode | firstName");
+  console.log("  ----------+------------+-----------------");
+  for (const g of seededGirls) {
+    console.log(
+      `  ${String(g.displayId).padStart(9)} | ${g.slot.memberCode.padEnd(10)} | ${g.firstName}`
+    );
+  }
   console.log("");
   console.log(`  Admin email:    ${process.env.ADMIN_EMAIL || "admin@coded.kw"}`);
   console.log(`  Admin password: ${process.env.ADMIN_PASSWORD_DEFAULT || "ChangeMe123!"}`);

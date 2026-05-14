@@ -44,7 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div>
             <h1 className="font-display text-xl font-semibold">{CAMP_NAME}</h1>
             <p className="text-xs text-stone-500">
-              {girl.firstName} · {girl.slot.squad.name} squad · {girl.slot.memberCode}
+              ID {String(girl.displayId).padStart(3, "0")} · {girl.slot.memberCode} · {girl.firstName}
             </p>
           </div>
           <LogoutButton />

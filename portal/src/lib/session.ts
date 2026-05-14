@@ -8,6 +8,9 @@ export type SessionPayload = {
   userType: "girl" | "admin";
   userId: string;
   role?: string;
+  // Set when a girl logs in during an inactive (archived) period. Used to
+  // surface a read-only banner later — for now just carried in the session.
+  archived?: boolean;
 };
 
 export async function createSession(payload: SessionPayload) {

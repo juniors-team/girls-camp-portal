@@ -35,9 +35,18 @@ BRIEF = the "what and why." BUILD = the "how." TIMELINE = the "when." RAYDA_VOIC
 - `Squad` (permanent: Amber, Coral, Rose, Sky, Mint, Sand) → `Slot` (permanent seats, memberCode = `AMBER-01`-`AMBER-08`, 48 total) → `CampPeriod` (`isActive` flag, only one active) → `Girl` (per slot per period)
 - Login codes recycle across periods; old girls + work archive intact.
 
-### Login simplification
-- Girls log in with **just the squad code** — no PIN. Cards distribute codes physically.
-- Admins still use email + password (bcrypt).
+### Login simplification — UPDATED May 14, 2026
+- Girls log in with **just their unique Girl ID** (a sequential integer, e.g. `045`). No PIN.
+- The Girl's `displayId` is auto-incrementing across the entire camp lifetime — every new registration gets a fresh ID, never reused.
+- After login, the system shows her slot identity (`AMBER-01`) and squad as her display name.
+- **Why ID-based login (not slot-based):** lets us archive Sarah (ID `001`, slot `AMBER-01`) when Period 1 ends, then onboard Hanan (ID `045`, also slot `AMBER-01`) for Period 2. Hanan logs in with `045`, sees her own brand kit in the AMBER-01 seat. Sarah's data stays in the DB forever, retrievable by her old ID.
+- Cards distribute the ID + slot label physically (e.g., printed: "ID 045 · AMBER-01 · Layan").
+- Admins still use email + password (bcrypt) — unchanged.
+
+### Schema implication (still to land in code)
+- Add `displayId Int @unique @default(autoincrement())` to the `Girl` model.
+- Login resolves by `displayId`, not by walking `Slot.memberCode + activePeriod`.
+- Slot relation on Girl stays — used for displaying her identity post-login + admin grouping.
 
 ### Rayda Founder Bot
 - Name locked. Arabic for "female pioneer."
@@ -87,6 +96,7 @@ BRIEF = the "what and why." BUILD = the "how." TIMELINE = the "when." RAYDA_VOIC
 ## Core design principles
 
 - Users are girls 8–13. Visual vibe is **modern Gen-Alpha aesthetic** — editorial structure + playful color + premium-cute. Never babyish, never generic-SaaS.
+- **Visual direction v2 (May 14):** saturated layered color blocks (cream + coral + pink + sky blue + mint + yellow), chunky cards with 2px charcoal borders and offset shadows (`box-shadow: 4px 4px 0 var(--charcoal)`), Fraunces serif for headings (with italic accents), Inter for body. Reference inspo: Rayo / Fika / Candles / Monsters-Art-Studio (Pinterest mood). NOT the muted Anthropic-style minimalism — go louder, more layered, more sticker energy. See `content/DESIGN.md` for full tokens and `mockup-v2.html` at project root for the visual reference (open in browser).
 - **Rayda** is one named character across all 9 days. Warm older-sister voice (18-22 yrs to a 10-yr-old). Reference `content/RAYDA_VOICE.md` before writing any bot copy.
 - **Manual paste AI flow** — portal builds the perfect prompt, girl pastes into Gemini/Pollinations/Higgsfield, uploads result back.
 - **Reusable Prompt Builder pattern** powers Days 1, 2, 4, 6, 7. Build once, configure per day.

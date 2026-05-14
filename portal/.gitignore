@@ -34,7 +34,10 @@ yarn-error.log*
 .env*
 !.env.example
 
-# Prisma local DB
+# Prisma local DB (libSQL + Prisma 7 resolve `file:./dev.db` from cwd,
+# so the file lives at portal/ root in practice — cover both patterns)
+dev.db
+dev.db-journal
 prisma/dev.db
 prisma/dev.db-journal
 prisma/migrations/migration_lock.toml

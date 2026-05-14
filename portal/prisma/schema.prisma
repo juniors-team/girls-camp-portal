@@ -45,6 +45,12 @@ model CampPeriod {
 // Per-period: this girl occupies this slot during this period.
 model Girl {
   id           String   @id @default(cuid())
+  // Login identity. Unique across the entire camp lifetime.
+  // Once assigned to a girl, never reused — old girls remain retrievable by their ID.
+  // Note: SQLite doesn't allow autoincrement on non-id fields, so callers must
+  // assign explicitly. Seed assigns 1..N. Future admin CSV import computes
+  // MAX(displayId)+1 to extend the sequence.
+  displayId    Int      @unique
   slotId       String
   slot         Slot     @relation(fields: [slotId], references: [id])
   periodId     String
