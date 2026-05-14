@@ -1,0 +1,434 @@
+/* ============================================================
+   Entry — Squad Code + Pick Your Name
+   Two-step pre-Welcome flow. Shared chrome.
+   All classes prefixed `entry-`, `code-`, `name-`, `roster-`
+   to avoid collision with tracker.css.
+   ============================================================ */
+
+.entry-shell {
+  min-height: 100vh;
+  background: var(--cream);
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* ---------- corner decor (dots in each corner) ---------- */
+.entry-corner {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  z-index: 0;
+}
+.entry-corner.tl { top: 20px; left: 20px; }
+.entry-corner.tr { top: 20px; right: 20px; }
+.entry-corner.bl { bottom: 20px; left: 20px; }
+.entry-corner.br { bottom: 20px; right: 20px; }
+.entry-corner .dot {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  border: var(--wire-border);
+}
+.entry-corner .dot.dot-y { background: var(--yellow);    }
+.entry-corner .dot.dot-p { background: var(--pink-hot);  }
+.entry-corner .dot.dot-m { background: var(--mint);      }
+.entry-corner .dot.dot-c { background: var(--coral);     }
+
+/* ============================================================
+   SQUAD CODE PAGE
+   ============================================================ */
+
+.entry-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 520px;
+  background: var(--white);
+  border: var(--wire-border);
+  border-radius: 28px;
+  box-shadow: var(--wire-shadow-strong);
+  padding: 26px 28px 22px;
+  text-align: center;
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+.entry-card.is-out {
+  opacity: 0;
+  transform: translateY(-12px) scale(0.98);
+}
+
+.entry-wordmark {
+  font-family: var(--wire-serif);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  margin: 0 0 28px;
+  color: var(--charcoal);
+}
+.entry-wordmark i {
+  font-style: italic;
+  color: var(--coral);
+  font-weight: 500;
+}
+
+.entry-greet { margin-bottom: 26px; }
+.entry-pre {
+  font-family: var(--wire-body);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: var(--brown);
+  margin: 0 0 6px;
+}
+.entry-title {
+  font-family: var(--wire-serif);
+  font-size: clamp(32px, 5.5vw, 44px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.02;
+  margin: 0 0 10px;
+  color: var(--charcoal);
+}
+.entry-title i {
+  font-style: italic;
+  color: var(--coral);
+  font-weight: 500;
+}
+.entry-hint {
+  font-family: var(--wire-hand);
+  font-size: 17px;
+  color: var(--brown);
+  margin: 0;
+  line-height: 1.35;
+}
+.entry-hint b {
+  font-weight: 700;
+  background: rgba(251,216,106,0.45);
+  padding: 0 4px;
+  border-radius: 3px;
+  color: var(--charcoal);
+}
+
+/* ---------- code input ---------- */
+.entry-form {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.code-input-wrap {
+  position: relative;
+  transition: transform 80ms ease;
+}
+.code-input-wrap.is-shake {
+  animation: shake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+}
+@keyframes shake {
+  10%, 90% { transform: translate3d(-2px, 0, 0); }
+  20%, 80% { transform: translate3d(4px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+  40%, 60% { transform: translate3d(6px, 0, 0); }
+}
+.code-input {
+  width: 100%;
+  appearance: none;
+  border: var(--wire-border);
+  border-radius: 14px;
+  background: var(--cream-deep);
+  padding: 18px 18px 18px;
+  font-family: "JetBrains Mono", "Courier New", monospace;
+  font-size: clamp(28px, 5vw, 38px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--charcoal);
+  text-align: center;
+  box-shadow: var(--wire-shadow);
+  outline: none;
+  transition: box-shadow 160ms ease, transform 160ms ease;
+}
+.code-input::placeholder { color: rgba(42,36,34,0.28); }
+.code-input:focus {
+  box-shadow: var(--wire-shadow-strong);
+  transform: translate(-1px,-1px);
+}
+
+.entry-cta {
+  appearance: none;
+  background: var(--coral);
+  color: var(--cream);
+  border: var(--wire-border);
+  border-radius: 100px;
+  padding: 14px 24px 15px;
+  box-shadow: var(--wire-shadow);
+  font-family: var(--wire-body);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.entry-cta:hover:not(:disabled) {
+  transform: translate(-2px,-2px);
+  box-shadow: var(--wire-shadow-strong);
+}
+.entry-cta:active:not(:disabled) {
+  transform: translate(2px,2px);
+  box-shadow: 1px 1px 0 var(--charcoal);
+}
+.entry-cta:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: var(--white);
+  color: var(--charcoal);
+}
+.entry-cta .arrow {
+  font-family: var(--wire-serif);
+  font-style: italic;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.entry-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--wire-hand);
+  font-size: 14px;
+  color: var(--brown);
+  flex-wrap: wrap;
+}
+.entry-eg {
+  appearance: none;
+  background: transparent;
+  border: none;
+  font-family: var(--wire-hand);
+  font-size: 14px;
+  color: var(--coral);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 0;
+}
+.entry-meta-sep { opacity: 0.5; }
+
+/* ============================================================
+   PICK YOUR NAME PAGE
+   ============================================================ */
+
+.roster-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 680px;
+  background: var(--white);
+  border: var(--wire-border);
+  border-radius: 28px;
+  box-shadow: var(--wire-shadow-strong);
+  padding: 22px 22px 22px;
+}
+
+.roster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.roster-back {
+  appearance: none;
+  background: transparent;
+  border: 2px solid transparent;
+  font-family: var(--wire-body);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--brown);
+  cursor: pointer;
+  padding: 5px 10px 6px;
+  border-radius: 100px;
+}
+.roster-back:hover {
+  background: var(--cream-deep);
+  border-color: var(--charcoal);
+}
+
+.roster-squad-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: var(--wire-border);
+  border-radius: 100px;
+  padding: 5px 14px 6px;
+  background: var(--charcoal);
+  color: var(--cream);
+}
+.roster-squad-tag {
+  font-family: var(--wire-body);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  opacity: 0.75;
+}
+.roster-squad-code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--yellow);
+}
+
+.roster-greet {
+  text-align: center;
+  padding: 0 8px 14px;
+  border-bottom: 1.5px dashed rgba(42,36,34,0.25);
+  margin-bottom: 16px;
+}
+.roster-pre {
+  font-family: var(--wire-script);
+  font-style: italic;
+  font-size: 26px;
+  color: var(--coral);
+  margin: 0 0 2px;
+  line-height: 1;
+}
+.roster-pre i { font-style: italic; }
+.roster-title {
+  font-family: var(--wire-serif);
+  font-size: clamp(34px, 6vw, 52px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  margin: 0 0 6px;
+  color: var(--charcoal);
+  line-height: 1;
+}
+.roster-title i { font-style: italic; color: var(--coral); font-weight: 500; }
+.roster-sub {
+  font-family: var(--wire-hand);
+  font-size: 16px;
+  color: var(--brown);
+  margin: 0;
+}
+.roster-sub b { font-weight: 700; color: var(--charcoal); }
+
+/* ---------- roster sheet ---------- */
+.roster-sheet {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 6px 0 6px;
+  /* notebook ruled-paper feel */
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 38px,
+      rgba(42,36,34,0.06) 38px 39px
+    );
+  border-radius: 8px;
+}
+@media (min-width: 640px) {
+  .roster-sheet { grid-template-columns: 1fr 1fr 1fr; }
+}
+@media (max-width: 420px) {
+  .roster-sheet { grid-template-columns: 1fr; }
+}
+
+.name-row {
+  appearance: none;
+  background: var(--white);
+  border: var(--wire-border);
+  border-radius: 12px;
+  padding: 8px 12px 9px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  box-shadow: 2px 2px 0 var(--charcoal);
+  transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+.name-row:hover {
+  transform: translate(-2px,-2px) rotate(-0.5deg);
+  box-shadow: 4px 4px 0 var(--charcoal);
+  background: var(--cream-deep);
+}
+.name-row.is-picked {
+  background: var(--yellow);
+  transform: translate(-2px,-2px) scale(1.04);
+  box-shadow: 5px 5px 0 var(--charcoal);
+  animation: name-pick-flash 600ms ease;
+  z-index: 2;
+}
+@keyframes name-pick-flash {
+  0%   { background: var(--white); }
+  30%  { background: var(--mint); transform: scale(1.08) rotate(2deg); }
+  100% { background: var(--yellow); transform: scale(1.04) rotate(0); }
+}
+
+.name-id {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--brown);
+  background: var(--cream-deep);
+  border: 1.5px solid var(--charcoal);
+  border-radius: 100px;
+  padding: 1px 7px 2px;
+}
+.name-row.is-picked .name-id { background: var(--coral); color: var(--cream); }
+
+.name-label {
+  font-family: var(--wire-serif);
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--charcoal);
+  line-height: 1.05;
+}
+.name-row.is-picked .name-label {
+  font-style: italic;
+}
+
+.name-tick {
+  font-family: var(--wire-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 16px;
+  color: var(--brown);
+  opacity: 0.5;
+}
+.name-row.is-picked .name-tick {
+  color: var(--mint-deep);
+  opacity: 1;
+  font-size: 20px;
+}
+
+.roster-foot {
+  margin: 14px 0 0;
+  text-align: center;
+  font-family: var(--wire-hand);
+  font-size: 14px;
+  color: var(--brown);
+}
+.roster-foot i {
+  font-family: var(--wire-serif);
+  font-style: italic;
+  color: var(--coral);
+  font-weight: 500;
+}
+
+@media (max-width: 520px) {
+  .roster-card { padding: 18px 16px; }
+  .entry-card  { padding: 22px 20px 18px; }
+}

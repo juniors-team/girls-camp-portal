@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { selectGirl, type LoginResult } from "@/lib/auth-actions";
+import "../entry.css";
 
 type GirlCard = {
   id: string;
@@ -16,56 +17,111 @@ type Props = {
 };
 
 /**
- * Client picker — one form, one submit button per girl. The button's
- * name/value pair (`girlId={girl.id}`) is what the server action reads.
+ * Pick Your Name — roster of ~15 girls for the squad on screen 1.
+ * Each name is a form submit button carrying the girl's id.
  */
-export function GirlPicker({ girls }: Props) {
+export function GirlPicker({ girls, squadName }: Props) {
   const [state, formAction, pending] = useActionState<LoginResult | null, FormData>(
     selectGirl,
     null
   );
+  // Local state to flash the picked card immediately on tap, before the
+  // server action returns.
+  const [pickedId, setPickedId] = useState<string | null>(null);
 
   return (
-    <form action={formAction}>
-      {state && "error" in state && (
-        <p className="mb-4 text-center text-sm font-medium text-[var(--coral-dark)]">
-          {state.error}
-        </p>
-      )}
-
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-        {girls.map((g) => (
-          <button
-            key={g.id}
-            type="submit"
-            name="girlId"
-            value={g.id}
-            disabled={pending}
-            aria-label={`Log in as ${g.firstName}`}
-            className={[
-              "group relative",
-              "bg-white border-2 border-[var(--charcoal)] rounded-2xl",
-              "p-4 text-left cursor-pointer",
-              "shadow-[3px_3px_0_var(--charcoal)]",
-              "transition-all duration-150",
-              "hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[5px_5px_0_var(--charcoal)]",
-              "active:translate-x-0 active:translate-y-0 active:shadow-[2px_2px_0_var(--charcoal)]",
-              "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0",
-              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--coral)]",
-            ].join(" ")}
-          >
-            <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--coral)]">
-              ID {String(g.displayId).padStart(3, "0")}
-            </span>
-            <span className="block font-display text-xl font-medium leading-tight mt-0.5 text-[var(--charcoal)]">
-              {g.firstName}
-            </span>
-            <span className="block text-xs text-[var(--brown)] mt-0.5">
-              Age {g.age}
-            </span>
-          </button>
-        ))}
+    <div className="entry-shell">
+      {/* Corner decorations — match Squad Code */}
+      <div className="entry-corner tl">
+        <span className="dot dot-y" />
+        <span className="dot dot-p" />
       </div>
-    </form>
+      <div className="entry-corner tr">
+        <span className="dot dot-m" />
+      </div>
+      <div className="entry-corner bl">
+        <span className="dot dot-c" />
+      </div>
+      <div className="entry-corner br">
+        <span className="dot dot-y" />
+        <span className="dot dot-m" />
+      </div>
+
+      <div className="roster-card">
+        {/* Header — back link + squad pill */}
+        <div className="roster-head">
+          <a className="roster-back" href="/login">
+            ← change squad
+          </a>
+          <div className="roster-squad-pill">
+            <span className="roster-squad-tag">your squad</span>
+            <span className="roster-squad-code">{squadName.toUpperCase()}</span>
+          </div>
+        </div>
+
+        {/* Greeting */}
+        <div className="roster-greet">
+          <p className="roster-pre">
+            Squad <i>{squadName.toLowerCase()}</i>
+          </p>
+          <h1 className="roster-title">
+            Find your <i>name</i>.
+          </h1>
+          <p className="roster-sub">
+            <b>
+              {girls.length} founder{girls.length === 1 ? "" : "s"}
+            </b>{" "}
+            on this squad. Tap yours.
+          </p>
+        </div>
+
+        {state && "error" in state && (
+          <p
+            role="alert"
+            style={{
+              fontFamily: "var(--font-hand)",
+              fontSize: 14,
+              color: "var(--coral-dark)",
+              textAlign: "center",
+              margin: "0 0 12px",
+            }}
+          >
+            {state.error}
+          </p>
+        )}
+
+        {/* Roster sheet */}
+        <form action={formAction} className="roster-sheet" role="list">
+          {girls.map((g) => {
+            const isPicked = pickedId === g.id;
+            return (
+              <button
+                key={g.id}
+                type="submit"
+                name="girlId"
+                value={g.id}
+                role="listitem"
+                disabled={pending}
+                onClick={() => setPickedId(g.id)}
+                className={`name-row ${isPicked ? "is-picked" : ""}`}
+                aria-label={`Log in as ${g.firstName}`}
+              >
+                <span className="name-id">
+                  {String(g.displayId).padStart(3, "0")}
+                </span>
+                <span className="name-label">{g.firstName}</span>
+                <span className="name-tick" aria-hidden>
+                  {isPicked ? "✓" : "→"}
+                </span>
+              </button>
+            );
+          })}
+        </form>
+
+        <p className="roster-foot">
+          Not here? Tell your <i>squad lead</i> — they&apos;ll add you in 30 seconds.
+        </p>
+      </div>
+    </div>
   );
 }

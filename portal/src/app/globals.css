@@ -1,9 +1,13 @@
 @import "tailwindcss";
 
-/* v2 design tokens — see content/DESIGN.md "v2 OVERRIDES" + mockup-v2.html */
+/* v2 design tokens — see content/DESIGN.md "v2 OVERRIDES" + mockup-v2.html.
+   Handwritten font tokens added 2026-05-14 from design_handoff_girls_camp_portal/. */
 @theme inline {
   --font-display: var(--font-display);
   --font-body: var(--font-body);
+  --font-hand: var(--font-hand);
+  --font-script: var(--font-script);
+  --font-mono: var(--font-mono);
   --font-sans: var(--font-body);
 
   /* Base */
@@ -49,6 +53,18 @@
   --shadow-offset: 4px 4px 0 var(--charcoal);
   --shadow-strong: 6px 6px 0 var(--charcoal);
   --shadow-soft: 3px 3px 0 var(--charcoal);
+
+  /* Aliases matching the design handoff's `--wire-*` naming so its CSS
+     blocks can be ported with minimal find/replace. */
+  --wire-border: 2px solid var(--charcoal);
+  --wire-shadow-soft: 3px 3px 0 var(--charcoal);
+  --wire-shadow: 4px 4px 0 var(--charcoal);
+  --wire-shadow-strong: 5px 5px 0 var(--charcoal);
+  --wire-hand: var(--font-hand), "Kalam", "Comic Sans MS", cursive;
+  --wire-script: var(--font-script), "Patrick Hand", cursive;
+  --wire-serif: var(--font-display), Georgia, serif;
+  --wire-body: var(--font-body), system-ui, sans-serif;
+  --wire-mono: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
 }
 
 html,

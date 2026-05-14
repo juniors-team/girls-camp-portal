@@ -1,5 +1,11 @@
 import type { Metadata } from "next";
-import { Fraunces, Inter } from "next/font/google";
+import {
+  Fraunces,
+  Inter,
+  Patrick_Hand,
+  Caveat,
+  JetBrains_Mono,
+} from "next/font/google";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -17,6 +23,30 @@ const inter = Inter({
   display: "swap",
 });
 
+// Handwritten body — used for casual narration, captions, "Rayda is talking to you" feel
+const patrickHand = Patrick_Hand({
+  variable: "--font-hand",
+  subsets: ["latin"],
+  weight: ["400"],
+  display: "swap",
+});
+
+// Display script — used sparingly for flourishes ("Ahlan", squad eyebrow)
+const caveat = Caveat({
+  variable: "--font-script",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+// Monospace — for IDs, squad codes ("AMBER", "ID 045")
+const jetBrainsMono = JetBrains_Mono({
+  variable: "--font-mono",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
 const CAMP_NAME = process.env.CAMP_NAME || "Founders Club";
 
 export const metadata: Metadata = {
@@ -28,7 +58,10 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${inter.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${fraunces.variable} ${inter.variable} ${patrickHand.variable} ${caveat.variable} ${jetBrainsMono.variable} h-full antialiased`}
+    >
       <body className="min-h-full flex flex-col">
         {children}
       </body>
