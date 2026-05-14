@@ -4,11 +4,9 @@
  * Login codes: AMBER-01 .. AMBER-08, CORAL-01 .. SAND-08 (squad code only, no PIN)
  */
 
-import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { SQUAD_CONFIGS, SLOTS_PER_SQUAD } from "../src/lib/types";
-
-const prisma = new PrismaClient();
+import { prisma } from "../src/lib/prisma";
 
 function pad2(n: number) {
   return String(n).padStart(2, "0");
