@@ -1,29 +1,77 @@
 @import "tailwindcss";
 
+/* v2 design tokens — see content/DESIGN.md "v2 OVERRIDES" + mockup-v2.html */
 @theme inline {
   --font-display: var(--font-display);
   --font-body: var(--font-body);
   --font-sans: var(--font-body);
+
+  /* Base */
+  --color-cream: #fbf5e5;
+  --color-cream-deep: #f4ead0;
+  --color-charcoal: #2a2422;
+  --color-brown: #6b4f3e;
+
+  /* Saturated colors */
+  --color-coral: #e85a47;
+  --color-coral-dark: #bc3d2c;
+  --color-pink-soft: #f8c4d4;
+  --color-pink-hot: #ed5a8c;
+  --color-pink-deep: #b8285a;
+  --color-sky: #bfdfea;
+  --color-sky-deep: #6fa3b8;
+  --color-mint: #bfe8d4;
+  --color-mint-deep: #3c8e68;
+  --color-yellow: #fbd86a;
+  --color-yellow-deep: #c29b1f;
 }
 
-/* Brand palette — placeholders until brand team locks. Phase 6 will replace. */
 :root {
-  --color-bg: #fafaf7;        /* warm cream */
-  --color-fg: #1c1917;        /* soft charcoal */
-  --color-primary: #d97757;   /* coral */
-  --color-accent-1: #e8c4d8;  /* lavender pink */
-  --color-accent-2: #f5d27e;  /* warm gold */
-  --color-surface: #ffffff;
-  --color-muted: #78716c;
+  /* Re-export tokens as plain CSS variables so they can be used inside
+     arbitrary values like box-shadow without going through Tailwind. */
+  --cream: #fbf5e5;
+  --cream-deep: #f4ead0;
+  --charcoal: #2a2422;
+  --brown: #6b4f3e;
+  --coral: #e85a47;
+  --coral-dark: #bc3d2c;
+  --pink-soft: #f8c4d4;
+  --pink-hot: #ed5a8c;
+  --pink-deep: #b8285a;
+  --sky: #bfdfea;
+  --sky-deep: #6fa3b8;
+  --mint: #bfe8d4;
+  --mint-deep: #3c8e68;
+  --yellow: #fbd86a;
+  --yellow-deep: #c29b1f;
+
+  /* Chunky offset shadows (solid, no blur) */
+  --shadow-offset: 4px 4px 0 var(--charcoal);
+  --shadow-strong: 6px 6px 0 var(--charcoal);
+  --shadow-soft: 3px 3px 0 var(--charcoal);
+}
+
+html,
+body {
+  background: var(--cream);
+  color: var(--charcoal);
 }
 
 body {
-  background: var(--color-bg);
-  color: var(--color-fg);
+  font-family: var(--font-body), -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Utility: display font for headings */
+/* Display font for headings */
 .font-display {
   font-family: var(--font-display), Georgia, serif;
-  font-feature-settings: "ss01";
+}
+
+/* Hover lift utility — translate up+left and grow the shadow.
+   Apply to buttons, cards, chips for tactile feel. */
+.hover-lift {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.hover-lift:hover {
+  transform: translate(-2px, -2px);
 }

@@ -1,6 +1,7 @@
 /**
  * Day navigation — sidebar (desktop) or drawer (mobile).
- * Days 0-9 with progress status: ✓ done · • in-progress · locked · current
+ * Days 0-9 with progress status: completed (mint) · active (charcoal) ·
+ * available (cream hover) · locked (dim).
  */
 
 import Link from "next/link";
@@ -30,48 +31,80 @@ export function getDayTitle(day: number) {
   return DAY_TITLES[day] ?? `Day ${day}`;
 }
 
+/**
+ * Per-day Rayda greeting (from content/RAYDA_VOICE.md §5).
+ * Phase 4+ may move these into a content file; inline for now.
+ */
+const DAY_GREETINGS: Record<number, string> = {
+  0: "Welcome to camp. Day 0 is your photo and your kit pickup.",
+  1: "Hey founder. Today's the day we find your spark. Let's go.",
+  2: "Your brand gets a face today. Logo, colors, the whole look.",
+  3: "Time to build your brand a place to live on the internet.",
+  4: "Your brand needs words and pictures. Today you write the words.",
+  5: "5 sentences. That's your pitch. Let's nail it.",
+  6: "Today we tell your story. Frame by frame.",
+  7: "Your ad. 15 seconds. Make people feel something.",
+  8: "Booth day. We get you ready to show the world.",
+  9: "Launch Day. You walk in a founder. You walk out a brand.",
+};
+
+export function getDayGreeting(day: number | null) {
+  if (day === null) return "Khalas — every day's done. Look at you, founder.";
+  return DAY_GREETINGS[day] ?? `Today is Day ${day}. ${getDayTitle(day)}.`;
+}
+
 export function DayNav({ days, currentDay }: { days: DayInfo[]; currentDay: number | null }) {
   return (
-    <nav className="space-y-1" aria-label="Camp days">
-      <p className="text-xs font-medium text-stone-500 uppercase tracking-wider px-2 mb-2">
-        9-Day Camp
+    <nav className="space-y-1.5" aria-label="Camp days">
+      <p className="px-2 mb-3 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--brown)]">
+        9-day camp
       </p>
       {days.map((d) => {
         const isCurrent = d.day === currentDay;
-        const href = d.status === "locked" ? "#" : `/day/${d.day}`;
+        const isDone = d.status === "completed";
+        const isLocked = d.status === "locked";
+        const href = isLocked ? "#" : `/day/${d.day}`;
+
+        const pillBase =
+          "flex items-center gap-2.5 px-3 py-2.5 rounded-xl border-2 transition";
+
+        const pillState = isCurrent
+          ? "bg-[var(--charcoal)] border-[var(--charcoal)] text-white"
+          : isDone
+          ? "bg-[var(--mint)] border-[var(--mint-deep)] text-[var(--charcoal)]"
+          : isLocked
+          ? "border-transparent opacity-40 cursor-not-allowed"
+          : "border-transparent hover:bg-white/50 text-[var(--charcoal)]";
+
+        const numBase =
+          "shrink-0 size-7 rounded-full flex items-center justify-center text-xs font-bold border-2 border-[var(--charcoal)]";
+        const numState = isCurrent
+          ? "bg-[var(--yellow)] text-[var(--charcoal)]"
+          : isDone
+          ? "bg-[var(--mint-deep)] text-white border-[var(--mint-deep)]"
+          : "bg-white/60 text-[var(--charcoal)]";
+
         return (
           <Link
             key={d.day}
             href={href}
             aria-current={isCurrent ? "page" : undefined}
-            className={[
-              "flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition",
-              isCurrent
-                ? "bg-stone-900 text-white"
-                : d.status === "locked"
-                ? "text-stone-400 cursor-not-allowed"
-                : "text-stone-700 hover:bg-stone-100",
-            ].join(" ")}
+            aria-disabled={isLocked || undefined}
+            tabIndex={isLocked ? -1 : undefined}
+            className={`${pillBase} ${pillState}`}
           >
-            <span
-              className={[
-                "size-6 rounded-full flex items-center justify-center text-xs font-medium shrink-0",
-                d.status === "completed"
-                  ? "bg-emerald-100 text-emerald-700"
-                  : d.status === "in_progress"
-                  ? "bg-amber-100 text-amber-700"
-                  : isCurrent
-                  ? "bg-white/20 text-white"
-                  : "bg-stone-100 text-stone-500",
-              ].join(" ")}
-            >
-              {d.status === "completed" ? "✓" : d.day}
+            <span className={`${numBase} ${numState}`} aria-hidden>
+              {isDone ? "✓" : d.day}
             </span>
-            <span className="flex-1">
-              <span className={`block font-medium ${isCurrent ? "text-white" : ""}`}>
+            <span className="flex-1 min-w-0">
+              <span className="block text-[13px] font-semibold leading-tight">
                 Day {d.day}
               </span>
-              <span className={`block text-xs ${isCurrent ? "text-white/70" : "text-stone-500"}`}>
+              <span
+                className={`block text-[11px] ${
+                  isCurrent ? "text-white/70" : "opacity-70"
+                }`}
+              >
                 {d.title}
               </span>
             </span>
@@ -81,5 +114,3 @@ export function DayNav({ days, currentDay }: { days: DayInfo[]; currentDay: numb
     </nav>
   );
 }
-
-export const DAY_TITLES_MAP = DAY_TITLES;

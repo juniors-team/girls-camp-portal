@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Founders Club — Mockup v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --cream: #FBF5E5;
+  --cream-deep: #F4EAD0;
+  --coral: #E85A47;
+  --coral-dark: #BC3D2C;
+  --pink-soft: #F8C4D4;
+  --pink-hot: #ED5A8C;
+  --pink-deep: #B8285A;
+  --sky: #BFDFEA;
+  --sky-deep: #6FA3B8;
+  --mint: #BFE8D4;
+  --mint-deep: #3C8E68;
+  --yellow: #FBD86A;
+  --yellow-deep: #C29B1F;
+  --charcoal: #2A2422;
+  --brown: #6B4F3E;
+  --shadow: rgba(42, 36, 34, 0.08);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  background: var(--cream);
+  color: var(--charcoal);
+  font-family: 'Inter', -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.fraunces { font-family: 'Fraunces', Georgia, serif; }
+.italic { font-style: italic; }
+
+.page { max-width: 1100px; margin: 0 auto; padding: 40px 24px 80px; }
+.section { margin-bottom: 64px; }
+.section-label {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--brown);
+  background: var(--cream-deep); padding: 6px 12px; border-radius: 100px;
+  margin-bottom: 16px;
+}
+.section-label .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--coral); }
+
+/* ============ LOGIN SCREEN ============ */
+.login-wrap { background: var(--pink-soft); border-radius: 32px; padding: 56px 40px; position: relative; overflow: hidden; }
+.login-wrap::before { content: ""; position: absolute; top: -40px; right: -40px; width: 180px; height: 180px; border-radius: 50%; background: var(--yellow); opacity: 0.6; }
+.login-wrap::after { content: ""; position: absolute; bottom: -60px; left: -30px; width: 150px; height: 150px; border-radius: 50%; background: var(--coral); opacity: 0.5; }
+.login-card {
+  background: var(--cream); border-radius: 24px; padding: 48px 36px;
+  max-width: 420px; margin: 0 auto; position: relative; z-index: 2;
+  border: 2px solid var(--charcoal);
+  box-shadow: 8px 8px 0 var(--charcoal);
+}
+.login-mascot { width: 64px; height: 64px; border-radius: 50%; background: var(--yellow); display: flex; align-items: center; justify-content: center; font-family: 'Fraunces', serif; font-size: 32px; font-weight: 600; color: var(--coral-dark); margin: 0 auto 16px; border: 2px solid var(--charcoal); }
+.login-wordmark { font-family: 'Fraunces', serif; font-size: 44px; font-weight: 500; text-align: center; line-height: 1; color: var(--charcoal); margin-bottom: 6px; letter-spacing: -0.02em; }
+.login-wordmark .accent { font-style: italic; color: var(--coral); }
+.login-sub { text-align: center; color: var(--brown); font-size: 14px; margin-bottom: 32px; }
+.login-label { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--brown); margin-bottom: 8px; display: block; }
+.login-input { width: 100%; padding: 18px; border: 2px solid var(--charcoal); border-radius: 14px; font-size: 22px; text-align: center; font-weight: 600; font-family: 'Inter', sans-serif; letter-spacing: 0.08em; background: #fff; color: var(--charcoal); }
+.login-input::placeholder { color: rgba(42,36,34,0.3); }
+.login-btn { width: 100%; padding: 18px; margin-top: 16px; background: var(--coral); color: #fff; border: 2px solid var(--charcoal); border-radius: 14px; font-size: 16px; font-weight: 600; font-family: 'Inter', sans-serif; cursor: pointer; box-shadow: 4px 4px 0 var(--charcoal); transition: all 0.15s; }
+.login-btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--charcoal); }
+.login-helper { text-align: center; font-size: 12px; color: var(--brown); margin-top: 20px; }
+.login-helper a { color: var(--coral); text-decoration: underline; font-weight: 500; }
+
+/* ============ DASHBOARD ============ */
+.dash {
+  background: var(--cream); border-radius: 28px;
+  border: 2px solid var(--charcoal);
+  overflow: hidden;
+}
+.dash-topbar { background: var(--coral); padding: 18px 28px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--charcoal); }
+.dash-wordmark { font-family: 'Fraunces', serif; font-weight: 500; font-size: 22px; color: #fff; letter-spacing: -0.01em; }
+.dash-wordmark .accent { font-style: italic; color: var(--yellow); }
+.dash-id { background: var(--cream); border: 2px solid var(--charcoal); border-radius: 100px; padding: 6px 14px; font-size: 12px; font-weight: 600; }
+.dash-id .pulse { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--mint-deep); margin-right: 6px; vertical-align: middle; }
+.dash-grid { display: grid; grid-template-columns: 240px 1fr; min-height: 540px; }
+.dash-side { background: var(--cream-deep); padding: 24px 18px; border-right: 2px solid var(--charcoal); }
+.dash-side-label { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brown); margin-bottom: 12px; padding: 0 6px; }
+.day-pill { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; margin-bottom: 6px; background: transparent; border: 2px solid transparent; cursor: pointer; }
+.day-pill:hover { background: rgba(255,255,255,0.5); }
+.day-pill.done { background: var(--mint); border: 2px solid var(--mint-deep); }
+.day-pill.active { background: var(--charcoal); border: 2px solid var(--charcoal); color: #fff; }
+.day-pill.locked { opacity: 0.4; }
+.day-num { width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,0.6); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+.day-pill.done .day-num { background: var(--mint-deep); color: #fff; }
+.day-pill.active .day-num { background: var(--yellow); color: var(--charcoal); }
+.day-info .day-name { font-size: 13px; font-weight: 600; line-height: 1.2; }
+.day-info .day-title { font-size: 11px; opacity: 0.7; }
+.day-pill.active .day-info { color: #fff; }
+
+.dash-main { padding: 28px 32px; display: flex; flex-direction: column; gap: 20px; background: var(--cream); }
+
+.rayda-row { display: flex; gap: 14px; align-items: flex-start; }
+.rayda-av { width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(135deg, var(--yellow), var(--pink-hot), var(--coral)); border: 2px solid var(--charcoal); display: flex; align-items: center; justify-content: center; font-family: 'Fraunces', serif; font-weight: 600; font-size: 24px; color: var(--charcoal); flex-shrink: 0; }
+.rayda-bubble { background: #fff; border: 2px solid var(--charcoal); border-radius: 16px; padding: 14px 18px; position: relative; flex: 1; }
+.rayda-bubble::before { content: ""; position: absolute; left: -10px; top: 18px; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-right: 12px solid var(--charcoal); }
+.rayda-bubble::after { content: ""; position: absolute; left: -7px; top: 19px; width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-right: 10px solid #fff; }
+.rayda-name { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--coral); margin-bottom: 2px; }
+.rayda-msg { font-size: 14px; color: var(--charcoal); line-height: 1.5; }
+
+.mission-card { background: var(--coral); color: #fff; border: 2px solid var(--charcoal); border-radius: 22px; padding: 28px; position: relative; overflow: hidden; box-shadow: 5px 5px 0 var(--charcoal); }
+.mission-card::after { content: ""; position: absolute; top: -20px; right: -20px; width: 140px; height: 140px; border-radius: 50%; background: var(--yellow); opacity: 0.3; }
+.mission-label { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--yellow); }
+.mission-title { font-family: 'Fraunces', serif; font-size: 36px; font-weight: 500; line-height: 1.05; margin-top: 6px; letter-spacing: -0.01em; }
+.mission-title .it { font-style: italic; color: var(--yellow); }
+.mission-sub { font-size: 14px; opacity: 0.95; margin-top: 8px; max-width: 380px; }
+.mission-btn { background: var(--cream); color: var(--charcoal); border: 2px solid var(--charcoal); border-radius: 100px; padding: 12px 22px; font-size: 14px; font-weight: 600; font-family: 'Inter', sans-serif; margin-top: 16px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 3px 3px 0 var(--charcoal); position: relative; z-index: 2; }
+
+.brand-snap { background: var(--pink-soft); border: 2px solid var(--charcoal); border-radius: 22px; padding: 22px 24px; display: flex; gap: 20px; align-items: center; box-shadow: 4px 4px 0 var(--charcoal); }
+.brand-logo { width: 72px; height: 72px; border-radius: 18px; background: var(--cream); border: 2px solid var(--charcoal); display: flex; align-items: center; justify-content: center; font-family: 'Fraunces', serif; font-size: 28px; color: var(--pink-deep); font-style: italic; flex-shrink: 0; }
+.brand-snap-label { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--pink-deep); }
+.brand-snap-name { font-family: 'Fraunces', serif; font-size: 24px; font-weight: 500; line-height: 1; margin-top: 4px; }
+.brand-snap-desc { font-size: 13px; color: var(--brown); margin-top: 4px; }
+.brand-snap-link { font-size: 12px; font-weight: 600; color: var(--pink-deep); text-decoration: underline; margin-top: 8px; display: inline-block; }
+
+.progress-row { background: var(--cream-deep); border: 2px solid var(--charcoal); border-radius: 22px; padding: 18px 22px; }
+.progress-row-label { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brown); margin-bottom: 10px; }
+.prog-bar { display: flex; gap: 4px; }
+.prog-bar > div { flex: 1; height: 10px; border-radius: 4px; background: rgba(42,36,34,0.1); border: 1px solid var(--charcoal); }
+.prog-bar > div.done { background: var(--mint-deep); }
+.prog-bar > div.now { background: var(--yellow); }
+
+/* scallop divider */
+.scallop { display: block; width: 100%; height: 24px; }
+
+/* ============ WIZARD STEP ============ */
+.wizard {
+  background: var(--sky); border-radius: 28px; padding: 32px 36px;
+  border: 2px solid var(--charcoal);
+  position: relative; overflow: hidden;
+}
+.wizard::before { content: ""; position: absolute; top: 20px; right: 30px; width: 60px; height: 60px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--charcoal); }
+.wizard::after { content: ""; position: absolute; top: 50px; right: 100px; width: 30px; height: 30px; border-radius: 50%; background: var(--pink-hot); border: 2px solid var(--charcoal); }
+.phase-pills { display: flex; gap: 6px; margin-bottom: 20px; }
+.phase-pill { background: var(--cream); color: var(--charcoal); border: 2px solid var(--charcoal); border-radius: 100px; padding: 6px 14px; font-size: 11px; font-weight: 600; }
+.phase-pill.done { background: var(--mint); }
+.phase-pill.active { background: var(--coral); color: #fff; }
+.wizard-step-num { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--charcoal); background: var(--yellow); border: 2px solid var(--charcoal); border-radius: 100px; padding: 4px 12px; display: inline-block; margin-bottom: 12px; }
+.wizard-q { font-family: 'Fraunces', serif; font-size: 38px; font-weight: 500; line-height: 1.05; color: var(--charcoal); letter-spacing: -0.01em; max-width: 540px; }
+.wizard-q .it { font-style: italic; color: var(--coral); }
+.wizard-helper { font-size: 14px; color: var(--brown); margin-top: 8px; }
+.chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 28px; }
+.chip {
+  background: var(--cream); border: 2px solid var(--charcoal); border-radius: 18px;
+  padding: 18px; display: flex; align-items: center; gap: 14px;
+  cursor: pointer; transition: all 0.15s;
+  box-shadow: 3px 3px 0 var(--charcoal);
+}
+.chip:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--charcoal); }
+.chip.selected { background: var(--coral); color: #fff; }
+.chip.selected .chip-helper { color: rgba(255,255,255,0.85); }
+.chip-icon { width: 48px; height: 48px; border-radius: 14px; border: 2px solid var(--charcoal); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 22px; }
+.chip-icon.lav { background: var(--pink-soft); }
+.chip-icon.cor { background: var(--coral); color: #fff; }
+.chip-icon.min { background: var(--mint); }
+.chip-icon.amb { background: var(--yellow); }
+.chip-title { font-family: 'Fraunces', serif; font-size: 17px; font-weight: 500; line-height: 1.1; }
+.chip-helper { font-size: 12px; color: var(--brown); margin-top: 2px; }
+.wizard-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 28px; }
+.btn-back { background: var(--cream); border: 2px solid var(--charcoal); border-radius: 100px; padding: 10px 18px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.step-dots { display: flex; gap: 6px; }
+.step-dots > div { width: 32px; height: 6px; border-radius: 3px; background: var(--cream); border: 2px solid var(--charcoal); }
+.step-dots > div.done { background: var(--coral); }
+.btn-next { background: var(--coral); color: #fff; border: 2px solid var(--charcoal); border-radius: 100px; padding: 12px 22px; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 3px 3px 0 var(--charcoal); }
+
+/* ============ PROMPT PREVIEW ============ */
+.preview-wrap { background: var(--mint); border-radius: 28px; padding: 32px 36px; border: 2px solid var(--charcoal); }
+.preview-h { font-family: 'Fraunces', serif; font-size: 32px; font-weight: 500; line-height: 1.1; margin-top: 16px; max-width: 540px; }
+.preview-h .it { font-style: italic; color: var(--mint-deep); }
+.preview-sub { font-size: 14px; color: var(--brown); margin-top: 6px; }
+.preview-box { background: var(--cream); border: 2px solid var(--charcoal); border-radius: 18px; padding: 20px; margin-top: 20px; font-family: 'Inter', monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap; color: var(--charcoal); box-shadow: 4px 4px 0 var(--charcoal); }
+.preview-actions { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+.btn-copy { background: var(--charcoal); color: #fff; border: 2px solid var(--charcoal); border-radius: 100px; padding: 12px 22px; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 3px 3px 0 var(--coral); display: inline-flex; gap: 8px; align-items: center; }
+.btn-edit { background: var(--cream); border: 2px solid var(--charcoal); border-radius: 100px; padding: 12px 22px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.preview-foot { margin-top: 22px; padding-top: 18px; border-top: 2px dashed var(--charcoal); display: flex; gap: 12px; align-items: center; font-size: 13px; color: var(--brown); }
+.preview-foot .av { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, var(--yellow), var(--pink-hot)); border: 2px solid var(--charcoal); display: flex; align-items: center; justify-content: center; font-family: 'Fraunces', serif; font-weight: 600; color: var(--charcoal); flex-shrink: 0; }
+
+/* ============ BRAND KIT ============ */
+.kit { background: var(--yellow); border-radius: 28px; padding: 32px 36px; border: 2px solid var(--charcoal); position: relative; overflow: hidden; }
+.kit::before { content: ""; position: absolute; bottom: -30px; left: -30px; width: 120px; height: 120px; border-radius: 50%; background: var(--coral); opacity: 0.3; }
+.kit-h { font-family: 'Fraunces', serif; font-size: 56px; font-weight: 500; line-height: 0.95; letter-spacing: -0.02em; }
+.kit-h .it { font-style: italic; color: var(--coral); }
+.kit-sub { font-size: 14px; color: var(--brown); margin-top: 10px; max-width: 480px; }
+.kit-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-top: 28px; position: relative; z-index: 2; }
+.kit-card { background: var(--cream); border: 2px solid var(--charcoal); border-radius: 18px; padding: 16px; box-shadow: 4px 4px 0 var(--charcoal); }
+.kit-card-day { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--coral); }
+.kit-card-name { font-family: 'Fraunces', serif; font-size: 18px; font-weight: 500; line-height: 1.1; margin-top: 4px; }
+.kit-card-thumb { background: var(--pink-soft); border-radius: 12px; height: 90px; margin-top: 10px; display: flex; align-items: center; justify-content: center; font-family: 'Fraunces', serif; font-style: italic; font-size: 20px; color: var(--pink-deep); border: 2px solid var(--charcoal); }
+.kit-card-thumb.coral { background: var(--coral); color: #fff; }
+.kit-card-thumb.sky { background: var(--sky); color: var(--sky-deep); }
+.kit-swatches { display: flex; gap: 6px; margin-top: 10px; }
+.kit-swatch { flex: 1; height: 20px; border-radius: 6px; border: 1px solid var(--charcoal); }
+
+/* tiny note about screens */
+.screen-note { font-size: 12px; color: var(--brown); margin-bottom: 12px; font-style: italic; }
+
+/* big page intro */
+.hero { text-align: center; margin-bottom: 56px; padding-top: 24px; }
+.hero-eye { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--coral); background: var(--pink-soft); padding: 8px 16px; border-radius: 100px; border: 2px solid var(--charcoal); }
+.hero-h { font-family: 'Fraunces', serif; font-size: 64px; font-weight: 500; line-height: 1; letter-spacing: -0.02em; margin-top: 18px; }
+.hero-h .it { font-style: italic; color: var(--coral); }
+.hero-sub { font-size: 16px; color: var(--brown); margin-top: 12px; max-width: 520px; margin-left: auto; margin-right: auto; }
+
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <span class="hero-eye">Founders Club · Mockup v2</span>
+    <h1 class="hero-h">Build your <span class="it">brand</span>.</h1>
+    <p class="hero-sub">Saturated, layered, premium-cute. Editorial structure + sticker-pack energy + Rayda. Scroll for the four key screens.</p>
+  </div>
+
+  <!-- LOGIN -->
+  <div class="section">
+    <div class="section-label"><span class="dot"></span> Screen 1 · Login</div>
+    <div class="screen-note">New: girls type their unique ID number (not slot code). Each girl gets a fresh ID at registration. Slot code (AMBER-01) becomes her displayed identity AFTER login.</div>
+    <div class="login-wrap">
+      <div class="login-card">
+        <div class="login-mascot">R</div>
+        <h2 class="login-wordmark">Founders <span class="accent italic">Club</span></h2>
+        <p class="login-sub">Hey founder. Type your ID to start.</p>
+        <label class="login-label">Your ID</label>
+        <input class="login-input" placeholder="045" />
+        <button class="login-btn">Let's go →</button>
+        <p class="login-helper">Squad lead? <a href="#">Admin login</a></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="section">
+    <div class="section-label"><span class="dot"></span> Screen 2 · Dashboard</div>
+    <div class="screen-note">After login: Rayda speaks, today's mission card front and center, brand snapshot below, 9-day progress at the bottom. Side nav stays visible on desktop.</div>
+    <div class="dash">
+      <div class="dash-topbar">
+        <div class="dash-wordmark">Founders <span class="accent">Club</span></div>
+        <div class="dash-id"><span class="pulse"></span> ID 045 · Amber-01 · Layan</div>
+      </div>
+      <div class="dash-grid">
+        <aside class="dash-side">
+          <div class="dash-side-label">9-day camp</div>
+          <div class="day-pill done"><div class="day-num">✓</div><div class="day-info"><div class="day-name">Day 0</div><div class="day-title">The Drop</div></div></div>
+          <div class="day-pill done"><div class="day-num">✓</div><div class="day-info"><div class="day-name">Day 1</div><div class="day-title">The Spark</div></div></div>
+          <div class="day-pill active"><div class="day-num">2</div><div class="day-info"><div class="day-name">Day 2</div><div class="day-title">The Look</div></div></div>
+          <div class="day-pill locked"><div class="day-num">3</div><div class="day-info"><div class="day-name">Day 3</div><div class="day-title">Foundation</div></div></div>
+          <div class="day-pill locked"><div class="day-num">4</div><div class="day-info"><div class="day-name">Day 4</div><div class="day-title">The Words</div></div></div>
+          <div class="day-pill locked"><div class="day-num">5</div><div class="day-info"><div class="day-name">Day 5</div><div class="day-title">The Pitch</div></div></div>
+        </aside>
+        <div class="dash-main">
+          <div class="rayda-row">
+            <div class="rayda-av">R</div>
+            <div class="rayda-bubble">
+              <div class="rayda-name">Rayda</div>
+              <div class="rayda-msg">Your brand gets a face today. Logo, colors, the whole look — by snack time you'll see yours for the first time.</div>
+            </div>
+          </div>
+          <div class="mission-card">
+            <div class="mission-label">Today</div>
+            <h2 class="mission-title">Day 2 · <span class="it">The Look</span></h2>
+            <p class="mission-sub">Pick your vibe. Build your logo. Send it to Gemini. Upload it back here.</p>
+            <button class="mission-btn">Open Day 2 →</button>
+          </div>
+          <div class="brand-snap">
+            <div class="brand-logo">SB</div>
+            <div>
+              <div class="brand-snap-label">Your brand</div>
+              <div class="brand-snap-name">Soft Bloom</div>
+              <div class="brand-snap-desc">A skincare brand for girls with sensitive skin.</div>
+              <a class="brand-snap-link">See your brand kit →</a>
+            </div>
+          </div>
+          <div class="progress-row">
+            <div class="progress-row-label">9-day progress · 2 of 10</div>
+            <div class="prog-bar">
+              <div class="done"></div>
+              <div class="done"></div>
+              <div class="now"></div>
+              <div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WIZARD -->
+  <div class="section">
+    <div class="section-label"><span class="dot"></span> Screen 3 · Wizard step</div>
+    <div class="screen-note">Inside Day 2 → Build phase. Rayda asks one question. Four chunky chips with category icons. Step indicator at the bottom.</div>
+    <div class="wizard">
+      <div class="phase-pills">
+        <span class="phase-pill done">Hook</span>
+        <span class="phase-pill done">Context</span>
+        <span class="phase-pill active">Build</span>
+        <span class="phase-pill">Share</span>
+        <span class="phase-pill">Reflect</span>
+      </div>
+      <span class="wizard-step-num">Step 1 of 5</span>
+      <h2 class="wizard-q">What's your brand's <span class="it">vibe?</span></h2>
+      <p class="wizard-helper">Pick the one that feels most like YOU.</p>
+      <div class="chip-grid">
+        <div class="chip"><div class="chip-icon lav">☁</div><div><div class="chip-title">Soft &amp; Dreamy</div><div class="chip-helper">Clouds, watercolor, soft pinks</div></div></div>
+        <div class="chip selected"><div class="chip-icon cor">⚡</div><div><div class="chip-title">Bold &amp; Loud</div><div class="chip-helper">Big shapes, bright, energy</div></div></div>
+        <div class="chip"><div class="chip-icon min">✦</div><div><div class="chip-title">Elegant &amp; Chic</div><div class="chip-helper">Clean lines, sophisticated</div></div></div>
+        <div class="chip"><div class="chip-icon amb">✿</div><div><div class="chip-title">Playful &amp; Fun</div><div class="chip-helper">Bouncy, full of personality</div></div></div>
+      </div>
+      <div class="wizard-foot">
+        <button class="btn-back">← Back</button>
+        <div class="step-dots"><div class="done"></div><div></div><div></div><div></div><div></div></div>
+        <button class="btn-next">Next →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROMPT PREVIEW -->
+  <div class="section">
+    <div class="section-label"><span class="dot"></span> Screen 4 · Prompt preview</div>
+    <div class="screen-note">After the wizard: Rayda shows the built prompt. Girl copies it, opens Gemini, comes back with what Gemini made.</div>
+    <div class="preview-wrap">
+      <div class="rayda-row">
+        <div class="rayda-av">R</div>
+        <div class="rayda-bubble">
+          <div class="rayda-name">Rayda</div>
+          <div class="rayda-msg">Here's your prompt. Read it. Edit anything that doesn't feel like you.</div>
+        </div>
+      </div>
+      <h2 class="preview-h">Looks like <span class="it">you?</span></h2>
+      <p class="preview-sub">When it's right, copy it and send it to Gemini.</p>
+      <pre class="preview-box">A clean, minimal logo for a brand called "Soft Bloom".
+A skincare brand for girls with sensitive skin.
+
+Style: handwritten, soft and dreamy.
+Colors: soft pastels.
+
+The logo should:
+- Be recognizable in 1 second
+- Work in one or two colors
+- Look good big AND small
+- Match the feeling of: soft and dreamy
+
+Generate as a clean vector-style design on a plain background.</pre>
+      <div class="preview-actions">
+        <button class="btn-copy">Copy &amp; open Gemini ↗</button>
+        <button class="btn-edit">Edit prompt</button>
+      </div>
+      <div class="preview-foot">
+        <div class="av">R</div>
+        <div>I'll be here when you're back. Bring me what Gemini gave you.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BRAND KIT -->
+  <div class="section">
+    <div class="section-label"><span class="dot"></span> Screen 5 · Brand kit (Day 9)</div>
+    <div class="screen-note">By Launch Day, this page accumulates everything she made. Hero with brand name, swatches, then a card grid for each artifact.</div>
+    <div class="kit">
+      <div class="rayda-row" style="margin-bottom: 20px;">
+        <div class="rayda-av">R</div>
+        <div class="rayda-bubble">
+          <div class="rayda-name">Rayda</div>
+          <div class="rayda-msg">Launch Day, founder. Look what you made.</div>
+        </div>
+      </div>
+      <h1 class="kit-h">Soft <span class="it">Bloom</span></h1>
+      <p class="kit-sub">A skincare brand for girls with sensitive skin. By Layan, age 11. Founded Summer 2026.</p>
+      <div class="kit-swatches" style="max-width: 360px; margin-top: 18px;">
+        <div class="kit-swatch" style="background: var(--pink-soft);"></div>
+        <div class="kit-swatch" style="background: var(--coral);"></div>
+        <div class="kit-swatch" style="background: var(--mint);"></div>
+        <div class="kit-swatch" style="background: var(--charcoal);"></div>
+      </div>
+      <div class="kit-grid">
+        <div class="kit-card">
+          <div class="kit-card-day">Day 2</div>
+          <div class="kit-card-name">Logo</div>
+          <div class="kit-card-thumb">SB</div>
+        </div>
+        <div class="kit-card">
+          <div class="kit-card-day">Day 3</div>
+          <div class="kit-card-name">Website</div>
+          <div class="kit-card-thumb coral">softbloom.co</div>
+        </div>
+        <div class="kit-card">
+          <div class="kit-card-day">Day 5</div>
+          <div class="kit-card-name">Pitch</div>
+          <div class="kit-card-thumb sky">"For girls..."</div>
+        </div>
+        <div class="kit-card">
+          <div class="kit-card-day">Day 6</div>
+          <div class="kit-card-name">Storyboard</div>
+          <div class="kit-card-thumb">5 frames</div>
+        </div>
+        <div class="kit-card">
+          <div class="kit-card-day">Day 7</div>
+          <div class="kit-card-name">Ad video</div>
+          <div class="kit-card-thumb coral">15 sec</div>
+        </div>
+        <div class="kit-card">
+          <div class="kit-card-day">Day 9</div>
+          <div class="kit-card-name">Booth photo</div>
+          <div class="kit-card-thumb sky">Launch Day</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="text-align: center; margin-top: 60px; font-size: 13px; color: var(--brown);">
+    <p>Mockup v2 — saturated layered playful · May 14, 2026</p>
+    <p style="margin-top: 6px;">Open this file in any browser to preview. Brand colors and Fraunces font are loaded from Google Fonts.</p>
+  </div>
+
+</div>
+</body>
+</html>
