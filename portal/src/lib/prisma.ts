@@ -3,7 +3,7 @@ import { PrismaLibSql } from "@prisma/adapter-libsql";
 
 const globalForPrisma = global as unknown as { prisma?: PrismaClient };
 
-function createPrisma(): PrismaClient {
+function buildPrisma(): PrismaClient {
   if (process.env.TURSO_DATABASE_URL) {
     const adapter = new PrismaLibSql({
       url: process.env.TURSO_DATABASE_URL,
@@ -11,10 +11,27 @@ function createPrisma(): PrismaClient {
     });
     return new PrismaClient({ adapter });
   }
-  return new PrismaClient();
+  return new PrismaClient({
+    datasourceUrl: process.env.DATABASE_URL ?? "file:./dev.db",
+  });
 }
 
-export const prisma: PrismaClient =
-  globalForPrisma.prisma ?? createPrisma();
+function getPrisma(): PrismaClient {
+  if (!globalForPrisma.prisma) {
+    globalForPrisma.prisma = buildPrisma();
+  }
+  return globalForPrisma.prisma;
+}
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+// Lazy proxy: defers PrismaClient construction until first property access.
+// Avoids Next.js build-time module-evaluation errors when env vars are not
+// yet available during page data collection.
+export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_, prop) {
+    const instance = getPrisma() as Record<string | symbol, unknown>;
+    const value = instance[prop];
+    return typeof value === "function"
+      ? (value as (...args: unknown[]) => unknown).bind(instance)
+      : value;
+  },
+});
