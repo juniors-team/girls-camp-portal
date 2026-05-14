@@ -53,6 +53,13 @@ BRIEF = the "what and why." BUILD = the "how." TIMELINE = the "when." RAYDA_VOIC
 - Voice doc at `content/RAYDA_VOICE.md` defines tone, dos/don'ts, sample copy library.
 - Visual: minimal gradient circle avatar for now. May upgrade to illustrated mascot later.
 
+### Stage-based journey (NOT day-by-day) — locked May 14, 2026
+- The post-login main page (`/dashboard`) is a **6-stage journey map**, not a 10-day list.
+- Stages: 1·Ideation (Day 1) · 2·Brand Story (Day 2) · 3·Production (Days 3,4,5) · 4·Marketing (Days 6,7) · 5·Pitch (Day 8) · 6·Demo (Day 9).
+- Days still exist as where work happens, but stages are the mental model the girl sees and progresses through.
+- Full spec at `content/STAGES.md` — includes layout, routing (`/stage/[s]` new route), color mapping per stage, status derivation from `DayProgress`, all-pages list updated, Claude Design prompt for the journey map.
+- Schema unchanged — stage status is derived from existing `DayProgress` rows.
+
 ### Manual paste AI flow
 - Portal NEVER calls AI APIs directly.
 - It builds prompts → girl pastes into Gemini/Pollinations/Higgsfield → uploads result.

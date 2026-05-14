@@ -13,6 +13,17 @@ Phases 0-3 of the portal are built, committed, and pushed to `main`. Local dev r
 
 ## ⚡ NEW (May 14, 2026) — plan changes Sarah landed
 
+### Change 0 — Stage-based journey (most recent pivot, top priority)
+
+The post-login dashboard is now a **6-stage journey map**, not a day-by-day list. Days still exist but the girl navigates by STAGE. Full spec in `content/STAGES.md` — read that file first; everything below this section pre-dates the stage pivot but is still accurate for everything else.
+
+- 6 stages: 1·Ideation (D1) · 2·Brand Story (D2) · 3·Production (D3,4,5) · 4·Marketing (D6,7) · 5·Pitch (D8) · 6·Demo (D9)
+- New route `/stage/[s]` (1-6). Single-day stages forward straight to that day; multi-day stages show a day picker.
+- `/dashboard` is the stages journey map (replaces today's-mission + 10-day-progress UI)
+- Stage status is derived from `DayProgress` — no schema change
+- Stage colors map to section bg behind the box (pink-soft / yellow / sky / coral / mint / coral)
+- Use `STAGE_BY_DAY`, `DAYS_BY_STAGE`, `STAGE_NAMES`, `STAGE_COLORS` constants from `content/STAGES.md` — port into `portal/src/lib/stages.ts`
+
 ### Change 1 — Login is by Girl ID, not slot code
 
 - Girls now log in with their unique **Girl `displayId`** (auto-incrementing integer, e.g. `045`), not by typing `AMBER-01`.

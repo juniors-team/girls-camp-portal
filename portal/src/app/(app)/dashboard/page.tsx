@@ -2,8 +2,8 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { getDayTitle } from "@/components/day-nav";
-import { PillButton } from "@/components/pill-button";
+import { StageBox } from "@/components/stage-box";
+import { JOURNEY_STAGES, getStageStatus } from "@/lib/stages";
 
 function brandInitials(name: string | null | undefined) {
   if (!name) return "·";
@@ -20,45 +20,33 @@ export default async function Dashboard() {
   const girl = await prisma.girl.findUnique({
     where: { id: session.userId },
     include: {
-      slot: { include: { squad: true } },
       brand: true,
-      artifacts: true,
       dayProgress: true,
     },
   });
   if (!girl) redirect("/login");
 
-  // Current day = first non-completed available day
-  const completedDays = girl.dayProgress.filter((p) => p.status === "COMPLETED").length;
-  const currentDay = Math.min(completedDays, 9);
+  const stageStatuses = JOURNEY_STAGES.map((s) => ({
+    stage: s,
+    status: getStageStatus(s, girl.dayProgress),
+  }));
+  const completedStages = stageStatuses.filter(
+    (s) => s.status === "completed"
+  ).length;
 
   return (
-    <div className="space-y-5">
-      {/* Today's mission — coral hero card */}
-      <section className="relative overflow-hidden bg-[var(--coral)] text-white border-2 border-[var(--charcoal)] rounded-[22px] p-7 shadow-[5px_5px_0_var(--charcoal)]">
-        {/* Decorative yellow circle */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -top-5 -right-5 size-[140px] rounded-full bg-[var(--yellow)] opacity-30"
-        />
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--yellow)]">
-          Today
-        </p>
-        <h2 className="mt-1.5 font-display text-3xl sm:text-4xl font-medium leading-tight tracking-tight">
-          Day {currentDay} ·{" "}
-          <span className="italic text-[var(--yellow)]">{getDayTitle(currentDay)}</span>
-        </h2>
-        <p className="mt-2 text-sm sm:text-base text-white/90 max-w-md">
-          {currentDay === 0
-            ? "Pick up your tote, meet your squad, take your founder photo."
-            : "Your day's work waits inside."}
-        </p>
-        <div className="relative z-10 mt-5">
-          <PillButton href={`/day/${currentDay}`} variant="secondary" size="md">
-            Open Day {currentDay} →
-          </PillButton>
-        </div>
-      </section>
+    <div className="space-y-7">
+      {/* Eyebrow */}
+      <h2 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--brown)]">
+        Your founder journey
+      </h2>
+
+      {/* Journey grid — 3 cols on desktop, 2 on tablet, 1 on mobile */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        {stageStatuses.map(({ stage, status }) => (
+          <StageBox key={stage} stage={stage} status={status} />
+        ))}
+      </div>
 
       {/* Brand snapshot — pink-soft card */}
       <section className="bg-[var(--pink-soft)] border-2 border-[var(--charcoal)] rounded-[22px] p-5 sm:p-6 shadow-[4px_4px_0_var(--charcoal)] flex gap-5 items-center">
@@ -81,7 +69,7 @@ export default async function Dashboard() {
             </p>
           ) : (
             <p className="mt-1 text-[13px] italic text-[var(--brown)]/80">
-              You&apos;ll name your brand on Day 1.
+              You&apos;ll name your brand in Stage 1.
             </p>
           )}
           <Link
@@ -93,33 +81,10 @@ export default async function Dashboard() {
         </div>
       </section>
 
-      {/* 9-day progress — cream-deep card */}
-      <section className="bg-[var(--cream-deep)] border-2 border-[var(--charcoal)] rounded-[22px] px-6 py-5">
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--brown)]">
-          9-day progress · {completedDays} of 10
-        </p>
-        <div className="mt-2.5 flex gap-1">
-          {Array.from({ length: 10 }).map((_, day) => {
-            const progress = girl.dayProgress.find((p) => p.day === day);
-            const isDone = progress?.status === "COMPLETED";
-            const isCurrent = !isDone && day === currentDay;
-            return (
-              <div
-                key={day}
-                aria-label={`Day ${day}: ${progress?.status ?? "NOT_STARTED"}`}
-                className={[
-                  "flex-1 h-2.5 rounded-[4px] border border-[var(--charcoal)]",
-                  isDone
-                    ? "bg-[var(--mint-deep)]"
-                    : isCurrent
-                    ? "bg-[var(--yellow)]"
-                    : "bg-[var(--charcoal)]/10",
-                ].join(" ")}
-              />
-            );
-          })}
-        </div>
-      </section>
+      {/* Progress text */}
+      <p className="text-center text-xs font-semibold text-[var(--brown)]">
+        {completedStages} of 6 stages complete
+      </p>
     </div>
   );
 }

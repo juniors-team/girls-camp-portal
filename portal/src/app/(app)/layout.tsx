@@ -2,13 +2,13 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { RaydaBubble } from "@/components/rayda-bubble";
+import { StageNav, type StageNavEntry } from "@/components/stage-nav";
 import {
-  DayNav,
-  getDayTitle,
-  getDayGreeting,
-  type DayInfo,
-  type DayStatus,
-} from "@/components/day-nav";
+  JOURNEY_STAGES,
+  getStageStatus,
+  getCurrentStage,
+  getStageGreeting,
+} from "@/lib/stages";
 import { LogoutButton } from "@/components/logout-button";
 
 const CAMP_NAME = process.env.CAMP_NAME || "Founders Club";
@@ -34,26 +34,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!girl) redirect("/login");
 
-  // Build day status list (0-9)
-  const days: DayInfo[] = Array.from({ length: 10 }, (_, day) => {
-    const progress = girl.dayProgress.find((p) => p.day === day);
-    let status: DayStatus = "locked";
-    if (progress?.status === "COMPLETED") status = "completed";
-    else if (progress?.status === "IN_PROGRESS") status = "in_progress";
-    else if (
-      day === 0 ||
-      girl.dayProgress.some((p) => p.day === day - 1 && p.status === "COMPLETED")
-    ) {
-      status = "available";
-    }
-    return { day, title: getDayTitle(day), status };
-  });
+  // Build stage entries for the sidebar nav
+  const stages: StageNavEntry[] = JOURNEY_STAGES.map((stage) => ({
+    stage,
+    status: getStageStatus(stage, girl.dayProgress),
+  }));
 
-  // Current day = first non-completed available day
-  const currentDay =
-    days.find((d) => d.status !== "completed" && d.status !== "locked")?.day ?? null;
+  // Current stage = first non-completed (or -1 if all done)
+  const currentStageNum = getCurrentStage(girl.dayProgress);
+  const currentStageForNav = currentStageNum === -1 ? null : currentStageNum;
 
-  // Split camp name for the italic accent on the last word
+  // Split camp name for italic accent on last word
   const nameParts = CAMP_NAME.split(" ");
   const namePrimary = nameParts.slice(0, -1).join(" ");
   const nameAccent = nameParts[nameParts.length - 1];
@@ -88,14 +79,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
       {/* Main grid */}
       <div className="flex-1 max-w-6xl mx-auto w-full grid grid-cols-1 md:grid-cols-[240px_1fr]">
-        {/* Sidebar */}
+        {/* Sidebar — stages, not days */}
         <aside className="bg-[var(--cream-deep)] md:border-r-2 md:border-[var(--charcoal)] px-4 py-6">
-          <DayNav days={days} currentDay={currentDay} />
+          <StageNav stages={stages} currentStage={currentStageForNav} />
         </aside>
 
         {/* Content */}
         <main className="bg-[var(--cream)] px-5 py-7 sm:px-8 sm:py-8 space-y-5">
-          <RaydaBubble message={getDayGreeting(currentDay)} />
+          <RaydaBubble message={getStageGreeting(currentStageNum)} />
           {children}
         </main>
       </div>
