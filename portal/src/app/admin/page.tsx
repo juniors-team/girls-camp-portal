@@ -1,16 +1,47 @@
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
+
+const DAY_LABEL: Record<string, string> = {
+  SUN: "Sun",
+  MON: "Mon",
+  TUE: "Tue",
+  WED: "Wed",
+  THU: "Thu",
+  FRI: "Fri",
+  SAT: "Sat",
+};
+
+function formatActiveDays(json: string): string {
+  try {
+    const arr = JSON.parse(json) as string[];
+    if (!Array.isArray(arr) || arr.length === 0) return "—";
+    return arr.map((d) => DAY_LABEL[d] ?? d).join(" · ");
+  } catch {
+    return "—";
+  }
+}
+
+function formatDate(d: Date | null | undefined): string {
+  if (!d) return "—";
+  return d.toISOString().slice(0, 10);
+}
 
 export default async function AdminDashboard() {
   const session = await getSession();
   if (!session || session.userType !== "admin") redirect("/admin/login");
 
-  const [periodCount, activePeriod, girlCount, slotCount, squadCount, completedCount] =
+  const [activePeriod, allPeriods, girlCount, slotCount, squadCount, completedCount] =
     await Promise.all([
-      prisma.campPeriod.count(),
       prisma.campPeriod.findFirst({ where: { isActive: true } }),
+      prisma.campPeriod.findMany({
+        orderBy: { startDate: "desc" },
+        include: {
+          _count: { select: { girls: true } },
+        },
+      }),
       prisma.girl.count(),
       prisma.slot.count(),
       prisma.squad.count(),
@@ -22,9 +53,13 @@ export default async function AdminDashboard() {
       <header className="bg-white border-b border-stone-200">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
           <div>
-            <h1 className="font-display text-xl font-semibold">Founders Club — Admin</h1>
+            <h1 className="font-display text-xl font-semibold">
+              Founders Club — Admin
+            </h1>
             <p className="text-xs text-stone-500">
-              {activePeriod ? `Active: ${activePeriod.name}` : "No active period"}
+              {activePeriod
+                ? `Active: ${activePeriod.name}`
+                : "No active period"}
             </p>
           </div>
           <LogoutButton variant="dark" />
@@ -32,6 +67,7 @@ export default async function AdminDashboard() {
       </header>
 
       <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+        {/* Quick stats */}
         <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Stat label="Squads" value={squadCount} />
           <Stat label="Slots" value={slotCount} />
@@ -39,6 +75,106 @@ export default async function AdminDashboard() {
           <Stat label="Days completed" value={completedCount} />
         </section>
 
+        {/* Active period detail */}
+        {activePeriod ? (
+          <section className="bg-white rounded-lg border border-stone-200 p-6">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700">
+                  Active period
+                </p>
+                <h2 className="font-display text-2xl font-semibold mt-1">
+                  {activePeriod.name}
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-semibold">
+                <span className="size-1.5 rounded-full bg-emerald-600" />
+                Live
+              </span>
+            </div>
+            <dl className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-y-2 gap-x-4 text-sm">
+              <div>
+                <dt className="text-xs uppercase tracking-wider text-stone-500">
+                  Dates
+                </dt>
+                <dd className="mt-0.5 font-medium">
+                  {formatDate(activePeriod.startDate)} → {formatDate(activePeriod.endDate)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wider text-stone-500">
+                  Active days
+                </dt>
+                <dd className="mt-0.5 font-medium">
+                  {formatActiveDays(activePeriod.activeDays)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wider text-stone-500">
+                  Daily window
+                </dt>
+                <dd className="mt-0.5 font-medium">
+                  {activePeriod.startTime} – {activePeriod.endTime}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wider text-stone-500">
+                  Created
+                </dt>
+                <dd className="mt-0.5 font-medium">
+                  {formatDate(activePeriod.createdAt)}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        ) : null}
+
+        {/* All periods */}
+        <section className="bg-white rounded-lg border border-stone-200 p-6">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-semibold">Periods</h2>
+            <Link
+              href="/admin/periods/new"
+              className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 text-white text-sm font-semibold px-3.5 py-1.5 hover:bg-stone-800 transition"
+            >
+              + New period
+            </Link>
+          </div>
+          <p className="mt-1 text-sm text-stone-600">
+            {allPeriods.length} period{allPeriods.length === 1 ? "" : "s"} on
+            record.
+          </p>
+
+          {allPeriods.length === 0 ? (
+            <p className="mt-4 italic text-sm text-stone-500">
+              No periods yet — click <b>+ New period</b> to create one.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-stone-100">
+              {allPeriods.map((p) => (
+                <li key={p.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold truncate">
+                      {p.name}
+                      {p.isActive && (
+                        <span className="ml-2 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700">
+                          · Active
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      {formatDate(p.startDate)} → {formatDate(p.endDate)} ·{" "}
+                      {formatActiveDays(p.activeDays)} · {p.startTime}–{p.endTime} ·{" "}
+                      {p._count.girls} girl{p._count.girls === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Build status — kept as a reference */}
         <section className="bg-white rounded-lg border border-stone-200 p-6">
           <h2 className="font-display text-lg font-semibold">Build status</h2>
           <ul className="mt-3 space-y-1 text-sm text-stone-700">
@@ -46,17 +182,16 @@ export default async function AdminDashboard() {
             <li>✓ Phase 1: Schema + seed (period/slot model)</li>
             <li>✓ Phase 2: Auth (girl + admin login + middleware)</li>
             <li>✓ Phase 3: App shell + Rayda avatar + day nav</li>
-            <li className="text-stone-400">… Phase 4: Prompt Builder pattern (next)</li>
+            <li>✓ Onboarding: Squad Code → Pick Name → Welcome → Drop → Dashboard</li>
+            <li>✓ Admin: period creation with schedule + squads + rosters</li>
+            <li className="text-stone-400">
+              … Phase 4: Prompt Builder pattern (next)
+            </li>
             <li className="text-stone-400">… Phase 5: Day 1 end-to-end</li>
-            <li className="text-stone-400">… Phases 6–9: Polish, Days 2–9, admin tools, hardening</li>
+            <li className="text-stone-400">
+              … Phases 6–9: Polish, Days 2–9, admin tools, hardening
+            </li>
           </ul>
-        </section>
-
-        <section className="bg-white rounded-lg border border-stone-200 p-6">
-          <h2 className="font-display text-lg font-semibold">Periods</h2>
-          <p className="text-sm text-stone-600 mt-1">
-            {periodCount} period{periodCount === 1 ? "" : "s"} on record. New period creator coming in Phase 8.
-          </p>
         </section>
       </div>
     </main>

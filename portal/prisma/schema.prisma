@@ -33,13 +33,21 @@ model Slot {
 
 // One row per camp run. Exactly one isActive=true at any time.
 model CampPeriod {
-  id        String   @id @default(cuid())
-  name      String                  // "Summer 2026 — Period 1"
-  startDate DateTime
-  endDate   DateTime?
-  isActive  Boolean  @default(false)
-  girls     Girl[]
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  name        String                  // "Summer 2026 — Period 1"
+  startDate   DateTime                // first camp day
+  endDate     DateTime                // last camp day (now required)
+  // Days of the week the camp runs. JSON string array of 3-letter codes
+  // in any of: SUN, MON, TUE, WED, THU, FRI, SAT.
+  // SQLite has no native arrays so we store as stringified JSON.
+  activeDays  String   @default("[\"SUN\",\"MON\",\"TUE\",\"WED\",\"THU\"]")
+  // Daily session window, "HH:mm" 24h. (Display + scheduling; not enforced
+  // at the auth layer yet.)
+  startTime   String   @default("09:00")
+  endTime     String   @default("13:00")
+  isActive    Boolean  @default(false)
+  girls       Girl[]
+  createdAt   DateTime @default(now())
 }
 
 // Per-period: this girl occupies this slot during this period.
