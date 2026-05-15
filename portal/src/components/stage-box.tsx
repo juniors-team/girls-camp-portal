@@ -1,13 +1,18 @@
+"use client";
+
 /**
- * StageBox — one tile on the founder-journey map.
+ * StageBox — one tile on the founder-journey grid dashboard.
  *
  * 2px charcoal border, offset solid shadow, bg color comes from the
- * stage's color token. Renders as a Link when reachable, as a static
- * (visually dimmed) div when locked.
+ * stage's color token. Renders as a Link when reachable, as a button
+ * (with shake + Rayda lock-pop) when locked.
  *
- * Reusable in the dashboard journey grid AND the sidebar StageNav.
+ * The lock interaction is ported from the handoff's mountain camp behavior:
+ * tap a locked stage → 450ms shake + a small Rayda bubble explains which
+ * previous stage to finish first.
  */
 
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import {
   STAGE_NAMES,
@@ -19,10 +24,9 @@ import {
 type Props = {
   stage: number;
   status: StageStatus;
-  variant?: "card" | "row"; // card = journey-map tile, row = sidebar entry
 };
 
-function badge(status: StageStatus) {
+function StateBadge({ status }: { status: StageStatus }) {
   if (status === "completed") {
     return (
       <span className="inline-flex items-center gap-1 rounded-[100px] border-2 border-[var(--charcoal)] bg-[var(--mint)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--charcoal)]">
@@ -48,25 +52,48 @@ function badge(status: StageStatus) {
   );
 }
 
-export function StageBox({ stage, status, variant = "card" }: Props) {
+export function StageBox({ stage, status }: Props) {
   const name = STAGE_NAMES[stage];
   const dayLabel = stageDayLabel(stage);
   const isLocked = status === "locked";
-  const href = isLocked ? "#" : `/stage/${stage}`;
   const bg = stageColorVar(stage);
 
+  const [shake, setShake] = useState(false);
+  const [popVisible, setPopVisible] = useState(false);
+  const timer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    },
+    []
+  );
+
+  function handleLockedClick() {
+    setShake(true);
+    setPopVisible(true);
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      setShake(false);
+      setPopVisible(false);
+    }, 2600);
+  }
+
+  const cardClasses = [
+    "relative",
+    "border-2 border-[var(--charcoal)] rounded-2xl",
+    "p-5 sm:p-6",
+    "block w-full text-left",
+    isLocked
+      ? "opacity-50 cursor-pointer"
+      : "shadow-[4px_4px_0_var(--charcoal)] transition-all duration-150 hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[6px_6px_0_var(--charcoal)]",
+    shake ? "box-shaking" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   const inner = (
-    <div
-      className={[
-        "relative group",
-        "border-2 border-[var(--charcoal)] rounded-2xl",
-        variant === "card" ? "p-5 sm:p-6" : "p-3",
-        isLocked
-          ? "opacity-50"
-          : "shadow-[4px_4px_0_var(--charcoal)] transition-all duration-150 hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[6px_6px_0_var(--charcoal)]",
-      ].join(" ")}
-      style={{ background: bg }}
-    >
+    <>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <span className="block font-display italic text-[28px] sm:text-[32px] leading-none font-medium text-[var(--charcoal)]/80">
@@ -81,29 +108,55 @@ export function StageBox({ stage, status, variant = "card" }: Props) {
         </div>
       </div>
 
-      <div className="mt-3">{badge(status)}</div>
-    </div>
+      <div className="mt-3">
+        <StateBadge status={status} />
+      </div>
+
+      {/* Rayda lock-pop — appears below the box when a locked stage is tapped */}
+      {popVisible && (
+        <div
+          className="absolute z-20 left-0 right-0 top-full mt-3 mx-auto max-w-[260px] bg-white border-2 border-[var(--charcoal)] rounded-2xl px-4 py-3 shadow-[3px_3px_0_var(--charcoal)] pointer-events-none"
+          style={{ fontFamily: "var(--font-hand)" }}
+        >
+          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--coral)]">
+            Rayda
+          </p>
+          <p className="mt-0.5 text-sm text-[var(--charcoal)] leading-snug">
+            That one&apos;s{" "}
+            <i style={{ color: "var(--coral)", fontStyle: "italic" }}>locked</i>
+            , founder. Finish {STAGE_NAMES[stage - 1] ?? "the previous stage"} first.
+          </p>
+        </div>
+      )}
+    </>
   );
 
   if (isLocked) {
     return (
-      <div
-        aria-disabled
-        aria-label={`Stage ${stage} ${name} — locked`}
-        className="cursor-not-allowed"
-      >
-        {inner}
+      <div className="relative">
+        <button
+          type="button"
+          onClick={handleLockedClick}
+          aria-label={`Stage ${stage} ${name} — locked`}
+          className={cardClasses}
+          style={{ background: bg }}
+        >
+          {inner}
+        </button>
       </div>
     );
   }
 
   return (
-    <Link
-      href={href}
-      aria-label={`Open stage ${stage}: ${name}`}
-      className="block"
-    >
-      {inner}
-    </Link>
+    <div className="relative">
+      <Link
+        href={`/stage/${stage}`}
+        aria-label={`Open stage ${stage}: ${name}`}
+        className={cardClasses}
+        style={{ background: bg }}
+      >
+        {inner}
+      </Link>
+    </div>
   );
 }
