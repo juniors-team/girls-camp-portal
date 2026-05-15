@@ -62,7 +62,15 @@ export default async function AdminDashboard() {
                 : "No active period"}
             </p>
           </div>
-          <LogoutButton variant="dark" />
+          <div className="flex items-center gap-3">
+            <Link
+              href="/admin/settings"
+              className="inline-flex items-center rounded-full border-2 border-stone-300 bg-white text-xs font-semibold text-stone-700 px-3 py-1.5 hover:bg-stone-50 transition"
+            >
+              ⚙ Settings
+            </Link>
+            <LogoutButton variant="dark" />
+          </div>
         </div>
       </header>
 
