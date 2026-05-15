@@ -103,3 +103,19 @@ body {
 .box-shaking {
   animation: box-shake 0.45s cubic-bezier(.36, .07, .19, .97) both;
 }
+
+/* Stage-grid wobble — each tile sits at a slightly different angle so the
+   layout reads as hand-placed stickers rather than CAD-grid output. */
+.stage-wobble > :nth-child(1) > :first-child { transform: rotate(-0.4deg); }
+.stage-wobble > :nth-child(2) > :first-child { transform: rotate(0.5deg); }
+.stage-wobble > :nth-child(3) > :first-child { transform: rotate(-0.2deg); }
+.stage-wobble > :nth-child(4) > :first-child { transform: rotate(0.3deg); }
+.stage-wobble > :nth-child(5) > :first-child { transform: rotate(-0.6deg); }
+.stage-wobble > :nth-child(6) > :first-child { transform: rotate(0.4deg); }
+/* Hover wins — translate composes over the rotate without fighting. */
+.stage-wobble > :nth-child(1) > :first-child:hover { transform: rotate(-0.4deg) translate(-2px, -2px); }
+.stage-wobble > :nth-child(2) > :first-child:hover { transform: rotate(0.5deg) translate(-2px, -2px); }
+.stage-wobble > :nth-child(3) > :first-child:hover { transform: rotate(-0.2deg) translate(-2px, -2px); }
+.stage-wobble > :nth-child(4) > :first-child:hover { transform: rotate(0.3deg) translate(-2px, -2px); }
+.stage-wobble > :nth-child(5) > :first-child:hover { transform: rotate(-0.6deg) translate(-2px, -2px); }
+.stage-wobble > :nth-child(6) > :first-child:hover { transform: rotate(0.4deg) translate(-2px, -2px); }

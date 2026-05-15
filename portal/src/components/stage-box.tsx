@@ -7,9 +7,10 @@
  * stage's color token. Renders as a Link when reachable, as a button
  * (with shake + Rayda lock-pop) when locked.
  *
- * The lock interaction is ported from the handoff's mountain camp behavior:
- * tap a locked stage → 450ms shake + a small Rayda bubble explains which
- * previous stage to finish first.
+ * IMPORTANT: the lock-pop bubble is a SIBLING of the card — not a
+ * child — because the locked card uses opacity-50, and CSS opacity
+ * cascades to descendants. Keeping the bubble outside means it stays
+ * fully opaque even when Stage N is dimmed.
  */
 
 import { useState, useRef, useEffect } from "react";
@@ -52,6 +53,29 @@ function StateBadge({ status }: { status: StageStatus }) {
   );
 }
 
+function LockPop({ stage }: { stage: number }) {
+  return (
+    <div
+      role="status"
+      className="absolute z-30 left-1/2 -translate-x-1/2 top-full mt-3 w-[min(280px,90%)] border-2 border-[var(--charcoal)] rounded-2xl px-4 py-3 shadow-[3px_3px_0_var(--charcoal)] pointer-events-none"
+      style={{ background: "#FFFFFF", fontFamily: "var(--font-hand)" }}
+    >
+      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--coral)] m-0">
+        Rayda
+      </p>
+      <p className="mt-0.5 text-sm text-[var(--charcoal)] leading-snug m-0">
+        That one&apos;s{" "}
+        <i style={{ color: "var(--coral)", fontStyle: "italic" }}>locked</i>
+        , founder. Finish{" "}
+        <b style={{ color: "var(--charcoal)" }}>
+          {STAGE_NAMES[stage - 1] ?? "the previous stage"}
+        </b>{" "}
+        first.
+      </p>
+    </div>
+  );
+}
+
 export function StageBox({ stage, status }: Props) {
   const name = STAGE_NAMES[stage];
   const dayLabel = stageDayLabel(stage);
@@ -80,10 +104,9 @@ export function StageBox({ stage, status }: Props) {
   }
 
   const cardClasses = [
-    "relative",
+    "block w-full text-left",
     "border-2 border-[var(--charcoal)] rounded-2xl",
     "p-5 sm:p-6",
-    "block w-full text-left",
     isLocked
       ? "opacity-50 cursor-pointer"
       : "shadow-[4px_4px_0_var(--charcoal)] transition-all duration-150 hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[6px_6px_0_var(--charcoal)]",
@@ -92,7 +115,7 @@ export function StageBox({ stage, status }: Props) {
     .filter(Boolean)
     .join(" ");
 
-  const inner = (
+  const cardInner = (
     <>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -107,27 +130,9 @@ export function StageBox({ stage, status }: Props) {
           </span>
         </div>
       </div>
-
       <div className="mt-3">
         <StateBadge status={status} />
       </div>
-
-      {/* Rayda lock-pop — appears below the box when a locked stage is tapped */}
-      {popVisible && (
-        <div
-          className="absolute z-20 left-0 right-0 top-full mt-3 mx-auto max-w-[260px] bg-white border-2 border-[var(--charcoal)] rounded-2xl px-4 py-3 shadow-[3px_3px_0_var(--charcoal)] pointer-events-none"
-          style={{ fontFamily: "var(--font-hand)" }}
-        >
-          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--coral)]">
-            Rayda
-          </p>
-          <p className="mt-0.5 text-sm text-[var(--charcoal)] leading-snug">
-            That one&apos;s{" "}
-            <i style={{ color: "var(--coral)", fontStyle: "italic" }}>locked</i>
-            , founder. Finish {STAGE_NAMES[stage - 1] ?? "the previous stage"} first.
-          </p>
-        </div>
-      )}
     </>
   );
 
@@ -141,8 +146,9 @@ export function StageBox({ stage, status }: Props) {
           className={cardClasses}
           style={{ background: bg }}
         >
-          {inner}
+          {cardInner}
         </button>
+        {popVisible && <LockPop stage={stage} />}
       </div>
     );
   }
@@ -155,7 +161,7 @@ export function StageBox({ stage, status }: Props) {
         className={cardClasses}
         style={{ background: bg }}
       >
-        {inner}
+        {cardInner}
       </Link>
     </div>
   );
