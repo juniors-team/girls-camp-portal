@@ -76,6 +76,7 @@ export default async function EditPeriodPage({
     squadId: ps.squadId,
     squadName: ps.squad.name,
     leadName: ps.leadName ?? "",
+    leadPhotoUrl: ps.leadPhotoUrl ?? null,
     girls: girlsByPeriodSquadId[ps.id] ?? [],
   }));
 

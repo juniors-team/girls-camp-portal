@@ -38,7 +38,7 @@ export default async function Drop() {
         squadId: girl.slot.squadId,
       },
     },
-    select: { leadName: true },
+    select: { leadName: true, leadPhotoUrl: true },
   });
 
   return (
@@ -48,6 +48,8 @@ export default async function Drop() {
       squadName={girl.slot.squad.name}
       slotLabel={titleCaseSlot(girl.slot.memberCode)}
       squadLead={periodSquad?.leadName ?? "Your squad lead"}
+      squadLeadPhotoUrl={periodSquad?.leadPhotoUrl ?? null}
+      initialPhotoUrl={girl.photoUrl ?? null}
     />
   );
 }

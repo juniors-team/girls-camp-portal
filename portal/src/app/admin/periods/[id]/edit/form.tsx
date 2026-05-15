@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { updatePeriodAction, type EditPeriodResult } from "./actions";
+import { LeadPhotoUploader } from "./lead-photo-uploader";
 import { parseRosterText } from "@/lib/roster";
 import { isPastDate, PERIOD_STATUS_LABEL, type PeriodStatus } from "@/lib/periods";
 
@@ -45,6 +46,7 @@ export type ExistingSquadInitial = {
   squadId: string;
   squadName: string;
   leadName: string;
+  leadPhotoUrl: string | null;
   girls: GirlSnap[];
 };
 
@@ -384,6 +386,14 @@ export function EditPeriodForm({
                       }
                       placeholder="(no lead set)"
                       className="w-full sm:max-w-xs border-2 border-[var(--charcoal)] rounded-lg px-3 py-2 text-base bg-white"
+                    />
+                  </div>
+
+                  <div className="pt-2 border-t border-stone-200">
+                    <LeadPhotoUploader
+                      periodSquadId={s.periodSquadId}
+                      squadName={s.squadName}
+                      initialPhotoUrl={s.leadPhotoUrl}
                     />
                   </div>
 

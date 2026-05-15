@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { completeDropAction } from "./actions";
+import { completeDropAction, saveGirlPhotoAction } from "./actions";
+import { CameraCapture } from "@/components/camera-capture";
 import "./day0.css";
 
 type Props = {
@@ -11,6 +12,8 @@ type Props = {
   squadName: string;
   slotLabel: string;
   squadLead?: string;
+  squadLeadPhotoUrl?: string | null;
+  initialPhotoUrl?: string | null;
 };
 
 type StepNum = 1 | 2;
@@ -18,10 +21,12 @@ type StepState = "done" | "now" | "locked";
 
 /**
  * The Drop — Day 0 / Day 1 Setup. Two steps before the mountain unlocks:
- * (1) take your photo, (2) meet your team (squad lead + Rayda).
+ * (1) take your photo (live webcam capture, fallback to upload), and
+ * (2) meet your team (squad lead + Rayda).
  *
- * Photo upload is a placeholder for v1; the "Save to my profile" button
- * marks Step 1 complete in client state. Real photo wiring lands later.
+ * Photo persists to Girl.photoUrl as a base64 JPEG data URL the moment
+ * the girl confirms her snap. Squad lead's photo (set by admin via
+ * /admin/periods/[id]/edit) drives the polaroid art when set.
  */
 export function DropView({
   founderName,
@@ -29,20 +34,48 @@ export function DropView({
   squadName,
   slotLabel,
   squadLead = "Maya",
+  squadLeadPhotoUrl = null,
+  initialPhotoUrl = null,
 }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [savingPhoto, startPhotoSave] = useTransition();
+  // Step 1 is "done" the moment we have a saved photo on the server.
+  // If the girl already has one from a previous attempt, hydrate as done.
+  const [photoUrl, setPhotoUrl] = useState<string | null>(initialPhotoUrl);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [done, setDone] = useState<{ 1: boolean; 2: boolean }>({
-    1: false,
+    1: Boolean(initialPhotoUrl),
     2: false,
   });
   const [justFlashed, setJustFlashed] = useState<number | null>(null);
 
+  function flashStep(n: StepNum) {
+    setJustFlashed(n);
+    window.setTimeout(() => setJustFlashed(null), 700);
+  }
+
   function completeStep(n: StepNum) {
     if (done[n]) return;
     setDone((prev) => ({ ...prev, [n]: true }));
-    setJustFlashed(n);
-    window.setTimeout(() => setJustFlashed(null), 700);
+    flashStep(n);
+  }
+
+  async function handlePhotoCommit(dataUrl: string) {
+    setPhotoError(null);
+    await new Promise<void>((resolve) => {
+      startPhotoSave(async () => {
+        const result = await saveGirlPhotoAction(dataUrl);
+        if ("error" in result) {
+          setPhotoError(result.error);
+        } else {
+          setPhotoUrl(dataUrl);
+          setDone((prev) => ({ ...prev, 1: true }));
+          flashStep(1);
+        }
+        resolve();
+      });
+    });
   }
 
   function stepState(n: StepNum): StepState {
@@ -186,43 +219,61 @@ export function DropView({
                   <div className="photo-step-grid">
                     <div className="photo-capture-wrap">
                       <div className="photo-capture">
-                        <div
-                          aria-hidden
-                          style={{
-                            width: "100%",
-                            height: "100%",
-                            display: "grid",
-                            placeItems: "center",
-                            fontSize: 56,
-                          }}
-                        >
-                          📷
-                        </div>
+                        {photoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={photoUrl}
+                            alt={`${founderName}'s founder photo`}
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
+                            }}
+                          />
+                        ) : (
+                          <div
+                            aria-hidden
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              display: "grid",
+                              placeItems: "center",
+                              fontSize: 56,
+                            }}
+                          >
+                            📷
+                          </div>
+                        )}
                       </div>
                     </div>
                     <div className="photo-actions">
                       <p className="photo-prompt">
-                        Big smile. <b>Use the camera</b>, or upload a photo.
+                        Big smile. <b>Tap the camera</b> when you&apos;re ready,
+                        or upload a photo.
                       </p>
-                      <div className="btn-row">
-                        <button
-                          type="button"
-                          className="btn-pill primary"
-                          disabled
-                          title="Camera capture coming soon"
+                      <CameraCapture
+                        onCommit={handlePhotoCommit}
+                        commitLabel={done[1] ? "Replace photo" : "Use this photo"}
+                        isSaving={savingPhoto}
+                      />
+                      {photoError && (
+                        <p
+                          role="alert"
+                          style={{
+                            fontFamily: "var(--font-hand)",
+                            fontSize: 14,
+                            color: "var(--coral-dark)",
+                            marginTop: 8,
+                          }}
                         >
-                          📷 Use camera
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-pill"
-                          onClick={() => completeStep(1)}
-                          disabled={stepState(1) === "locked"}
-                        >
-                          {done[1] ? "✓ Saved" : "Save to my profile →"}
-                        </button>
-                      </div>
-                      <p className="photo-foot">Change it any day.</p>
+                          {photoError}
+                        </p>
+                      )}
+                      <p className="photo-foot">
+                        {done[1]
+                          ? "Saved. You can retake any time."
+                          : "Change it any day."}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -263,21 +314,34 @@ export function DropView({
                           SQUAD {squadName.toUpperCase()}
                         </span>
                         <div className="team-photo">
-                          <div
-                            aria-hidden
-                            style={{
-                              width: "100%",
-                              height: "100%",
-                              display: "grid",
-                              placeItems: "center",
-                              fontFamily: "var(--font-display)",
-                              fontSize: 56,
-                              fontStyle: "italic",
-                              color: "var(--coral)",
-                            }}
-                          >
-                            {squadLead[0]}
-                          </div>
+                          {squadLeadPhotoUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={squadLeadPhotoUrl}
+                              alt={`${squadLead}, your squad lead`}
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                              }}
+                            />
+                          ) : (
+                            <div
+                              aria-hidden
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                display: "grid",
+                                placeItems: "center",
+                                fontFamily: "var(--font-display)",
+                                fontSize: 56,
+                                fontStyle: "italic",
+                                color: "var(--coral)",
+                              }}
+                            >
+                              {squadLead[0]}
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="team-info">

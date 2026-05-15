@@ -31,8 +31,13 @@ model PeriodSquad {
   squad     Squad      @relation(fields: [squadId], references: [id])
   // Free-form name of the human running this squad in this period.
   // Shows up on the Day 0 polaroid card and in admin views.
-  leadName  String?
-  createdAt DateTime   @default(now())
+  leadName     String?
+  // Optional photo for the squad lead (base64 data URL, jpeg/png/webp).
+  // Uploaded by admin from the period edit page; surfaces on the
+  // Day 0 polaroid card when set, otherwise the polaroid shows the
+  // lead's first initial as a placeholder.
+  leadPhotoUrl String?
+  createdAt    DateTime   @default(now())
 
   @@unique([periodId, squadId])
 }

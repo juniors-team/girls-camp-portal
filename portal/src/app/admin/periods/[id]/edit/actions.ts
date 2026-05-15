@@ -5,6 +5,7 @@ import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { checkPeriodOverlap } from "@/lib/periods";
+import { isValidPhotoDataUrl } from "@/lib/photo";
 
 const DAY_CODES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as const;
 
@@ -231,4 +232,30 @@ export async function updatePeriodAction(
   });
 
   redirect("/admin");
+}
+
+export type SaveLeadPhotoResult = { error: string } | { ok: true };
+
+/**
+ * Save (or clear) the squad lead's photo for a given PeriodSquad row.
+ * Pass `null` for dataUrl to clear the photo.
+ */
+export async function saveLeadPhotoAction(
+  periodSquadId: string,
+  dataUrl: string | null
+): Promise<SaveLeadPhotoResult> {
+  const session = await getSession();
+  if (!session || session.userType !== "admin") {
+    return { error: "Not authorized." };
+  }
+  if (dataUrl !== null && !isValidPhotoDataUrl(dataUrl)) {
+    return {
+      error: "Photo didn't pass the format/size check. Try a smaller image.",
+    };
+  }
+  await prisma.periodSquad.update({
+    where: { id: periodSquadId },
+    data: { leadPhotoUrl: dataUrl },
+  });
+  return { ok: true };
 }
