@@ -78,7 +78,7 @@ export default async function Dashboard() {
           </div>
         </div>
 
-        <div className="dashboard-body">
+        <div className="dashboard-body" data-state="visible">
           <div className="dashboard-top">
             <div className="left">
               <p className="dashboard-eyebrow">Your founder journey</p>
