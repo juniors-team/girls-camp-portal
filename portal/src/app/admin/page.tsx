@@ -27,7 +27,7 @@ export default async function AdminDashboard() {
               {activePeriod ? `Active: ${activePeriod.name}` : "No active period"}
             </p>
           </div>
-          <LogoutButton />
+          <LogoutButton variant="dark" />
         </div>
       </header>
 
