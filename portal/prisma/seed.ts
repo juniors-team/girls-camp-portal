@@ -55,20 +55,27 @@ async function main() {
   }
   console.log(`  ✓ ${squads.length} squads × ${SLOTS_PER_SQUAD} slots = ${squads.length * SLOTS_PER_SQUAD} slots created`);
 
-  // 3. Active CampPeriod (with schedule fields)
+  // 3. CampPeriod for local testing — dates relative to "today" so the
+  // period is always currently in range. There's no isActive flag anymore;
+  // a period is "active" purely because today falls inside [startDate, endDate].
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const startDate = today;
+  const endDate = new Date(today);
+  endDate.setUTCDate(endDate.getUTCDate() + 10);
+
   const period = await prisma.campPeriod.create({
     data: {
-      name: "Summer 2026 — Period 1",
-      startDate: new Date("2026-07-05T00:00:00Z"),
-      endDate: new Date("2026-07-15T00:00:00Z"),
+      name: "Local test period",
+      startDate,
+      endDate,
       activeDays: JSON.stringify(["SUN", "MON", "TUE", "WED", "THU"]),
       startTime: "09:00",
       endTime: "13:00",
-      isActive: true,
     },
   });
   console.log(
-    `  ✓ Active period: ${period.name} (${period.startTime}-${period.endTime})`
+    `  ✓ Test period: ${period.name} (${period.startDate.toISOString().slice(0, 10)} → ${period.endDate.toISOString().slice(0, 10)}, ${period.startTime}-${period.endTime})`
   );
 
   // 4. Test Girls — one per slot, no PIN. Deterministic order so displayIds

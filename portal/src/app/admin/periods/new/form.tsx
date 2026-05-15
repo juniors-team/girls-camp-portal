@@ -3,6 +3,15 @@
 import { useActionState, useState } from "react";
 import { createPeriodAction, type CreatePeriodResult } from "./actions";
 import { parseRosterText } from "@/lib/roster";
+import { isPastDate, PERIOD_STATUS_LABEL, type PeriodStatus } from "@/lib/periods";
+
+function statusFromDates(start: string, end: string): PeriodStatus | null {
+  if (!start || !end) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  if (start > today) return "upcoming";
+  if (end < today) return "ended";
+  return "active";
+}
 
 const PALETTE = [
   "Amber",
@@ -42,7 +51,6 @@ export function NewPeriodForm() {
   );
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("13:00");
-  const [activate, setActivate] = useState(true);
 
   // Squad selection + per-squad config (roster + lead)
   const [selectedSquads, setSelectedSquads] = useState<Set<Squad>>(
@@ -95,10 +103,13 @@ export function NewPeriodForm() {
       activeDays: Array.from(activeDays),
       startTime,
       endTime,
-      activate,
       squads,
     };
   }
+
+  const predictedStatus = statusFromDates(startDate, endDate);
+  const startsInPast = isPastDate(startDate);
+  const endsInPast = isPastDate(endDate);
 
   const totalGirls = Array.from(selectedSquads).reduce(
     (sum, s) => sum + parseRosterText(squadConfigs[s]?.roster ?? "").length,
@@ -341,27 +352,45 @@ export function NewPeriodForm() {
         )}
       </section>
 
-      {/* SECTION 4 — Activate */}
+      {/* SECTION 4 — Status preview (replaces the old activate checkbox) */}
       <section className="bg-white rounded-2xl border-2 border-[var(--charcoal)] p-6 shadow-[3px_3px_0_var(--charcoal)] space-y-3">
         <div>
           <h2 className="font-display text-xl font-semibold text-[var(--charcoal)]">
-            4. Activate
+            4. Status
           </h2>
           <p className="mt-0.5 text-sm text-[var(--brown)]">
-            Setting a period active deactivates the previous one. Only one
-            period can be active at a time.
+            Periods go <b>active</b> on their start date and <b>end</b> on
+            their end date — automatically. No manual toggle.
           </p>
         </div>
 
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={activate}
-            onChange={(e) => setActivate(e.target.checked)}
-            className="size-4 border-2 border-[var(--charcoal)] rounded"
-          />
-          Activate this period as soon as it&apos;s created
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--brown)]">
+            With these dates this period would be:
+          </span>
+          {predictedStatus ? (
+            <span
+              className={[
+                "inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-bold uppercase tracking-[0.12em]",
+                predictedStatus === "active"
+                  ? "border-emerald-700 bg-emerald-50 text-emerald-800"
+                  : predictedStatus === "upcoming"
+                  ? "border-amber-700 bg-amber-50 text-amber-800"
+                  : "border-stone-500 bg-stone-100 text-stone-700",
+              ].join(" ")}
+            >
+              {PERIOD_STATUS_LABEL[predictedStatus]}
+            </span>
+          ) : null}
+        </div>
+
+        {(startsInPast || endsInPast) && (
+          <p className="text-xs text-amber-800 bg-amber-50 border-l-2 border-amber-700 px-3 py-1.5 rounded-r-md">
+            ⚠ {endsInPast
+              ? "Both dates are in the past — this period will start as ended."
+              : "Start date is in the past — the period will be considered active right away."}
+          </p>
+        )}
       </section>
 
       {/* Sticky submit */}

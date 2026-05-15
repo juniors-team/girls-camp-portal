@@ -86,7 +86,6 @@ export default async function EditPeriodPage({
     activeDays: parseActiveDays(period.activeDays),
     startTime: period.startTime,
     endTime: period.endTime,
-    isActive: period.isActive,
   };
 
   return (

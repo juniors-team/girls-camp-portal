@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { createSession, destroySession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { getActivePeriod, getPeriodStatus } from "@/lib/periods";
 
 const squadSubmitSchema = z.object({
   squadName: z
@@ -51,11 +52,9 @@ export async function submitSquadName(
   );
   if (!match) return { error: "Squad not found. Check the spelling." };
 
-  const activePeriod = await prisma.campPeriod.findFirst({
-    where: { isActive: true },
-  });
+  const activePeriod = await getActivePeriod(prisma);
   if (!activePeriod) {
-    return { error: "No active camp period. Ask your squad lead." };
+    return { error: "No camp is running today. Check back when camp starts." };
   }
 
   const girlCount = await prisma.girl.count({
@@ -94,7 +93,10 @@ export async function selectGirl(
   await createSession({
     userType: "girl",
     userId: girl.id,
-    archived: !girl.period.isActive,
+    // Archived = her period has ended (today > endDate). Upcoming periods
+    // are NOT archived — the welcome flow will surface a "camp starts on X"
+    // notice once that page is built.
+    archived: getPeriodStatus(girl.period) === "ended",
   });
   // After login we always land on /welcome — it forwards to /drop on first
   // visit, or to /dashboard once Day 0 setup is done.

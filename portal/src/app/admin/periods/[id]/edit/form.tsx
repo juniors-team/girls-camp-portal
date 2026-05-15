@@ -3,6 +3,15 @@
 import { useActionState, useState } from "react";
 import { updatePeriodAction, type EditPeriodResult } from "./actions";
 import { parseRosterText } from "@/lib/roster";
+import { isPastDate, PERIOD_STATUS_LABEL, type PeriodStatus } from "@/lib/periods";
+
+function statusFromDates(start: string, end: string): PeriodStatus | null {
+  if (!start || !end) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  if (start > today) return "upcoming";
+  if (end < today) return "ended";
+  return "active";
+}
 
 const PALETTE = [
   "Amber",
@@ -48,7 +57,6 @@ export type EditFormProps = {
     activeDays: (typeof DAY_CODES)[number][];
     startTime: string;
     endTime: string;
-    isActive: boolean;
   };
   existingSquads: ExistingSquadInitial[];
 };
@@ -72,7 +80,6 @@ export function EditPeriodForm({
   );
   const [startTime, setStartTime] = useState(initial.startTime);
   const [endTime, setEndTime] = useState(initial.endTime);
-  const [activate, setActivate] = useState(initial.isActive);
 
   // Existing squads — track lead name edits + "add girls" textarea per squad
   type ExistingEdit = {
@@ -141,7 +148,6 @@ export function EditPeriodForm({
       activeDays: Array.from(activeDays),
       startTime,
       endTime,
-      activate,
       existingSquads: existingSquads.map((s) => {
         const edit = existingEdits[s.periodSquadId];
         const roster = parseRosterText(edit?.addRoster ?? "").map((e) => ({
@@ -292,15 +298,41 @@ export function EditPeriodForm({
           </div>
         </div>
 
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={activate}
-            onChange={(e) => setActivate(e.target.checked)}
-            className="size-4 border-2 border-[var(--charcoal)] rounded"
-          />
-          This period is active (deactivates others if checked)
-        </label>
+        {(() => {
+          const predicted = statusFromDates(startDate, endDate);
+          const past = isPastDate(startDate);
+          return (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--brown)]">
+                  Status (from these dates):
+                </span>
+                {predicted && (
+                  <span
+                    className={[
+                      "inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-bold uppercase tracking-[0.12em]",
+                      predicted === "active"
+                        ? "border-emerald-700 bg-emerald-50 text-emerald-800"
+                        : predicted === "upcoming"
+                        ? "border-amber-700 bg-amber-50 text-amber-800"
+                        : "border-stone-500 bg-stone-100 text-stone-700",
+                    ].join(" ")}
+                  >
+                    {PERIOD_STATUS_LABEL[predicted]}
+                  </span>
+                )}
+              </div>
+              {past && (
+                <p className="text-xs text-amber-800 bg-amber-50 border-l-2 border-amber-700 px-3 py-1.5 rounded-r-md">
+                  ⚠ Start date is in the past — the period is considered active right away (or already ended if the end date is past too).
+                </p>
+              )}
+              <p className="text-xs text-[var(--brown)]">
+                Status auto-derives from dates. No manual activation toggle.
+              </p>
+            </div>
+          );
+        })()}
       </section>
 
       {/* SECTION 2 — Existing squads */}

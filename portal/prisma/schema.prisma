@@ -63,7 +63,9 @@ model CampPeriod {
   // at the auth layer yet.)
   startTime   String   @default("09:00")
   endTime     String   @default("13:00")
-  isActive    Boolean  @default(false)
+  // NOTE: there's no `isActive` column anymore. Active/upcoming/ended is
+  // derived from startDate/endDate vs today — see lib/periods.ts. Admin
+  // doesn't toggle activation; the camp goes live when its dates arrive.
   girls       Girl[]
   periodSquads PeriodSquad[]
   createdAt   DateTime @default(now())

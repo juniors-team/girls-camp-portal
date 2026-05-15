@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { GirlPicker } from "./picker";
+import { getActivePeriod } from "@/lib/periods";
 
 type SP = Promise<{ squad?: string }>;
 
@@ -15,9 +16,7 @@ export default async function SelectGirl({ searchParams }: { searchParams: SP })
   const squad = allSquads.find((s) => s.name.toLowerCase() === rawSquad.toLowerCase());
   if (!squad) redirect("/login");
 
-  const activePeriod = await prisma.campPeriod.findFirst({
-    where: { isActive: true },
-  });
+  const activePeriod = await getActivePeriod(prisma);
   if (!activePeriod) redirect("/login");
 
   const girls = await prisma.girl.findMany({

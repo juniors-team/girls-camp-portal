@@ -3,6 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
+import {
+  getActivePeriod,
+  getPeriodStatus,
+  PERIOD_STATUS_LABEL,
+  type PeriodStatus,
+} from "@/lib/periods";
 
 const DAY_LABEL: Record<string, string> = {
   SUN: "Sun",
@@ -29,13 +35,24 @@ function formatDate(d: Date | null | undefined): string {
   return d.toISOString().slice(0, 10);
 }
 
+function statusClasses(status: PeriodStatus): string {
+  switch (status) {
+    case "active":
+      return "border-emerald-700 bg-emerald-50 text-emerald-800";
+    case "upcoming":
+      return "border-amber-700 bg-amber-50 text-amber-800";
+    case "ended":
+      return "border-stone-500 bg-stone-100 text-stone-700";
+  }
+}
+
 export default async function AdminDashboard() {
   const session = await getSession();
   if (!session || session.userType !== "admin") redirect("/admin/login");
 
   const [activePeriod, allPeriods, girlCount, slotCount, squadCount, completedCount] =
     await Promise.all([
-      prisma.campPeriod.findFirst({ where: { isActive: true } }),
+      getActivePeriod(prisma),
       prisma.campPeriod.findMany({
         orderBy: { startDate: "desc" },
         include: {
@@ -58,8 +75,8 @@ export default async function AdminDashboard() {
             </h1>
             <p className="text-xs text-stone-500">
               {activePeriod
-                ? `Active: ${activePeriod.name}`
-                : "No active period"}
+                ? `Active today: ${activePeriod.name}`
+                : "No period is running today."}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -79,7 +96,7 @@ export default async function AdminDashboard() {
         <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Stat label="Squads" value={squadCount} />
           <Stat label="Slots" value={slotCount} />
-          <Stat label="Girls (active)" value={girlCount} />
+          <Stat label="Girls (all periods)" value={girlCount} />
           <Stat label="Days completed" value={completedCount} />
         </section>
 
@@ -95,7 +112,11 @@ export default async function AdminDashboard() {
                   {activePeriod.name}
                 </h2>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-xs font-semibold">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-bold uppercase tracking-[0.12em] ${statusClasses(
+                  "active"
+                )}`}
+              >
                 <span className="size-1.5 rounded-full bg-emerald-600" />
                 Live
               </span>
@@ -134,8 +155,30 @@ export default async function AdminDashboard() {
                 </dd>
               </div>
             </dl>
+            <Link
+              href={`/admin/periods/${activePeriod.id}/edit`}
+              className="inline-block mt-4 text-xs font-semibold text-stone-700 underline underline-offset-2 hover:text-stone-900"
+            >
+              Edit active period →
+            </Link>
           </section>
-        ) : null}
+        ) : (
+          <section className="bg-amber-50 border border-amber-300 rounded-lg p-6">
+            <h2 className="font-display text-lg font-semibold text-amber-900">
+              No period is running today
+            </h2>
+            <p className="mt-1 text-sm text-amber-800">
+              Today&apos;s date doesn&apos;t fall inside any saved period.
+              Create one to let girls log in.
+            </p>
+            <Link
+              href="/admin/periods/new"
+              className="inline-flex items-center gap-1.5 mt-3 rounded-full bg-amber-900 text-white text-sm font-semibold px-3.5 py-1.5 hover:bg-amber-800 transition"
+            >
+              + Create a period
+            </Link>
+          </section>
+        )}
 
         {/* All periods */}
         <section className="bg-white rounded-lg border border-stone-200 p-6">
@@ -150,7 +193,7 @@ export default async function AdminDashboard() {
           </div>
           <p className="mt-1 text-sm text-stone-600">
             {allPeriods.length} period{allPeriods.length === 1 ? "" : "s"} on
-            record.
+            record. Status is derived from each period&apos;s dates.
           </p>
 
           {allPeriods.length === 0 ? (
@@ -159,45 +202,70 @@ export default async function AdminDashboard() {
             </p>
           ) : (
             <ul className="mt-4 divide-y divide-stone-100">
-              {allPeriods.map((p) => (
-                <li key={p.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold truncate">
-                      {p.name}
-                      {p.isActive && (
-                        <span className="ml-2 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700">
-                          · Active
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-xs text-stone-500 mt-0.5">
-                      {formatDate(p.startDate)} → {formatDate(p.endDate)} ·{" "}
-                      {formatActiveDays(p.activeDays)} · {p.startTime}–{p.endTime} ·{" "}
-                      {p._count.girls} girl{p._count.girls === 1 ? "" : "s"}
-                    </p>
-                  </div>
-                  <Link
-                    href={`/admin/periods/${p.id}/edit`}
-                    className="flex-shrink-0 inline-flex items-center rounded-full border border-stone-300 bg-white text-xs font-semibold text-stone-700 px-3 py-1.5 hover:bg-stone-50 transition"
+              {allPeriods.map((p) => {
+                const status = getPeriodStatus(p);
+                return (
+                  <li
+                    key={p.id}
+                    className="py-3 flex items-center justify-between gap-3"
                   >
-                    Edit
-                  </Link>
-                </li>
-              ))}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold truncate flex items-center gap-2">
+                        <span>{p.name}</span>
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] ${statusClasses(
+                            status
+                          )}`}
+                        >
+                          {PERIOD_STATUS_LABEL[status]}
+                        </span>
+                      </p>
+                      <p className="text-xs text-stone-500 mt-0.5">
+                        {formatDate(p.startDate)} → {formatDate(p.endDate)} ·{" "}
+                        {formatActiveDays(p.activeDays)} · {p.startTime}–{p.endTime} ·{" "}
+                        {p._count.girls} girl{p._count.girls === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/admin/periods/${p.id}/edit`}
+                      className="flex-shrink-0 inline-flex items-center rounded-full border border-stone-300 bg-white text-xs font-semibold text-stone-700 px-3 py-1.5 hover:bg-stone-50 transition"
+                    >
+                      Edit
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
 
-        {/* Build status — kept as a reference */}
+        {/* Quick link to per-girl admin view */}
+        {activePeriod ? (
+          <section className="bg-white rounded-lg border border-stone-200 p-6">
+            <h2 className="font-display text-lg font-semibold">Girl directory</h2>
+            <p className="mt-1 text-sm text-stone-600">
+              Open a girl&apos;s record to see her brand, artifacts, day
+              progress, and prompts.
+            </p>
+            <Link
+              href={`/admin/periods/${activePeriod.id}/girls`}
+              className="inline-block mt-3 text-sm font-semibold text-stone-900 underline underline-offset-2"
+            >
+              Browse girls in this period →
+            </Link>
+          </section>
+        ) : null}
+
+        {/* Build status — kept as reference */}
         <section className="bg-white rounded-lg border border-stone-200 p-6">
           <h2 className="font-display text-lg font-semibold">Build status</h2>
           <ul className="mt-3 space-y-1 text-sm text-stone-700">
             <li>✓ Phase 0: Scaffold + dependencies</li>
-            <li>✓ Phase 1: Schema + seed (period/slot model)</li>
+            <li>✓ Phase 1: Schema + seed</li>
             <li>✓ Phase 2: Auth (girl + admin login + middleware)</li>
-            <li>✓ Phase 3: App shell + Rayda avatar + day nav</li>
+            <li>✓ Phase 3: App shell + Rayda + day nav</li>
             <li>✓ Onboarding: Squad Code → Pick Name → Welcome → Drop → Dashboard</li>
-            <li>✓ Admin: period creation with schedule + squads + rosters</li>
+            <li>✓ Admin: date-driven periods, squad leads, roster edit, per-girl view</li>
             <li className="text-stone-400">
               … Phase 4: Prompt Builder pattern (next)
             </li>

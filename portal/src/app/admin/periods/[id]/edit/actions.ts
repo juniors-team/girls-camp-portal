@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { checkPeriodOverlap } from "@/lib/periods";
 
 const DAY_CODES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as const;
 
@@ -44,7 +45,6 @@ const editPayloadSchema = z.object({
   activeDays: z.array(z.enum(DAY_CODES)).min(1),
   startTime: z.string().regex(/^\d{2}:\d{2}$/),
   endTime: z.string().regex(/^\d{2}:\d{2}$/),
-  activate: z.boolean(),
   existingSquads: z.array(existingSquadSchema),
   newSquads: z.array(newSquadSchema),
 });
@@ -89,18 +89,21 @@ export async function updatePeriodAction(
     return { error: "Start time must be before end time." };
   }
 
-  await prisma.$transaction(async (tx) => {
-    // 1. Activation: if this period should be active and isn't, deactivate
-    //    the others. If it should be inactive, just set it false (other
-    //    period stays active or none does).
-    if (parsed.activate) {
-      await tx.campPeriod.updateMany({
-        where: { isActive: true, NOT: { id: parsed.periodId } },
-        data: { isActive: false },
-      });
-    }
+  // Block overlap with other periods (excluding self)
+  const overlap = await checkPeriodOverlap(
+    prisma,
+    new Date(`${parsed.startDate}T00:00:00Z`),
+    new Date(`${parsed.endDate}T00:00:00Z`),
+    parsed.periodId
+  );
+  if (overlap.overlaps) {
+    return {
+      error: `Dates overlap with "${overlap.conflictingName}". Pick a range that doesn't collide.`,
+    };
+  }
 
-    // 2. Update the period itself
+  await prisma.$transaction(async (tx) => {
+    // Update the period itself (no isActive — status is date-derived)
     await tx.campPeriod.update({
       where: { id: parsed.periodId },
       data: {
@@ -110,7 +113,6 @@ export async function updatePeriodAction(
         activeDays: JSON.stringify(parsed.activeDays),
         startTime: parsed.startTime,
         endTime: parsed.endTime,
-        isActive: parsed.activate,
       },
     });
 
