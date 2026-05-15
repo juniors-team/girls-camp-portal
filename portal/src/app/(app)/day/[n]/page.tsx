@@ -1,11 +1,13 @@
 import { getDayTitle } from "@/components/day-nav";
 import { PhasePillRow } from "@/components/phase-pill-row";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 export default async function DayPage({ params }: { params: Promise<{ n: string }> }) {
   const { n } = await params;
   const day = parseInt(n, 10);
   if (isNaN(day) || day < 0 || day > 9) notFound();
+  // Day 0 has its own dedicated route (/drop) with the photo + team flow.
+  if (day === 0) redirect("/drop");
 
   return (
     <section className="relative overflow-hidden bg-[var(--sky)] border-2 border-[var(--charcoal)] rounded-[28px] p-7 sm:p-9 shadow-[4px_4px_0_var(--charcoal)]">

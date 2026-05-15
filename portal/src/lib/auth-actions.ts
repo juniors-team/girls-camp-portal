@@ -96,7 +96,9 @@ export async function selectGirl(
     userId: girl.id,
     archived: !girl.period.isActive,
   });
-  redirect("/dashboard");
+  // After login we always land on /welcome — it forwards to /drop on first
+  // visit, or to /dashboard once Day 0 setup is done.
+  redirect("/welcome");
 }
 
 export async function loginAdmin(
