@@ -17,6 +17,11 @@ const PALETTE_COLORS: Record<string, string> = {
   Mauve: "#C8A2C8",
 };
 
+const rosterEntrySchema = z.object({
+  firstName: z.string().trim().min(1),
+  lastName: z.string().trim().min(1).nullable(),
+});
+
 const periodSchema = z.object({
   name: z.string().trim().min(2).max(80),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -29,7 +34,10 @@ const periodSchema = z.object({
     .array(
       z.object({
         name: z.string().trim().min(2).max(40),
-        roster: z.array(z.string().trim().min(1)).max(20),
+        leadName: z.string().trim().min(1).max(80).nullable(),
+        // Roster is OPTIONAL — empty list means "create the squad in the
+        // period but no girls yet, admin will add them later in /edit".
+        roster: z.array(rosterEntrySchema).max(20),
       })
     )
     .min(1),
@@ -42,13 +50,9 @@ export type CreatePeriodResult =
   | { ok: true; periodId: string };
 
 /**
- * Create a CampPeriod with its squads, slots, and girls in one shot.
- * Returns a result object the client form reads with useActionState.
- *
- * - If `activate=true`, deactivates all other periods first.
- * - Each squad in the input becomes a Squad row (find-or-create by name).
- * - Each roster line becomes a Girl row with auto-assigned Slot + displayId.
- *   displayId is computed as MAX(existing)+1, then increments.
+ * Create a CampPeriod with its squads, optional rosters, and squad
+ * leads in one transaction. Roster being empty is fine — admins can
+ * add girls later via /admin/periods/[id]/edit.
  */
 export async function createPeriodAction(
   _prev: CreatePeriodResult | null,
@@ -59,9 +63,6 @@ export async function createPeriodAction(
     return { error: "Not authorized." };
   }
 
-  // Parse the JSON payload that the client form serializes into a single
-  // hidden "payload" field — multi-step structures are awkward in plain
-  // formData, so this lets us treat it like a typed object.
   const raw = formData.get("payload");
   if (typeof raw !== "string") return { error: "Missing form payload." };
 
@@ -79,14 +80,10 @@ export async function createPeriodAction(
   if (parsed.startTime >= parsed.endTime) {
     return { error: "Start time must be before end time." };
   }
-  if (parsed.squads.every((s) => s.roster.length === 0)) {
-    return { error: "At least one squad must have a roster." };
-  }
 
   let createdPeriodId: string | null = null;
 
   await prisma.$transaction(async (tx) => {
-    // If activating, deactivate other periods first
     if (parsed.activate) {
       await tx.campPeriod.updateMany({
         where: { isActive: true },
@@ -107,7 +104,6 @@ export async function createPeriodAction(
     });
     createdPeriodId = period.id;
 
-    // Compute the global next displayId
     const lastGirl = await tx.girl.findFirst({
       orderBy: { displayId: "desc" },
       select: { displayId: true },
@@ -115,9 +111,7 @@ export async function createPeriodAction(
     let nextDisplayId = (lastGirl?.displayId ?? 0) + 1;
 
     for (const squadInput of parsed.squads) {
-      if (squadInput.roster.length === 0) continue;
-
-      // Find or create Squad by name
+      // Find or create Squad by name (palette colors fall back to mauve)
       let squad = await tx.squad.findUnique({
         where: { name: squadInput.name },
       });
@@ -128,7 +122,18 @@ export async function createPeriodAction(
         });
       }
 
-      // Find max slot position already taken in this squad (across all periods)
+      // Link squad into this period (squad lead lives on this row)
+      await tx.periodSquad.create({
+        data: {
+          periodId: period.id,
+          squadId: squad.id,
+          leadName: squadInput.leadName,
+        },
+      });
+
+      // Skip Girl creation when roster is empty — admin will add later
+      if (squadInput.roster.length === 0) continue;
+
       const lastSlot = await tx.slot.findFirst({
         where: { squadId: squad.id },
         orderBy: { position: "desc" },
@@ -138,8 +143,7 @@ export async function createPeriodAction(
 
       const upperName = squad.name.toUpperCase();
 
-      for (const firstName of squadInput.roster) {
-        // Create a new slot for each new girl (slots accumulate over time)
+      for (const entry of squadInput.roster) {
         const slot = await tx.slot.create({
           data: {
             squadId: squad.id,
@@ -154,8 +158,9 @@ export async function createPeriodAction(
             displayId: nextDisplayId,
             slotId: slot.id,
             periodId: period.id,
-            firstName,
-            age: 10, // default; admin can edit per girl in Phase 8
+            firstName: entry.firstName,
+            lastName: entry.lastName,
+            age: 10,
             brand: { create: {} },
           },
         });

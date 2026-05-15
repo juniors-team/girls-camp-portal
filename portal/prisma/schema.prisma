@@ -16,7 +16,25 @@ model Squad {
   name      String  @unique         // "Amber"
   color     String                  // hex placeholder until brand team locks
   slots     Slot[]
+  periodSquads PeriodSquad[]
   createdAt DateTime @default(now())
+}
+
+// Per-period squad activation. Links a Squad into a CampPeriod and
+// captures the squad lead's name. A squad can run in multiple periods
+// with different leads. Created when admin picks the squad on /admin/periods/new.
+model PeriodSquad {
+  id        String     @id @default(cuid())
+  periodId  String
+  period    CampPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  squadId   String
+  squad     Squad      @relation(fields: [squadId], references: [id])
+  // Free-form name of the human running this squad in this period.
+  // Shows up on the Day 0 polaroid card and in admin views.
+  leadName  String?
+  createdAt DateTime   @default(now())
+
+  @@unique([periodId, squadId])
 }
 
 // Permanent: the 48 seats (6 squads × 8 slots). memberCode never changes.
@@ -47,6 +65,7 @@ model CampPeriod {
   endTime     String   @default("13:00")
   isActive    Boolean  @default(false)
   girls       Girl[]
+  periodSquads PeriodSquad[]
   createdAt   DateTime @default(now())
 }
 

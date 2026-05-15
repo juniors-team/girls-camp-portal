@@ -89,12 +89,35 @@ async function main() {
         slotId: slot.id,
         periodId: period.id,
         firstName: `Test${slot.squad.name}${slot.position}`,
+        lastName: "Founder",
         age: 8 + (slot.position % 6),
         brand: { create: {} },
       },
     });
   }
   console.log(`  ✓ ${allSlots.length} test girls created`);
+
+  // 4b. PeriodSquad rows — link each seeded squad into this period with
+  // a placeholder squad lead. Admin can edit the lead via /admin/periods/[id]/edit.
+  const allSquads = await prisma.squad.findMany();
+  const SAMPLE_LEADS: Record<string, string> = {
+    Amber: "Maya",
+    Coral: "Hala",
+    Rose: "Reem",
+    Sky: "Dana",
+    Mint: "Lina",
+    Sand: "Noor",
+  };
+  for (const squad of allSquads) {
+    await prisma.periodSquad.create({
+      data: {
+        periodId: period.id,
+        squadId: squad.id,
+        leadName: SAMPLE_LEADS[squad.name] ?? null,
+      },
+    });
+  }
+  console.log(`  ✓ ${allSquads.length} PeriodSquad links created (with placeholder leads)`);
 
   // 5. Print the assigned displayIds so we know which girl is which.
   const seededGirls = await prisma.girl.findMany({

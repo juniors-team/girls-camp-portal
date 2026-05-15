@@ -176,6 +176,12 @@ export default async function AdminDashboard() {
                       {p._count.girls} girl{p._count.girls === 1 ? "" : "s"}
                     </p>
                   </div>
+                  <Link
+                    href={`/admin/periods/${p.id}/edit`}
+                    className="flex-shrink-0 inline-flex items-center rounded-full border border-stone-300 bg-white text-xs font-semibold text-stone-700 px-3 py-1.5 hover:bg-stone-50 transition"
+                  >
+                    Edit
+                  </Link>
                 </li>
               ))}
             </ul>

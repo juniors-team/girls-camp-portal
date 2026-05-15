@@ -30,12 +30,24 @@ export default async function Drop() {
   );
   if (day0Done) redirect("/dashboard");
 
+  // Look up the squad lead for this girl's squad in her period.
+  const periodSquad = await prisma.periodSquad.findUnique({
+    where: {
+      periodId_squadId: {
+        periodId: girl.periodId,
+        squadId: girl.slot.squadId,
+      },
+    },
+    select: { leadName: true },
+  });
+
   return (
     <DropView
       founderName={girl.firstName}
       founderId={girl.displayId}
       squadName={girl.slot.squad.name}
       slotLabel={titleCaseSlot(girl.slot.memberCode)}
+      squadLead={periodSquad?.leadName ?? "Your squad lead"}
     />
   );
 }

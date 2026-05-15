@@ -2,8 +2,17 @@
 
 import { useActionState, useState } from "react";
 import { createPeriodAction, type CreatePeriodResult } from "./actions";
+import { parseRosterText } from "@/lib/roster";
 
-const PALETTE = ["Amber", "Coral", "Rose", "Sky", "Mint", "Sand", "Mauve"] as const;
+const PALETTE = [
+  "Amber",
+  "Coral",
+  "Rose",
+  "Sky",
+  "Mint",
+  "Sand",
+  "Mauve",
+] as const;
 const DAY_CODES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as const;
 const DAY_LABELS: Record<(typeof DAY_CODES)[number], string> = {
   SUN: "Sun",
@@ -16,7 +25,7 @@ const DAY_LABELS: Record<(typeof DAY_CODES)[number], string> = {
 };
 
 type Squad = (typeof PALETTE)[number];
-type Roster = Partial<Record<Squad, string>>; // raw textarea contents per squad
+type SquadConfig = { roster: string; leadName: string };
 
 export function NewPeriodForm() {
   const [state, formAction, pending] = useActionState<
@@ -24,7 +33,7 @@ export function NewPeriodForm() {
     FormData
   >(createPeriodAction, null);
 
-  // Schedule fields
+  // Schedule
   const [name, setName] = useState("Summer 2026 — Period 1");
   const [startDate, setStartDate] = useState("2026-07-05");
   const [endDate, setEndDate] = useState("2026-07-15");
@@ -35,11 +44,13 @@ export function NewPeriodForm() {
   const [endTime, setEndTime] = useState("13:00");
   const [activate, setActivate] = useState(true);
 
-  // Squad selection + per-squad rosters
+  // Squad selection + per-squad config (roster + lead)
   const [selectedSquads, setSelectedSquads] = useState<Set<Squad>>(
     new Set(["Amber", "Coral", "Mauve"])
   );
-  const [rosters, setRosters] = useState<Roster>({});
+  const [squadConfigs, setSquadConfigs] = useState<
+    Partial<Record<Squad, SquadConfig>>
+  >({});
 
   function toggleDay(code: (typeof DAY_CODES)[number]) {
     const next = new Set(activeDays);
@@ -53,18 +64,30 @@ export function NewPeriodForm() {
     setSelectedSquads(next);
   }
 
-  function parseRoster(text: string): string[] {
-    return text
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
+  function updateSquad(s: Squad, patch: Partial<SquadConfig>) {
+    setSquadConfigs((prev) => ({
+      ...prev,
+      [s]: {
+        roster: prev[s]?.roster ?? "",
+        leadName: prev[s]?.leadName ?? "",
+        ...patch,
+      },
+    }));
   }
 
   function payload() {
-    const squads = Array.from(selectedSquads).map((s) => ({
-      name: s,
-      roster: parseRoster(rosters[s] ?? ""),
-    }));
+    const squads = Array.from(selectedSquads).map((s) => {
+      const cfg = squadConfigs[s] ?? { roster: "", leadName: "" };
+      const entries = parseRosterText(cfg.roster);
+      return {
+        name: s,
+        leadName: cfg.leadName.trim() || null,
+        roster: entries.map((e) => ({
+          firstName: e.firstName,
+          lastName: e.lastName ?? null,
+        })),
+      };
+    });
     return {
       name,
       startDate,
@@ -78,12 +101,10 @@ export function NewPeriodForm() {
   }
 
   const totalGirls = Array.from(selectedSquads).reduce(
-    (sum, s) => sum + parseRoster(rosters[s] ?? "").length,
+    (sum, s) => sum + parseRosterText(squadConfigs[s]?.roster ?? "").length,
     0
   );
 
-  // Submit handler stuffs JSON into a single hidden field so the server
-  // action can validate everything at once.
   return (
     <form
       action={(formData) => {
@@ -104,9 +125,7 @@ export function NewPeriodForm() {
           <h2 className="font-display text-xl font-semibold text-[var(--charcoal)]">
             1. Schedule
           </h2>
-          <p className="mt-0.5 text-sm text-[var(--brown)]">
-            When this camp runs.
-          </p>
+          <p className="mt-0.5 text-sm text-[var(--brown)]">When this camp runs.</p>
         </div>
 
         <div>
@@ -239,14 +258,16 @@ export function NewPeriodForm() {
         </div>
       </section>
 
-      {/* SECTION 3 — Rosters */}
-      <section className="bg-white rounded-2xl border-2 border-[var(--charcoal)] p-6 shadow-[3px_3px_0_var(--charcoal)] space-y-4">
+      {/* SECTION 3 — Per-squad config: lead + optional roster */}
+      <section className="bg-white rounded-2xl border-2 border-[var(--charcoal)] p-6 shadow-[3px_3px_0_var(--charcoal)] space-y-5">
         <div>
           <h2 className="font-display text-xl font-semibold text-[var(--charcoal)]">
-            3. Rosters
+            3. Squad leads + rosters
           </h2>
           <p className="mt-0.5 text-sm text-[var(--brown)]">
-            One first name per line per squad. Each girl auto-gets a unique ID.
+            For each squad: who leads it, and (optionally) who&apos;s in it. You
+            can leave rosters empty now and add girls later via the period
+            edit page.
           </p>
         </div>
 
@@ -255,28 +276,64 @@ export function NewPeriodForm() {
             Pick at least one squad above first.
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-6">
             {Array.from(selectedSquads).map((s) => {
-              const count = parseRoster(rosters[s] ?? "").length;
+              const cfg = squadConfigs[s] ?? { roster: "", leadName: "" };
+              const count = parseRosterText(cfg.roster).length;
               return (
-                <div key={s}>
-                  <label className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.1em] text-[var(--brown)] mb-1">
-                    <span>{s}</span>
-                    <span
-                      className={count > 15 ? "text-[var(--coral-dark)]" : ""}
-                    >
-                      {count} / 15
-                    </span>
-                  </label>
-                  <textarea
-                    rows={8}
-                    value={rosters[s] ?? ""}
-                    onChange={(e) =>
-                      setRosters({ ...rosters, [s]: e.target.value })
-                    }
-                    placeholder={"Layan\nMaya\nNoor\n…"}
-                    className="w-full border-2 border-[var(--charcoal)] rounded-lg px-3 py-2 text-sm bg-[var(--cream)] font-mono"
-                  />
+                <div
+                  key={s}
+                  className="rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-3"
+                >
+                  <h3 className="font-display text-lg font-semibold text-[var(--charcoal)]">
+                    {s}
+                  </h3>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-[0.1em] text-[var(--brown)] mb-1">
+                      Squad lead (optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={cfg.leadName}
+                      onChange={(e) =>
+                        updateSquad(s, { leadName: e.target.value })
+                      }
+                      placeholder="Maya"
+                      className="w-full sm:max-w-xs border-2 border-[var(--charcoal)] rounded-lg px-3 py-2 text-base bg-white"
+                    />
+                    <p className="mt-1 text-xs text-[var(--brown)]">
+                      Shows up on the squad polaroid in Day 0 and in admin
+                      views. Edit anytime.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.1em] text-[var(--brown)] mb-1">
+                      <span>Roster (optional)</span>
+                      <span
+                        className={count > 15 ? "text-[var(--coral-dark)]" : ""}
+                      >
+                        {count} / 15
+                      </span>
+                    </label>
+                    <textarea
+                      rows={6}
+                      value={cfg.roster}
+                      onChange={(e) =>
+                        updateSquad(s, { roster: e.target.value })
+                      }
+                      placeholder={
+                        "Layan\nMaya Bint Saud\nKhaled, Noor\n…"
+                      }
+                      className="w-full border-2 border-[var(--charcoal)] rounded-lg px-3 py-2 text-sm bg-white font-mono"
+                    />
+                    <p className="mt-1 text-xs text-[var(--brown)]">
+                      One name per line. Accepts <code>First</code>,{" "}
+                      <code>First Last</code>, or <code>Last, First</code>.
+                      Leave empty to add girls later.
+                    </p>
+                  </div>
                 </div>
               );
             })}
@@ -307,17 +364,17 @@ export function NewPeriodForm() {
         </label>
       </section>
 
-      {/* Footer summary + submit */}
+      {/* Sticky submit */}
       <div className="flex items-center justify-between gap-4 sticky bottom-4 bg-[var(--cream)] border-2 border-[var(--charcoal)] rounded-2xl px-5 py-4 shadow-[3px_3px_0_var(--charcoal)]">
         <p className="text-sm text-[var(--brown)]">
           <b className="text-[var(--charcoal)]">{selectedSquads.size}</b> squad
           {selectedSquads.size === 1 ? "" : "s"} ·{" "}
           <b className="text-[var(--charcoal)]">{totalGirls}</b> girl
-          {totalGirls === 1 ? "" : "s"} total
+          {totalGirls === 1 ? "" : "s"} on the rosters
         </p>
         <button
           type="submit"
-          disabled={pending || totalGirls === 0}
+          disabled={pending || selectedSquads.size === 0}
           className="rounded-[100px] border-2 border-[var(--charcoal)] bg-[var(--coral)] px-5 py-2.5 text-sm font-semibold text-white shadow-[3px_3px_0_var(--charcoal)] transition-all hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[5px_5px_0_var(--charcoal)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-x-0 disabled:hover:translate-y-0"
         >
           {pending ? "Creating..." : "Create period →"}
