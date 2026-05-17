@@ -18,7 +18,7 @@ const squadSubmitSchema = z.object({
 });
 
 const girlSelectSchema = z.object({
-  girlId: z.string().cuid(),
+  girlId: z.string().min(1),
 });
 
 const adminLoginSchema = z.object({
