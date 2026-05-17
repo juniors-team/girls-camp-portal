@@ -102,7 +102,7 @@ export async function createPeriodAction(
         name: parsed.name,
         startDate: new Date(`${parsed.startDate}T00:00:00Z`),
         endDate: new Date(`${parsed.endDate}T00:00:00Z`),
-        activeDays: JSON.stringify(parsed.activeDays),
+        activeDays: parsed.activeDays,
         startTime: parsed.startTime,
         endTime: parsed.endTime,
       },

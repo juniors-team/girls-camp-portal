@@ -20,5 +20,8 @@ Icon
 # Claude Code local state (keep CLAUDE.md tracked, ignore session/cache)
 .claude/local/
 
+# MCP config contains the Supabase access token — keep local-only.
+.mcp.json
+
 # OS
 Thumbs.db

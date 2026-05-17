@@ -6,6 +6,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { checkPeriodOverlap } from "@/lib/periods";
 import { isValidPhotoDataUrl } from "@/lib/photo";
+import {
+  uploadPhotoFromDataUrl,
+  pathFromPublicUrl,
+  deletePhoto,
+} from "@/lib/supabase";
 
 const DAY_CODES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as const;
 
@@ -111,7 +116,7 @@ export async function updatePeriodAction(
         name: parsed.name,
         startDate: new Date(`${parsed.startDate}T00:00:00Z`),
         endDate: new Date(`${parsed.endDate}T00:00:00Z`),
-        activeDays: JSON.stringify(parsed.activeDays),
+        activeDays: parsed.activeDays,
         startTime: parsed.startTime,
         endTime: parsed.endTime,
       },
@@ -253,9 +258,38 @@ export async function saveLeadPhotoAction(
       error: "Photo didn't pass the format/size check. Try a smaller image.",
     };
   }
+
+  // If the row already has a photo URL, schedule deletion of that object
+  // so the bucket doesn't accumulate orphans on replace/clear.
+  const existing = await prisma.periodSquad.findUnique({
+    where: { id: periodSquadId },
+    select: { leadPhotoUrl: true },
+  });
+  const oldPath = existing?.leadPhotoUrl
+    ? pathFromPublicUrl(existing.leadPhotoUrl.split("?")[0])
+    : null;
+
+  let newUrl: string | null = null;
+  if (dataUrl !== null) {
+    const path = `leads/${periodSquadId}/photo.jpg`;
+    const result = await uploadPhotoFromDataUrl(dataUrl, path);
+    if ("error" in result) {
+      return { error: `Upload failed: ${result.error}` };
+    }
+    newUrl = `${result.url}?v=${Date.now()}`;
+  }
+
   await prisma.periodSquad.update({
     where: { id: periodSquadId },
-    data: { leadPhotoUrl: dataUrl },
+    data: { leadPhotoUrl: newUrl },
   });
+
+  // Best-effort cleanup of the prior object if the path changed (different
+  // periodSquadId paths shouldn't happen, but on clear we want the file
+  // gone too).
+  if (oldPath && (newUrl === null || !oldPath.includes(periodSquadId))) {
+    await deletePhoto(oldPath);
+  }
+
   return { ok: true };
 }

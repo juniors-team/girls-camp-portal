@@ -1,16 +1,14 @@
 import { PrismaClient } from "@prisma/client";
-import { PrismaLibSql } from "@prisma/adapter-libsql";
+import { PrismaPg } from "@prisma/adapter-pg";
 
 const globalForPrisma = global as unknown as { prisma?: PrismaClient };
 
 function buildPrisma(): PrismaClient {
-  const adapter = new PrismaLibSql({
-    url:
-      process.env.TURSO_DATABASE_URL ??
-      process.env.DATABASE_URL ??
-      "file:./dev.db",
-    authToken: process.env.TURSO_AUTH_TOKEN,
-  });
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    throw new Error("DATABASE_URL is not set. Add it to .env.local.");
+  }
+  const adapter = new PrismaPg({ connectionString: url });
   return new PrismaClient({ adapter });
 }
 

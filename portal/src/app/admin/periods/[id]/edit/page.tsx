@@ -14,14 +14,9 @@ function isValidDayCode(s: string): s is DayCode {
   return (DAY_CODES as readonly string[]).includes(s);
 }
 
-function parseActiveDays(json: string): DayCode[] {
-  try {
-    const arr = JSON.parse(json);
-    if (!Array.isArray(arr)) return [];
-    return arr.filter(isValidDayCode);
-  } catch {
-    return [];
-  }
+function parseActiveDays(days: unknown): DayCode[] {
+  if (!Array.isArray(days)) return [];
+  return days.filter((d): d is DayCode => typeof d === "string" && isValidDayCode(d));
 }
 
 export default async function EditPeriodPage({

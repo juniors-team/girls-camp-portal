@@ -20,14 +20,9 @@ const DAY_LABEL: Record<string, string> = {
   SAT: "Sat",
 };
 
-function formatActiveDays(json: string): string {
-  try {
-    const arr = JSON.parse(json) as string[];
-    if (!Array.isArray(arr) || arr.length === 0) return "—";
-    return arr.map((d) => DAY_LABEL[d] ?? d).join(" · ");
-  } catch {
-    return "—";
-  }
+function formatActiveDays(days: unknown): string {
+  if (!Array.isArray(days) || days.length === 0) return "—";
+  return days.map((d) => DAY_LABEL[d as string] ?? String(d)).join(" · ");
 }
 
 function formatDate(d: Date | null | undefined): string {

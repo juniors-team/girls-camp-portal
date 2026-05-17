@@ -1,41 +1,42 @@
 // Girls Camp Portal — Prisma schema
 // Architecture: Squad → Slot (permanent member codes) → Girl (per CampPeriod)
 // Login codes (AMBER-05) recycle across periods; old girls + work archive intact.
+//
+// Hosted on Supabase Postgres (migrated 2026-05-17 from Turso/libSQL).
+// JSON-shaped columns are now native `Json` instead of stringified text.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 // Permanent: the 6 squad identities (Amber, Coral, Rose, Sky, Mint, Sand)
 model Squad {
-  id        String  @id @default(cuid())
-  name      String  @unique         // "Amber"
-  color     String                  // hex placeholder until brand team locks
-  slots     Slot[]
+  id           String        @id @default(cuid())
+  name         String        @unique // "Amber"
+  color        String                 // hex placeholder until brand team locks
+  slots        Slot[]
   periodSquads PeriodSquad[]
-  createdAt DateTime @default(now())
+  createdAt    DateTime      @default(now())
 }
 
 // Per-period squad activation. Links a Squad into a CampPeriod and
 // captures the squad lead's name. A squad can run in multiple periods
 // with different leads. Created when admin picks the squad on /admin/periods/new.
 model PeriodSquad {
-  id        String     @id @default(cuid())
-  periodId  String
-  period    CampPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
-  squadId   String
-  squad     Squad      @relation(fields: [squadId], references: [id])
+  id           String     @id @default(cuid())
+  periodId     String
+  period       CampPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  squadId      String
+  squad        Squad      @relation(fields: [squadId], references: [id])
   // Free-form name of the human running this squad in this period.
   // Shows up on the Day 0 polaroid card and in admin views.
   leadName     String?
-  // Optional photo for the squad lead (base64 data URL, jpeg/png/webp).
-  // Uploaded by admin from the period edit page; surfaces on the
-  // Day 0 polaroid card when set, otherwise the polaroid shows the
-  // lead's first initial as a placeholder.
+  // Optional Supabase Storage URL for the squad lead's photo. Uploaded by
+  // admin from the period edit page; surfaces on the Day 0 polaroid card.
   leadPhotoUrl String?
   createdAt    DateTime   @default(now())
 
@@ -44,106 +45,103 @@ model PeriodSquad {
 
 // Permanent: the 48 seats (6 squads × 8 slots). memberCode never changes.
 model Slot {
-  id         String  @id @default(cuid())
+  id         String @id @default(cuid())
   squadId    String
-  squad      Squad   @relation(fields: [squadId], references: [id])
-  position   Int                    // 1-8
-  memberCode String  @unique        // "AMBER-05"
-  girls      Girl[]                 // all girls who have held this slot, across periods
+  squad      Squad  @relation(fields: [squadId], references: [id])
+  position   Int    // 1-8
+  memberCode String @unique // "AMBER-05"
+  girls      Girl[] // all girls who have held this slot, across periods
 
   @@unique([squadId, position])
 }
 
-// One row per camp run. Exactly one isActive=true at any time.
+// One row per camp run.
 model CampPeriod {
-  id          String   @id @default(cuid())
-  name        String                  // "Summer 2026 — Period 1"
-  startDate   DateTime                // first camp day
-  endDate     DateTime                // last camp day (now required)
-  // Days of the week the camp runs. JSON string array of 3-letter codes
-  // in any of: SUN, MON, TUE, WED, THU, FRI, SAT.
-  // SQLite has no native arrays so we store as stringified JSON.
-  activeDays  String   @default("[\"SUN\",\"MON\",\"TUE\",\"WED\",\"THU\"]")
-  // Daily session window, "HH:mm" 24h. (Display + scheduling; not enforced
-  // at the auth layer yet.)
-  startTime   String   @default("09:00")
-  endTime     String   @default("13:00")
-  // NOTE: there's no `isActive` column anymore. Active/upcoming/ended is
-  // derived from startDate/endDate vs today — see lib/periods.ts. Admin
-  // doesn't toggle activation; the camp goes live when its dates arrive.
-  girls       Girl[]
+  id           String        @id @default(cuid())
+  name         String                          // "Summer 2026 — Period 1"
+  startDate    DateTime                        // first camp day
+  endDate      DateTime                        // last camp day
+  // Days of the week the camp runs. Array of 3-letter codes in any of:
+  // SUN, MON, TUE, WED, THU, FRI, SAT. Native Postgres JSON.
+  activeDays   Json          @default("[\"SUN\",\"MON\",\"TUE\",\"WED\",\"THU\"]")
+  // Daily session window, "HH:mm" 24h.
+  startTime    String        @default("09:00")
+  endTime      String        @default("13:00")
+  // Active/upcoming/ended is derived from startDate/endDate vs today —
+  // see lib/periods.ts. Admin doesn't toggle activation.
+  girls        Girl[]
   periodSquads PeriodSquad[]
-  createdAt   DateTime @default(now())
+  createdAt    DateTime      @default(now())
 }
 
 // Per-period: this girl occupies this slot during this period.
 model Girl {
-  id           String   @id @default(cuid())
+  id            String          @id @default(cuid())
   // Login identity. Unique across the entire camp lifetime.
   // Once assigned to a girl, never reused — old girls remain retrievable by their ID.
-  // Note: SQLite doesn't allow autoincrement on non-id fields, so callers must
-  // assign explicitly. Seed assigns 1..N. Future admin CSV import computes
-  // MAX(displayId)+1 to extend the sequence.
-  displayId    Int      @unique
-  slotId       String
-  slot         Slot     @relation(fields: [slotId], references: [id])
-  periodId     String
-  period       CampPeriod @relation(fields: [periodId], references: [id])
+  // Seed assigns 1..N. Future admin CSV import computes MAX(displayId)+1.
+  displayId     Int             @unique
+  slotId        String
+  slot          Slot            @relation(fields: [slotId], references: [id])
+  periodId      String
+  period        CampPeriod      @relation(fields: [periodId], references: [id])
 
-  firstName    String
-  lastName     String?
-  age          Int
-  photoUrl     String?               // captured Day 0 via webcam
+  firstName     String
+  lastName      String?
+  age           Int
+  // Supabase Storage URL for the founder photo captured on Day 0.
+  photoUrl      String?
 
-  brand        Brand?
-  artifacts    Artifact[]
-  dayProgress  DayProgress[]
+  brand         Brand?
+  artifacts     Artifact[]
+  dayProgress   DayProgress[]
   promptHistory PromptHistory[]
-  createdAt    DateTime @default(now())
+  createdAt     DateTime        @default(now())
 
-  @@unique([slotId, periodId])      // one girl per slot per period
+  @@unique([slotId, periodId]) // one girl per slot per period
 }
 
-// Her brand state (accumulates Days 1-9)
+// Her brand state (accumulates Days 1-9). Native JSON for arrays/objects.
 model Brand {
   id              String   @id @default(cuid())
   girlId          String   @unique
   girl            Girl     @relation(fields: [girlId], references: [id])
 
-  name            String?               // Day 1
-  description     String?               // Day 1
-  feelingWords    String?               // JSON array (SQLite limitation)
-  brandColors     String?               // JSON: { main, accent1, accent2 }
-  brandVoiceUses  String?               // JSON array
-  brandVoiceNever String?               // JSON array
-  pitchBullets    String?               // JSON array of 5 (Day 5)
-  tagline         String?               // Day 5
-  siteUrl         String?               // Day 3
-  siteFormat      String?               // "landing" | "multipage" | "app" | "social"
-  worldDump       String?               // JSON: { loves, frustrates, wantsToHelp }
+  name            String?  // Day 1
+  description     String?  // Day 1
+  feelingWords    Json?    // string[] — Day 1
+  brandColors     Json?    // { main, accent1, accent2 } — Day 2
+  brandVoiceUses  Json?    // string[] — Day 2
+  brandVoiceNever Json?    // string[] — Day 2
+  pitchBullets    Json?    // string[5] — Day 8
+  tagline         String?  // Day 8
+  siteUrl         String?  // Day 5
+  siteFormat      String?  // "landing" | "multipage" | "app" | "social" — Day 3
+  worldDump       Json?    // { loves, frustrates, wantsToHelp } — Day 1
 
   updatedAt       DateTime @updatedAt
 }
 
 // Anything she uploaded: logo, storyboard frames, ad video, etc.
+// `url` is a Supabase Storage URL.
 model Artifact {
-  id         String   @id @default(cuid())
-  girlId     String
-  girl       Girl     @relation(fields: [girlId], references: [id])
-  day        Int                       // 1-9
-  type       String                    // ArtifactType enum (see lib/types.ts)
-  url        String
-  metadata   String?                   // JSON: prompt, settings, etc.
-  createdAt  DateTime @default(now())
+  id        String   @id @default(cuid())
+  girlId    String
+  girl      Girl     @relation(fields: [girlId], references: [id])
+  day       Int                          // 1-9
+  type      String                       // ArtifactType enum (see lib/types.ts)
+  url       String
+  metadata  Json?                        // { prompt, settings, etc. }
+  createdAt DateTime @default(now())
 }
 
 // Day completion tracking
 model DayProgress {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   girlId      String
-  girl        Girl     @relation(fields: [girlId], references: [id])
-  day         Int                      // 0-9
-  status      String   @default("NOT_STARTED")  // NOT_STARTED | IN_PROGRESS | COMPLETED
+  girl        Girl      @relation(fields: [girlId], references: [id])
+  day         Int                                    // 0-9
+  status      String    @default("NOT_STARTED")      // NOT_STARTED | IN_PROGRESS | COMPLETED
   completedAt DateTime?
 
   @@unique([girlId, day])
@@ -155,9 +153,9 @@ model PromptHistory {
   girlId    String
   girl      Girl     @relation(fields: [girlId], references: [id])
   day       Int
-  task      String                     // "ideation", "logo", "ad-frame", etc.
-  answers   String                     // JSON: form inputs
-  prompt    String                     // built prompt
+  task      String                       // "ideation", "logo", "ad-frame", etc.
+  answers   Json                         // form inputs
+  prompt    String                       // built prompt
   createdAt DateTime @default(now())
 }
 
@@ -166,7 +164,7 @@ model Admin {
   id           String   @id @default(cuid())
   email        String   @unique
   passwordHash String
-  role         String   @default("SQUAD_LEAD")  // ADMIN | SQUAD_LEAD
+  role         String   @default("SQUAD_LEAD") // ADMIN | SQUAD_LEAD
   squadId      String?                          // squad leads scoped to one squad
   createdAt    DateTime @default(now())
 }

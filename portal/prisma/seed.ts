@@ -69,7 +69,7 @@ async function main() {
       name: "Local test period",
       startDate,
       endDate,
-      activeDays: JSON.stringify(["SUN", "MON", "TUE", "WED", "THU"]),
+      activeDays: ["SUN", "MON", "TUE", "WED", "THU"],
       startTime: "09:00",
       endTime: "13:00",
     },

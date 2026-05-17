@@ -24,24 +24,14 @@ function formatDate(d: Date | null | undefined): string {
   return d.toISOString().slice(0, 10);
 }
 
-function parseJsonArray(s: string | null | undefined): string[] {
-  if (!s) return [];
-  try {
-    const arr = JSON.parse(s);
-    return Array.isArray(arr) ? arr : [];
-  } catch {
-    return [];
-  }
+function asStringArray(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
-function parseJsonObject(s: string | null | undefined): Record<string, unknown> | null {
-  if (!s) return null;
-  try {
-    const obj = JSON.parse(s);
-    return obj && typeof obj === "object" ? obj : null;
-  } catch {
-    return null;
-  }
+function asObject(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null;
 }
 
 export default async function GirlDetailPage({
@@ -79,11 +69,11 @@ export default async function GirlDetailPage({
 
   const periodStatus = getPeriodStatus(girl.period);
 
-  const brandColors = parseJsonObject(girl.brand?.brandColors);
-  const feelingWords = parseJsonArray(girl.brand?.feelingWords);
-  const pitchBullets = parseJsonArray(girl.brand?.pitchBullets);
-  const voiceUses = parseJsonArray(girl.brand?.brandVoiceUses);
-  const voiceNever = parseJsonArray(girl.brand?.brandVoiceNever);
+  const brandColors = asObject(girl.brand?.brandColors);
+  const feelingWords = asStringArray(girl.brand?.feelingWords);
+  const pitchBullets = asStringArray(girl.brand?.pitchBullets);
+  const voiceUses = asStringArray(girl.brand?.brandVoiceUses);
+  const voiceNever = asStringArray(girl.brand?.brandVoiceNever);
 
   const completedDays = girl.dayProgress.filter(
     (p) => p.status === "COMPLETED"

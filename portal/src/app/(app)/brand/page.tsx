@@ -8,24 +8,12 @@ export const dynamic = "force-dynamic";
 
 type BrandColors = { main?: string; accent1?: string; accent2?: string };
 
-function safeParseArray(s: string | null | undefined): string[] {
-  if (!s) return [];
-  try {
-    const v = JSON.parse(s);
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
+function asStringArray(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
-function safeParseObject<T extends object>(s: string | null | undefined): T | null {
-  if (!s) return null;
-  try {
-    const v = JSON.parse(s);
-    return v && typeof v === "object" ? (v as T) : null;
-  } catch {
-    return null;
-  }
+function asObject<T extends object>(v: unknown): T | null {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as T) : null;
 }
 
 function initials(name: string | null | undefined): string {
@@ -52,11 +40,11 @@ export default async function BrandPage() {
   if (!day0Done) redirect("/drop");
 
   const brand = girl.brand;
-  const feelings = safeParseArray(brand?.feelingWords);
-  const colors = safeParseObject<BrandColors>(brand?.brandColors);
-  const voiceUses = safeParseArray(brand?.brandVoiceUses);
-  const voiceNever = safeParseArray(brand?.brandVoiceNever);
-  const pitch = safeParseArray(brand?.pitchBullets);
+  const feelings = asStringArray(brand?.feelingWords);
+  const colors = asObject<BrandColors>(brand?.brandColors);
+  const voiceUses = asStringArray(brand?.brandVoiceUses);
+  const voiceNever = asStringArray(brand?.brandVoiceNever);
+  const pitch = asStringArray(brand?.pitchBullets);
 
   const artifacts = await prisma.artifact.findMany({
     where: { girlId: girl.id },
