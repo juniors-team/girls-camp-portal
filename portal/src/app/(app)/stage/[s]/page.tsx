@@ -29,7 +29,7 @@ export default async function StagePage({
   if (!girl) redirect("/login");
 
   const status = getStageStatus(stage, girl.dayProgress);
-  if (status === "locked") redirect("/dashboard");
+  if (status === "locked") redirect("/journey");
 
   const days = DAYS_BY_STAGE[stage] ?? [];
 
@@ -109,7 +109,7 @@ export default async function StagePage({
 
         <div className="mt-7 pt-5 border-t-2 border-dashed border-[var(--charcoal)]/30">
           <Link
-            href="/dashboard"
+            href="/journey"
             className="text-xs font-semibold text-[var(--charcoal)]/70 hover:text-[var(--charcoal)] underline underline-offset-4"
           >
             ← Back to journey

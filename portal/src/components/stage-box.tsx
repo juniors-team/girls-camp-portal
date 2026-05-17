@@ -3,14 +3,9 @@
 /**
  * StageBox — one tile on the founder-journey grid dashboard.
  *
- * 2px charcoal border, offset solid shadow, bg color comes from the
- * stage's color token. Renders as a Link when reachable, as a button
- * (with shake + Rayda lock-pop) when locked.
- *
- * IMPORTANT: the lock-pop bubble is a SIBLING of the card — not a
- * child — because the locked card uses opacity-50, and CSS opacity
- * cascades to descendants. Keeping the bubble outside means it stays
- * fully opaque even when Stage N is dimmed.
+ * Locked taps shake the card and route Rayda's message through the
+ * shared bubble at the top of the layout, so all of her dialogue
+ * comes from one place instead of inline pop-ups.
  */
 
 import { useState, useRef, useEffect } from "react";
@@ -21,6 +16,7 @@ import {
   stageDayLabel,
   type StageStatus,
 } from "@/lib/stages";
+import { useRayda } from "./rayda-context";
 
 type Props = {
   stage: number;
@@ -53,37 +49,14 @@ function StateBadge({ status }: { status: StageStatus }) {
   );
 }
 
-function LockPop({ stage }: { stage: number }) {
-  return (
-    <div
-      role="status"
-      className="absolute z-30 left-1/2 -translate-x-1/2 top-full mt-3 w-[min(280px,90%)] border-2 border-[var(--charcoal)] rounded-2xl px-4 py-3 shadow-[3px_3px_0_var(--charcoal)] pointer-events-none"
-      style={{ background: "#FFFFFF", fontFamily: "var(--font-hand)" }}
-    >
-      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--coral)] m-0">
-        Rayda
-      </p>
-      <p className="mt-0.5 text-sm text-[var(--charcoal)] leading-snug m-0">
-        That one&apos;s{" "}
-        <i style={{ color: "var(--coral)", fontStyle: "italic" }}>locked</i>
-        , founder. Finish{" "}
-        <b style={{ color: "var(--charcoal)" }}>
-          {STAGE_NAMES[stage - 1] ?? "the previous stage"}
-        </b>{" "}
-        first.
-      </p>
-    </div>
-  );
-}
-
 export function StageBox({ stage, status }: Props) {
   const name = STAGE_NAMES[stage];
   const dayLabel = stageDayLabel(stage);
   const isLocked = status === "locked";
   const bg = stageColorVar(stage);
+  const { say } = useRayda();
 
   const [shake, setShake] = useState(false);
-  const [popVisible, setPopVisible] = useState(false);
   const timer = useRef<number | null>(null);
 
   useEffect(
@@ -95,12 +68,21 @@ export function StageBox({ stage, status }: Props) {
 
   function handleLockedClick() {
     setShake(true);
-    setPopVisible(true);
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
       setShake(false);
-      setPopVisible(false);
-    }, 2600);
+    }, 600);
+
+    const prev = STAGE_NAMES[stage - 1] ?? "the previous stage";
+    say(
+      <>
+        That one&apos;s{" "}
+        <i style={{ color: "var(--coral)", fontStyle: "italic" }}>locked</i>
+        , founder. Finish{" "}
+        <b style={{ color: "var(--charcoal)" }}>{prev}</b> first.
+      </>,
+      3000
+    );
   }
 
   const cardClasses = [
@@ -138,31 +120,26 @@ export function StageBox({ stage, status }: Props) {
 
   if (isLocked) {
     return (
-      <div className="relative">
-        <button
-          type="button"
-          onClick={handleLockedClick}
-          aria-label={`Stage ${stage} ${name} — locked`}
-          className={cardClasses}
-          style={{ background: bg }}
-        >
-          {cardInner}
-        </button>
-        {popVisible && <LockPop stage={stage} />}
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative">
-      <Link
-        href={`/stage/${stage}`}
-        aria-label={`Open stage ${stage}: ${name}`}
+      <button
+        type="button"
+        onClick={handleLockedClick}
+        aria-label={`Stage ${stage} ${name} — locked`}
         className={cardClasses}
         style={{ background: bg }}
       >
         {cardInner}
-      </Link>
-    </div>
+      </button>
+    );
+  }
+
+  return (
+    <Link
+      href={`/stage/${stage}`}
+      aria-label={`Open stage ${stage}: ${name}`}
+      className={cardClasses}
+      style={{ background: bg }}
+    >
+      {cardInner}
+    </Link>
   );
 }

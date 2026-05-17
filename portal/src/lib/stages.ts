@@ -77,6 +77,38 @@ export const STAGE_GREETINGS: Record<number, string> = {
 export const ALL_DONE_GREETING =
   "Khalas — you made it. Six stages, one founder.";
 
+/**
+ * Per-day tagline shown on the Welcome hero next to the day name.
+ * "Day 2. Brand Story — your brand gets a face."
+ * Tone is Rayda's: tight, declarative, second person.
+ */
+export const DAY_TAGLINES: Record<number, string> = {
+  1: "your idea takes shape",
+  2: "your brand gets a face",
+  3: "you build the thing",
+  4: "you keep building",
+  5: "you finish the build",
+  6: "you tell the world",
+  7: "you grow the audience",
+  8: "you lock the pitch",
+  9: "you walk in a founder",
+};
+
+/**
+ * Day the girl is "on" right now: first non-COMPLETED day in the journey,
+ * skipping Day 0 (that's /drop, not the journey). Falls back to 9 if every
+ * day's done; -1 only if Day 0 isn't even started, in which case the caller
+ * should redirect to /drop anyway.
+ */
+export function getCurrentDay(dayProgress: DayProgressLike[]): number {
+  for (let d = 1; d <= 9; d++) {
+    const status =
+      dayProgress.find((p) => p.day === d)?.status ?? "NOT_STARTED";
+    if (status !== "COMPLETED") return d;
+  }
+  return 9;
+}
+
 export type StageStatus = "locked" | "available" | "in_progress" | "completed";
 
 type DayProgressLike = { day: number; status: string };

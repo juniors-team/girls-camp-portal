@@ -98,9 +98,10 @@ export async function selectGirl(
     // notice once that page is built.
     archived: getPeriodStatus(girl.period) === "ended",
   });
-  // After login we always land on /welcome — it forwards to /drop on first
-  // visit, or to /dashboard once Day 0 setup is done.
-  redirect("/welcome");
+  // After login we always land on /dashboard — the page gates on Day 0
+  // and forwards to /drop if the founder photo + meet-team haven't
+  // happened yet.
+  redirect("/dashboard");
 }
 
 export async function loginAdmin(

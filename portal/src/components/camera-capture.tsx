@@ -38,6 +38,20 @@ export function CameraCapture({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Callback ref: fires when the <video> mounts/unmounts. Attaches the
+  // active stream the moment the element exists, which fixes the
+  // race where startCamera() gets the stream before phase=="live"
+  // renders the <video>.
+  function attachVideo(el: HTMLVideoElement | null) {
+    videoRef.current = el;
+    if (el && streamRef.current && el.srcObject !== streamRef.current) {
+      el.srcObject = streamRef.current;
+      el.play().catch(() => {
+        // Some browsers reject autoplay; user's "Snap" tap retries implicitly.
+      });
+    }
+  }
+
   // Always stop the camera on unmount so the indicator light goes off.
   useEffect(() => {
     return () => {
@@ -60,12 +74,9 @@ export function CameraCapture({
         audio: false,
       });
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {
-          // Some browsers reject autoplay; the user's tap will retry.
-        });
-      }
+      // Don't touch videoRef here — the <video> element isn't mounted yet
+      // (it only renders in phase "live"). The callback ref attachVideo
+      // attaches the stream the instant the element mounts.
       setPhase("live");
     } catch (err) {
       const msg =
@@ -198,7 +209,7 @@ export function CameraCapture({
             }}
           >
             <video
-              ref={videoRef}
+              ref={attachVideo}
               autoPlay
               playsInline
               muted
