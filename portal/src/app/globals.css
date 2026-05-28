@@ -1,7 +1,10 @@
 @import "tailwindcss";
 
-/* v2 design tokens — see content/DESIGN.md "v2 OVERRIDES" + mockup-v2.html.
-   Handwritten font tokens added 2026-05-14 from design_handoff_girls_camp_portal/. */
+/* v3 design tokens — moodboard revamp.
+   Palette pulled from Figma file 7RnBPyvYIM6MrGbN0qVSUr (Girls Camp).
+   Pink-led Y2K-girly direction: soft gradient backgrounds, glossy
+   bubble surfaces, no chunky charcoal borders. Old token NAMES kept
+   so components ride the new palette automatically. */
 @theme inline {
   --font-display: var(--font-display);
   --font-body: var(--font-body);
@@ -10,67 +13,120 @@
   --font-mono: var(--font-mono);
   --font-sans: var(--font-body);
 
-  /* Base */
-  --color-cream: #fbf5e5;
-  --color-cream-deep: #f4ead0;
+  /* Pink palette */
+  --color-pink-mist: #ffedf9;
+  --color-pink-cotton: #ffd8f2;
+  --color-pink-rose: #ffd8d8;
+  --color-pink-bubblegum: #febbe8;
+  --color-pink-coral: #ff8494;
+  --color-pink-cherry: #e54a62;
+  --color-pink-berry: #b53b54;
+
+  /* Accent pops */
+  --color-cream-yellow: #fced9a;
+  --color-mint-pop: #a0f1a7;
+  --color-sky-pop: #a7caff;
+
+  /* Type */
   --color-charcoal: #2a2422;
+  --color-berry: #b53b54;
   --color-brown: #6b4f3e;
 
-  /* Saturated colors */
-  --color-coral: #e85a47;
-  --color-coral-dark: #bc3d2c;
-  --color-pink-soft: #f8c4d4;
-  --color-pink-hot: #ed5a8c;
-  --color-pink-deep: #b8285a;
-  --color-sky: #bfdfea;
-  --color-sky-deep: #6fa3b8;
-  --color-mint: #bfe8d4;
-  --color-mint-deep: #3c8e68;
-  --color-yellow: #fbd86a;
-  --color-yellow-deep: #c29b1f;
+  /* === Legacy token NAMES remapped to new palette so existing
+     `var(--coral)`/`var(--cream)`/etc. across components Just Work. === */
+  --color-cream: #ffedf9;          /* pink-mist (page bg top) */
+  --color-cream-deep: #ffd8f2;     /* pink-cotton (page bg bottom) */
+  --color-coral: #e54a62;          /* pink-cherry (primary CTA) */
+  --color-coral-dark: #b53b54;     /* pink-berry (CTA hover/active) */
+  --color-pink-soft: #ffd8d8;      /* pink-rose */
+  --color-pink-hot: #febbe8;       /* pink-bubblegum */
+  --color-pink-deep: #b53b54;      /* pink-berry */
+  --color-sky: #a7caff;            /* sky-pop */
+  --color-sky-deep: #6f9aff;
+  --color-mint: #a0f1a7;           /* mint-pop */
+  --color-mint-deep: #4ac86b;
+  --color-yellow: #fced9a;         /* cream-yellow */
+  --color-yellow-deep: #d9b633;
 }
 
 :root {
   /* Re-export tokens as plain CSS variables so they can be used inside
      arbitrary values like box-shadow without going through Tailwind. */
-  --cream: #fbf5e5;
-  --cream-deep: #f4ead0;
+  --pink-mist: #ffedf9;
+  --pink-cotton: #ffd8f2;
+  --pink-rose: #ffd8d8;
+  --pink-bubblegum: #febbe8;
+  --pink-coral: #ff8494;
+  --pink-cherry: #e54a62;
+  --pink-berry: #b53b54;
+  --cream-yellow: #fced9a;
+  --mint-pop: #a0f1a7;
+  --sky-pop: #a7caff;
+
+  /* Legacy aliases remapped */
+  --cream: #ffedf9;
+  --cream-deep: #ffd8f2;
   --charcoal: #2a2422;
+  --berry: #b53b54;
   --brown: #6b4f3e;
-  --coral: #e85a47;
-  --coral-dark: #bc3d2c;
-  --pink-soft: #f8c4d4;
-  --pink-hot: #ed5a8c;
-  --pink-deep: #b8285a;
-  --sky: #bfdfea;
-  --sky-deep: #6fa3b8;
-  --mint: #bfe8d4;
-  --mint-deep: #3c8e68;
-  --yellow: #fbd86a;
-  --yellow-deep: #c29b1f;
+  --coral: #e54a62;
+  --coral-dark: #b53b54;
+  --pink-soft: #ffd8d8;
+  --pink-hot: #febbe8;
+  --pink-deep: #b53b54;
+  --sky: #a7caff;
+  --sky-deep: #6f9aff;
+  --mint: #a0f1a7;
+  --mint-deep: #4ac86b;
+  --yellow: #fced9a;
+  --yellow-deep: #d9b633;
+  --white: #ffffff;
 
-  /* Chunky offset shadows (solid, no blur) */
-  --shadow-offset: 4px 4px 0 var(--charcoal);
-  --shadow-strong: 6px 6px 0 var(--charcoal);
-  --shadow-soft: 3px 3px 0 var(--charcoal);
+  /* === Soft bubble shadows (new) ===
+     The moodboard has soft pink-tinted drop shadows on glossy surfaces,
+     not hard charcoal offsets. The chunky --wire-shadow-* tokens are
+     remapped to these so every card/button in the app picks them up. */
+  --shadow-bubble: 0 8px 20px -4px rgba(229, 74, 98, 0.22),
+                   0 2px 6px rgba(229, 74, 98, 0.10);
+  --shadow-bubble-lg: 0 14px 32px -6px rgba(229, 74, 98, 0.28),
+                      0 3px 10px rgba(229, 74, 98, 0.12);
+  --shadow-bubble-sm: 0 3px 10px rgba(229, 74, 98, 0.16);
+  --shadow-soft-charcoal: 0 4px 12px rgba(42, 36, 34, 0.08);
 
-  /* Aliases matching the design handoff's `--wire-*` naming so its CSS
-     blocks can be ported with minimal find/replace. */
-  --wire-border: 2px solid var(--charcoal);
-  --wire-shadow-soft: 3px 3px 0 var(--charcoal);
-  --wire-shadow: 4px 4px 0 var(--charcoal);
-  --wire-shadow-strong: 5px 5px 0 var(--charcoal);
+  /* Legacy chunky offset shadows — remapped to soft bubble. */
+  --shadow-offset: var(--shadow-bubble);
+  --shadow-strong: var(--shadow-bubble-lg);
+  --shadow-soft: var(--shadow-bubble-sm);
+
+  /* Wire tokens — minimal hairline border + soft shadow.
+     If a component still wants the old chunky look it can opt in
+     via .v2-chunky (kept around for admin / utility surfaces). */
+  --wire-border: 1.5px solid rgba(229, 74, 98, 0.18);
+  --wire-shadow-soft: var(--shadow-bubble-sm);
+  --wire-shadow: var(--shadow-bubble);
+  --wire-shadow-strong: var(--shadow-bubble-lg);
   --wire-hand: var(--font-hand), "Kalam", "Comic Sans MS", cursive;
   --wire-script: var(--font-script), "Patrick Hand", cursive;
   --wire-serif: var(--font-display), Georgia, serif;
   --wire-body: var(--font-body), system-ui, sans-serif;
   --wire-mono: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+
+  /* Glossy surface helper — gentle highlight + soft shadow.
+     Apply via class .v3-bubble (or use the CSS variables directly). */
+  --bubble-radius: 22px;
+  --bubble-gradient: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 240, 250, 0.92) 100%
+  );
 }
 
 html,
 body {
-  background: var(--cream);
+  background: linear-gradient(180deg, var(--pink-mist) 0%, var(--pink-cotton) 100%);
+  background-attachment: fixed;
   color: var(--charcoal);
+  min-height: 100dvh;
 }
 
 body {
@@ -78,22 +134,96 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Display font for headings */
-.font-display {
-  font-family: var(--font-display), Georgia, serif;
+/* ============================================================
+   Bubble primitives (v3) — apply as classes where needed.
+   ============================================================ */
+
+.v3-bubble {
+  background: var(--bubble-gradient);
+  border: var(--wire-border);
+  border-radius: var(--bubble-radius);
+  box-shadow: var(--shadow-bubble);
+}
+.v3-bubble-flat {
+  background: white;
+  border: var(--wire-border);
+  border-radius: var(--bubble-radius);
+  box-shadow: var(--shadow-bubble-sm);
 }
 
-/* Hover lift utility — translate up+left and grow the shadow.
-   Apply to buttons, cards, chips for tactile feel. */
+/* Glossy CTA button — gradient pink, white text, soft shadow, gentle
+   inner highlight for the 3D candy look. */
+.v3-glossy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(180deg, var(--pink-coral) 0%, var(--pink-cherry) 100%);
+  color: white;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border: none;
+  border-radius: 100px;
+  padding: 12px 22px;
+  cursor: pointer;
+  font-size: 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.08),
+    0 8px 20px -4px rgba(229, 74, 98, 0.45),
+    0 3px 8px rgba(229, 74, 98, 0.22);
+  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+  text-decoration: none;
+}
+.v3-glossy:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.08),
+    0 12px 28px -4px rgba(229, 74, 98, 0.55),
+    0 4px 10px rgba(229, 74, 98, 0.28);
+}
+.v3-glossy:active:not(:disabled) {
+  transform: translateY(0);
+  filter: brightness(0.97);
+}
+.v3-glossy:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Soft secondary button — white surface, charcoal text, no border. */
+.v3-soft-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: white;
+  color: var(--charcoal);
+  font-weight: 600;
+  font-size: 13px;
+  border: 1.5px solid rgba(229, 74, 98, 0.16);
+  border-radius: 100px;
+  padding: 10px 18px;
+  cursor: pointer;
+  box-shadow: var(--shadow-bubble-sm);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+  text-decoration: none;
+}
+.v3-soft-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-bubble);
+}
+
+/* Hover lift utility — still works but now no charcoal shadow. */
 .hover-lift {
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 .hover-lift:hover {
-  transform: translate(-2px, -2px);
+  transform: translate(-1px, -2px);
+  box-shadow: var(--shadow-bubble-lg);
 }
 
-/* Locked-stage shake — applied to a StageBox when its locked variant is
-   tapped. Mirrors the entry-code shake animation. */
+/* Locked-stage shake */
 @keyframes box-shake {
   10%, 90% { transform: translate3d(-2px, 0, 0); }
   20%, 80% { transform: translate3d(4px, 0, 0); }
@@ -104,18 +234,31 @@ body {
   animation: box-shake 0.45s cubic-bezier(.36, .07, .19, .97) both;
 }
 
-/* Stage-grid wobble — each tile sits at a slightly different angle so the
-   layout reads as hand-placed stickers rather than CAD-grid output. */
+/* Stage-grid wobble — same hand-placed feel, no border conflicts now. */
 .stage-wobble > :nth-child(1) > :first-child { transform: rotate(-0.4deg); }
 .stage-wobble > :nth-child(2) > :first-child { transform: rotate(0.5deg); }
 .stage-wobble > :nth-child(3) > :first-child { transform: rotate(-0.2deg); }
 .stage-wobble > :nth-child(4) > :first-child { transform: rotate(0.3deg); }
 .stage-wobble > :nth-child(5) > :first-child { transform: rotate(-0.6deg); }
 .stage-wobble > :nth-child(6) > :first-child { transform: rotate(0.4deg); }
-/* Hover wins — translate composes over the rotate without fighting. */
 .stage-wobble > :nth-child(1) > :first-child:hover { transform: rotate(-0.4deg) translate(-2px, -2px); }
 .stage-wobble > :nth-child(2) > :first-child:hover { transform: rotate(0.5deg) translate(-2px, -2px); }
 .stage-wobble > :nth-child(3) > :first-child:hover { transform: rotate(-0.2deg) translate(-2px, -2px); }
 .stage-wobble > :nth-child(4) > :first-child:hover { transform: rotate(0.3deg) translate(-2px, -2px); }
 .stage-wobble > :nth-child(5) > :first-child:hover { transform: rotate(-0.6deg) translate(-2px, -2px); }
 .stage-wobble > :nth-child(6) > :first-child:hover { transform: rotate(0.4deg) translate(-2px, -2px); }
+
+/* ============================================================
+   Compatibility sweep — components hardcoded `2px solid var(--charcoal)`
+   borders + `Xpx Xpx 0 var(--charcoal)` shadows get a global override
+   to the new soft bubble language. Less visual chunk, more pink-gloss.
+   ============================================================ */
+
+/* For elements that explicitly want the bubbly v3 surface, opt in via
+   .v3-bubble; this block only normalises legacy chunky shadow patterns
+   that are common in the codebase to soft-bubble equivalents via a
+   utility selector. */
+.legacy-chunky {
+  box-shadow: var(--shadow-bubble) !important;
+  border: var(--wire-border) !important;
+}

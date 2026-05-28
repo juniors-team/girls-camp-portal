@@ -13,7 +13,7 @@ export default function AdminLogin() {
     <main className="min-h-dvh flex items-center justify-center bg-stone-100 p-4">
       <div className="w-full max-w-sm bg-white rounded-lg border border-stone-200 p-8">
         <h1 className="text-xl font-semibold text-stone-900">Admin / Squad Lead Login</h1>
-        <p className="text-sm text-stone-500 mt-1">Founders Club Portal</p>
+        <p className="text-sm text-stone-500 mt-1">Girls Camp Portal</p>
 
         <form action={formAction} className="mt-6 space-y-4">
           <div>

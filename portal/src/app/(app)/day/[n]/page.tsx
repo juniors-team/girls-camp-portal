@@ -10,21 +10,21 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
   if (day === 0) redirect("/drop");
 
   return (
-    <section className="relative overflow-hidden bg-[var(--sky)] border-2 border-[var(--charcoal)] rounded-[28px] p-7 sm:p-9 shadow-[4px_4px_0_var(--charcoal)]">
+    <section className="relative overflow-hidden bg-[var(--sky)] border border-[rgba(229,74,98,0.18)] rounded-[28px] p-7 sm:p-9 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]">
       {/* Decorative shapes — sticker pack energy */}
       <span
         aria-hidden
-        className="pointer-events-none absolute top-5 right-6 size-[60px] rounded-full bg-[var(--yellow)] border-2 border-[var(--charcoal)]"
+        className="pointer-events-none absolute top-5 right-6 size-[60px] rounded-full bg-[var(--yellow)] border border-[rgba(229,74,98,0.18)]"
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute top-12 right-24 size-[30px] rounded-full bg-[var(--pink-hot)] border-2 border-[var(--charcoal)]"
+        className="pointer-events-none absolute top-12 right-24 size-[30px] rounded-full bg-[var(--pink-hot)] border border-[rgba(229,74,98,0.18)]"
       />
 
       <div className="relative z-10 max-w-xl">
         <PhasePillRow active="Hook" />
 
-        <p className="mt-5 inline-block text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--charcoal)] bg-[var(--yellow)] border-2 border-[var(--charcoal)] rounded-[100px] px-3 py-0.5">
+        <p className="mt-5 inline-block text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--charcoal)] bg-[var(--yellow)] border border-[rgba(229,74,98,0.18)] rounded-[100px] px-3 py-0.5">
           Day {day}
         </p>
 

@@ -88,7 +88,9 @@ model Girl {
 
   firstName     String
   lastName      String?
-  age           Int
+  // Age is collected on Day 0 (/drop) — admins importing rosters don't
+  // need to know ages upfront. Nullable until the girl fills it in.
+  age           Int?
   // Supabase Storage URL for the founder photo captured on Day 0.
   photoUrl      String?
 
@@ -107,8 +109,10 @@ model Brand {
   girlId          String   @unique
   girl            Girl     @relation(fields: [girlId], references: [id])
 
-  name            String?  // Day 1
-  description     String?  // Day 1
+  name            String?  // Day 1 (the picked idea's brand name)
+  description     String?  // Day 1 (the picked idea, 1-sentence)
+  targetAudience  String?  // Day 1 (who it's for — chosen post-ChatGPT)
+  brandStory      String?  // Day 1 (the why behind it — chosen post-ChatGPT)
   feelingWords    Json?    // string[] — Day 1
   brandColors     Json?    // { main, accent1, accent2 } — Day 2
   brandVoiceUses  Json?    // string[] — Day 2
@@ -117,7 +121,7 @@ model Brand {
   tagline         String?  // Day 8
   siteUrl         String?  // Day 5
   siteFormat      String?  // "landing" | "multipage" | "app" | "social" — Day 3
-  worldDump       Json?    // { loves, frustrates, wantsToHelp } — Day 1
+  worldDump       Json?    // { problem, audience, whyDifferent, extraDetail, ideaCount } — Day 1
 
   updatedAt       DateTime @updatedAt
 }

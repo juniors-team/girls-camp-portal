@@ -28,7 +28,6 @@ export default async function SelectGirl({ searchParams }: { searchParams: SP })
     select: {
       id: true,
       firstName: true,
-      age: true,
       displayId: true,
     },
   });

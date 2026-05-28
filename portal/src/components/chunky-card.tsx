@@ -43,9 +43,9 @@ const BG_CLASSES: Record<Bg, string> = {
 
 const SHADOW_CLASSES: Record<Shadow, string> = {
   none: "",
-  soft: "shadow-[3px_3px_0_var(--charcoal)]",
-  default: "shadow-[4px_4px_0_var(--charcoal)]",
-  strong: "shadow-[6px_6px_0_var(--charcoal)]",
+  soft: "shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]",
+  default: "shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]",
+  strong: "shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]",
 };
 
 const RADIUS_CLASSES = {
@@ -69,7 +69,7 @@ export function ChunkyCard({
         BG_CLASSES[bg],
         SHADOW_CLASSES[shadow],
         RADIUS_CLASSES[radius],
-        "border-2 border-[var(--charcoal)]",
+        "border border-[rgba(229,74,98,0.18)]",
         padded ? "p-6" : "",
         className,
       ]

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
 import { ChangePasswordForm } from "./form";
 
-export const metadata = { title: "Settings — Founders Club Admin" };
+export const metadata = { title: "Settings — Girls Camp Admin" };
 
 export default async function AdminSettings() {
   const session = await getSession();

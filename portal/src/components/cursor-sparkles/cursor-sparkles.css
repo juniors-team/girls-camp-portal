@@ -1,0 +1,38 @@
+/* Cursor sparkles — particles appended to <body>, absolutely positioned
+   at the cursor, then drift up + fade. Auto-removed after 900ms. */
+
+.cursor-sparkle {
+  position: fixed;
+  pointer-events: none;
+  user-select: none;
+  z-index: 9999;
+  line-height: 1;
+  /* center on cursor */
+  transform: translate(-50%, -50%) rotate(0);
+  /* small drop shadow so emojis pop on light surfaces */
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18));
+  animation: sparkle-drift 900ms ease-out forwards;
+  /* Custom props consumed by the keyframes */
+  --drift: 0px;
+  --rot: 0deg;
+}
+
+@keyframes sparkle-drift {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4) rotate(0);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.1) rotate(calc(var(--rot) * 0.4));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(
+        calc(-50% + var(--drift)),
+        calc(-50% - 40px)
+      )
+      scale(0.7)
+      rotate(var(--rot));
+  }
+}

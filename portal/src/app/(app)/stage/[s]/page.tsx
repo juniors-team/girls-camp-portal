@@ -44,21 +44,21 @@ export default async function StagePage({
 
   return (
     <section
-      className="relative overflow-hidden border-2 border-[var(--charcoal)] rounded-[28px] p-7 sm:p-9 shadow-[5px_5px_0_var(--charcoal)]"
+      className="relative overflow-hidden border border-[rgba(229,74,98,0.18)] rounded-[28px] p-7 sm:p-9 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]"
       style={{ background: bg }}
     >
       {/* Decorative shapes */}
       <span
         aria-hidden
-        className="pointer-events-none absolute top-5 right-6 size-[60px] rounded-full bg-[var(--yellow)] border-2 border-[var(--charcoal)]"
+        className="pointer-events-none absolute top-5 right-6 size-[60px] rounded-full bg-[var(--yellow)] border border-[rgba(229,74,98,0.18)]"
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute top-12 right-24 size-[30px] rounded-full bg-[var(--pink-hot)] border-2 border-[var(--charcoal)]"
+        className="pointer-events-none absolute top-12 right-24 size-[30px] rounded-full bg-[var(--pink-hot)] border border-[rgba(229,74,98,0.18)]"
       />
 
       <div className="relative z-10">
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--charcoal)] bg-white/60 border-2 border-[var(--charcoal)] rounded-[100px] px-3 py-0.5 inline-block">
+        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--charcoal)] bg-white/60 border border-[rgba(229,74,98,0.18)] rounded-[100px] px-3 py-0.5 inline-block">
           Stage {stage}
         </p>
         <h1 className="mt-3 font-display text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-[var(--charcoal)]">
@@ -79,9 +79,9 @@ export default async function StagePage({
                 key={day}
                 href={`/day/${day}`}
                 className={[
-                  "block bg-[var(--cream)] border-2 border-[var(--charcoal)] rounded-2xl p-5",
-                  "shadow-[3px_3px_0_var(--charcoal)] transition-all duration-150",
-                  "hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[4px_4px_0_var(--charcoal)]",
+                  "block bg-[var(--cream)] border border-[rgba(229,74,98,0.18)] rounded-2xl p-5",
+                  "shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)] transition-all duration-150",
+                  "hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]",
                 ].join(" ")}
               >
                 <span className="block font-display italic text-2xl leading-none font-medium text-[var(--charcoal)]/70">
@@ -92,7 +92,7 @@ export default async function StagePage({
                 </h3>
                 <span
                   className={[
-                    "mt-3 inline-flex items-center gap-1 rounded-[100px] border-2 border-[var(--charcoal)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em]",
+                    "mt-3 inline-flex items-center gap-1 rounded-[100px] border border-[rgba(229,74,98,0.18)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em]",
                     isDone
                       ? "bg-[var(--mint)] text-[var(--charcoal)]"
                       : isInProgress

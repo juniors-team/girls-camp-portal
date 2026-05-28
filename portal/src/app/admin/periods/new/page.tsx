@@ -4,7 +4,7 @@ import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
 import { NewPeriodForm } from "./form";
 
-export const metadata = { title: "New period — Founders Club Admin" };
+export const metadata = { title: "New period — Girls Camp Admin" };
 
 export default async function NewPeriodPage() {
   const session = await getSession();

@@ -4,7 +4,7 @@ import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
 
-export const metadata = { title: "Girls — Founders Club Admin" };
+export const metadata = { title: "Girls — Girls Camp Admin" };
 
 export default async function PeriodGirlsPage({
   params,

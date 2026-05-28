@@ -2,8 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { completeDropAction, saveGirlPhotoAction } from "./actions";
+import {
+  completeDropAction,
+  saveAgeAction,
+  saveGirlPhotoAction,
+} from "./actions";
 import { CameraCapture } from "@/components/camera-capture";
+import { CursorSparkles } from "@/components/cursor-sparkles/CursorSparkles";
+import { GirlsCampLogo } from "@/components/girls-camp-logo/GirlsCampLogo";
 import "./day0.css";
 
 type Props = {
@@ -14,19 +20,29 @@ type Props = {
   squadLead?: string;
   squadLeadPhotoUrl?: string | null;
   initialPhotoUrl?: string | null;
+  initialAge?: number | null;
 };
 
-type StepNum = 1 | 2;
+type StepNum = 1 | 2 | 3;
 type StepState = "done" | "now" | "locked";
 
+const AGE_OPTIONS = [8, 9, 10, 11, 12, 13] as const;
+type Age = (typeof AGE_OPTIONS)[number];
+
+function isCampAge(n: number | null | undefined): n is Age {
+  return typeof n === "number" && AGE_OPTIONS.includes(n as Age);
+}
+
 /**
- * The Drop — Day 0 / Day 1 Setup. Two steps before the mountain unlocks:
- * (1) take your photo (live webcam capture, fallback to upload), and
- * (2) meet your team (squad lead + Rayda).
+ * The Drop — Day 0 Setup. Three steps before the journey unlocks:
+ *   (1) take your founder photo  → Girl.photoUrl
+ *   (2) pick your age 8-13       → Girl.age
+ *   (3) meet your team           → no DB write, just UX
  *
- * Photo persists to Girl.photoUrl as a base64 JPEG data URL the moment
- * the girl confirms her snap. Squad lead's photo (set by admin via
- * /admin/periods/[id]/edit) drives the polaroid art when set.
+ * Photo uploads to Supabase Storage (`girlsphotos` bucket) and stores a
+ * public URL. Age writes via saveAgeAction. The squad lead's photo
+ * (set by admin via /admin/periods/[id]/edit) drives the polaroid art
+ * when set.
  */
 export function DropView({
   founderName,
@@ -36,17 +52,25 @@ export function DropView({
   squadLead = "Maya",
   squadLeadPhotoUrl = null,
   initialPhotoUrl = null,
+  initialAge = null,
 }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [savingPhoto, startPhotoSave] = useTransition();
+  const [savingAge, startAgeSave] = useTransition();
   // Step 1 is "done" the moment we have a saved photo on the server.
-  // If the girl already has one from a previous attempt, hydrate as done.
+  // Step 2 is "done" once she's picked a valid camp age.
+  // Step 3 is "done" once she taps the "Said hi to both" CTA.
   const [photoUrl, setPhotoUrl] = useState<string | null>(initialPhotoUrl);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ 1: boolean; 2: boolean }>({
+  const [age, setAge] = useState<Age | null>(
+    isCampAge(initialAge) ? (initialAge as Age) : null
+  );
+  const [ageError, setAgeError] = useState<string | null>(null);
+  const [done, setDone] = useState<{ 1: boolean; 2: boolean; 3: boolean }>({
     1: Boolean(initialPhotoUrl),
-    2: false,
+    2: isCampAge(initialAge),
+    3: false,
   });
   const [justFlashed, setJustFlashed] = useState<number | null>(null);
 
@@ -78,14 +102,34 @@ export function DropView({
     });
   }
 
+  function handleAgePick(n: Age) {
+    if (savingAge) return;
+    setAgeError(null);
+    // Optimistic: highlight immediately, then persist.
+    setAge(n);
+    startAgeSave(async () => {
+      const result = await saveAgeAction(n);
+      if ("error" in result) {
+        setAgeError(result.error);
+        setAge(null);
+        setDone((prev) => ({ ...prev, 2: false }));
+        return;
+      }
+      setDone((prev) => ({ ...prev, 2: true }));
+      flashStep(2);
+    });
+  }
+
   function stepState(n: StepNum): StepState {
     if (done[n]) return "done";
     if (n === 1) return "now";
-    return done[1] ? "now" : "locked";
+    if (n === 2) return done[1] ? "now" : "locked";
+    return done[2] ? "now" : "locked";
   }
 
-  const allDone = done[1] && done[2];
-  const completedCount = (done[1] ? 1 : 0) + (done[2] ? 1 : 0);
+  const allDone = done[1] && done[2] && done[3];
+  const completedCount =
+    (done[1] ? 1 : 0) + (done[2] ? 1 : 0) + (done[3] ? 1 : 0);
   const paddedId = String(founderId).padStart(3, "0");
 
   function finish() {
@@ -102,6 +146,7 @@ export function DropView({
 
   return (
     <div className="day0-shell">
+      <CursorSparkles />
       <div className="day0-frame">
         {/* Top bar (charcoal, inline styles since tracker.css isn't loaded yet) */}
         <div
@@ -116,17 +161,8 @@ export function DropView({
             borderBottom: "2px solid var(--charcoal)",
           }}
         >
-          <div
-            className="wordmark"
-            style={{
-              fontFamily: "var(--font-display)",
-              fontWeight: 500,
-              fontSize: 18,
-              color: "var(--cream)",
-            }}
-          >
-            Founders{" "}
-            <i style={{ color: "var(--yellow)", fontStyle: "italic" }}>Club</i>
+          <div className="wordmark">
+            <GirlsCampLogo color="var(--cream)" size="sm" tight />
           </div>
           <div
             className="id-pill"
@@ -163,8 +199,8 @@ export function DropView({
               The <i>Drop</i>
             </h1>
             <p className="day0-sub">
-              Two quick things and you&apos;re a <b>founder</b>: your{" "}
-              <b>photo</b>, then meet your <b>team</b>.
+              Three quick things and you&apos;re a <b>founder</b>: your{" "}
+              <b>photo</b>, your <b>age</b>, then meet your <b>team</b>.
             </p>
           </div>
         </div>
@@ -172,10 +208,10 @@ export function DropView({
         {/* PROGRESS BAR */}
         <div className="day0-progress">
           <span className="label">
-            <b>{completedCount} of 2</b> done
+            <b>{completedCount} of 3</b> done
           </span>
           <div className="bar">
-            {([1, 2] as const).map((n) => {
+            {([1, 2, 3] as const).map((n) => {
               const s = stepState(n);
               return (
                 <div
@@ -280,7 +316,7 @@ export function DropView({
               </div>
             </div>
 
-            {/* STEP 2 — Meet your team */}
+            {/* STEP 2 — How old are you? (6 chip buttons, 8-13) */}
             <div className={rowClass(2)} data-state={stepState(2)}>
               <div className="step-node">
                 {stepState(2) === "done" ? "✓" : "2"}
@@ -288,7 +324,82 @@ export function DropView({
               <div className="step-card">
                 <div className="step-head">
                   <div className="step-head-left">
-                    <p className="step-tag">Step 2 · ~1 min</p>
+                    <p className="step-tag">Step 2 · 5 sec</p>
+                    <h3 className="step-title">
+                      How <i>old</i> are you?
+                    </h3>
+                    <p className="step-sub">
+                      Tap your age. Rayda uses it to talk to you the right way.
+                    </p>
+                  </div>
+                  <span className="step-state">
+                    {stepState(2) === "done"
+                      ? "✓ Done"
+                      : stepState(2) === "now"
+                      ? "Now"
+                      : "Locked"}
+                  </span>
+                </div>
+
+                <div className="step-body">
+                  <div
+                    className="age-chips"
+                    role="radiogroup"
+                    aria-label="Your age"
+                  >
+                    {AGE_OPTIONS.map((n) => {
+                      const picked = age === n;
+                      const disabled =
+                        stepState(2) === "locked" || (savingAge && !picked);
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          role="radio"
+                          aria-checked={picked}
+                          disabled={disabled}
+                          className={`age-chip${picked ? " is-picked" : ""}`}
+                          onClick={() => handleAgePick(n)}
+                        >
+                          {n}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {ageError && (
+                    <p
+                      role="alert"
+                      style={{
+                        fontFamily: "var(--font-hand)",
+                        fontSize: 14,
+                        color: "var(--coral-dark)",
+                        marginTop: 8,
+                      }}
+                    >
+                      {ageError}
+                    </p>
+                  )}
+                  {age && !ageError && (
+                    <p
+                      className="photo-foot"
+                      style={{ marginTop: 10 }}
+                    >
+                      {savingAge ? "Saving…" : `Saved — you're ${age}.`}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* STEP 3 — Meet your team */}
+            <div className={rowClass(3)} data-state={stepState(3)}>
+              <div className="step-node">
+                {stepState(3) === "done" ? "✓" : "3"}
+              </div>
+              <div className="step-card">
+                <div className="step-head">
+                  <div className="step-head-left">
+                    <p className="step-tag">Step 3 · ~1 min</p>
                     <h3 className="step-title">
                       Meet your <i>team</i>
                     </h3>
@@ -297,9 +408,9 @@ export function DropView({
                     </p>
                   </div>
                   <span className="step-state">
-                    {stepState(2) === "done"
+                    {stepState(3) === "done"
                       ? "✓ Done"
-                      : stepState(2) === "now"
+                      : stepState(3) === "now"
                       ? "Now"
                       : "Locked"}
                   </span>
@@ -409,10 +520,10 @@ export function DropView({
                     <button
                       type="button"
                       className="btn-pill primary"
-                      onClick={() => completeStep(2)}
-                      disabled={stepState(2) === "locked"}
+                      onClick={() => completeStep(3)}
+                      disabled={stepState(3) === "locked"}
                     >
-                      {done[2] ? "✓ Said hi" : "Said hi to both →"}
+                      {done[3] ? "✓ Said hi" : "Said hi to both →"}
                     </button>
                   </div>
                 </div>

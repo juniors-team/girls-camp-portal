@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
+import { CursorSparkles } from "@/components/cursor-sparkles/CursorSparkles";
 
 type Props = {
   founderName: string;
@@ -38,12 +39,13 @@ export function DashboardView({
     : "Back at it,";
   return (
     <main className="relative min-h-dvh bg-[var(--coral)] overflow-hidden">
+      <CursorSparkles />
       {/* Decorative scattered dots */}
-      <span aria-hidden className="pointer-events-none absolute top-[12%] left-[18%] size-3 rounded-full bg-[var(--yellow)] border-2 border-[var(--charcoal)]" />
-      <span aria-hidden className="pointer-events-none absolute top-[8%] left-[52%] size-2.5 rounded-full bg-white border-2 border-[var(--charcoal)]" />
-      <span aria-hidden className="pointer-events-none absolute bottom-[18%] left-[28%] size-3.5 rounded-full bg-[var(--mint)] border-2 border-[var(--charcoal)]" />
-      <span aria-hidden className="pointer-events-none absolute bottom-[10%] right-[36%] size-2.5 rounded-full bg-[var(--yellow)] border-2 border-[var(--charcoal)]" />
-      <span aria-hidden className="pointer-events-none absolute top-[42%] right-[6%] size-2 rounded-full bg-[var(--sky)] border-2 border-[var(--charcoal)]" />
+      <span aria-hidden className="pointer-events-none absolute top-[12%] left-[18%] size-3 rounded-full bg-[var(--yellow)] border border-[rgba(229,74,98,0.18)]" />
+      <span aria-hidden className="pointer-events-none absolute top-[8%] left-[52%] size-2.5 rounded-full bg-white border border-[rgba(229,74,98,0.18)]" />
+      <span aria-hidden className="pointer-events-none absolute bottom-[18%] left-[28%] size-3.5 rounded-full bg-[var(--mint)] border border-[rgba(229,74,98,0.18)]" />
+      <span aria-hidden className="pointer-events-none absolute bottom-[10%] right-[36%] size-2.5 rounded-full bg-[var(--yellow)] border border-[rgba(229,74,98,0.18)]" />
+      <span aria-hidden className="pointer-events-none absolute top-[42%] right-[6%] size-2 rounded-full bg-[var(--sky)] border border-[rgba(229,74,98,0.18)]" />
 
       {/* Top-right logout — keeps the user un-stranded without crowding the hero */}
       <div className="absolute top-5 right-5 z-20">
@@ -55,9 +57,9 @@ export function DashboardView({
           {/* LEFT — copy column */}
           <div className="min-w-0">
             <div className="flex items-center gap-4 flex-wrap">
-              <span className="inline-flex items-center gap-2 bg-[var(--coral-dark)] text-white border-2 border-[var(--charcoal)] rounded-[100px] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em]">
+              <span className="inline-flex items-center gap-2 bg-[var(--coral-dark)] text-white border border-[rgba(229,74,98,0.18)] rounded-[100px] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em]">
                 <span aria-hidden className="size-1.5 rounded-full bg-[var(--yellow)]" />
-                Founders Club · ID {founderId} · Squad {slotLabel}
+                Girls Camp · ID {founderId} · Squad {slotLabel}
               </span>
               <span
                 className="text-[var(--cream)] text-2xl -rotate-3"
@@ -79,7 +81,7 @@ export function DashboardView({
             ) : (
               <p className="mt-4 text-[var(--cream)] text-lg sm:text-xl leading-snug">
                 <b className="text-white">Day {currentDay}.</b>{" "}
-                <span className="inline-flex items-center bg-[var(--yellow)] border-2 border-[var(--charcoal)] text-[var(--charcoal)] rounded-[100px] px-2.5 py-0.5 text-sm font-bold mx-1 align-baseline">
+                <span className="inline-flex items-center bg-[var(--yellow)] border border-[rgba(229,74,98,0.18)] text-[var(--charcoal)] rounded-[100px] px-2.5 py-0.5 text-sm font-bold mx-1 align-baseline">
                   {currentStageName}
                 </span>
                 <span> — {dayTagline}.</span>
@@ -94,7 +96,7 @@ export function DashboardView({
             <div className="mt-8 flex items-center gap-5 flex-wrap">
               <Link
                 href="/journey"
-                className="inline-flex items-center gap-2 bg-[var(--cream)] border-2 border-[var(--charcoal)] rounded-[100px] px-6 py-3 text-sm font-bold uppercase tracking-[0.08em] text-[var(--charcoal)] shadow-[4px_4px_0_var(--charcoal)] hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[5px_5px_0_var(--charcoal)] transition"
+                className="inline-flex items-center gap-2 bg-[var(--cream)] border border-[rgba(229,74,98,0.18)] rounded-[100px] px-6 py-3 text-sm font-bold uppercase tracking-[0.08em] text-[var(--charcoal)] shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)] hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)] transition"
               >
                 See your journey
                 <span aria-hidden>→</span>
@@ -114,15 +116,15 @@ export function DashboardView({
               {/* Yellow ring (background offset) */}
               <span
                 aria-hidden
-                className="absolute -top-2 -left-2 size-[228px] sm:size-[260px] rounded-full bg-[var(--yellow)] border-2 border-[var(--charcoal)]"
+                className="absolute -top-2 -left-2 size-[228px] sm:size-[260px] rounded-full bg-[var(--yellow)] border border-[rgba(229,74,98,0.18)]"
               />
               {/* Pink ring (other offset) */}
               <span
                 aria-hidden
-                className="absolute -bottom-2 -left-3 size-[228px] sm:size-[260px] rounded-full bg-[var(--pink-hot)] border-2 border-[var(--charcoal)]"
+                className="absolute -bottom-2 -left-3 size-[228px] sm:size-[260px] rounded-full bg-[var(--pink-hot)] border border-[rgba(229,74,98,0.18)]"
               />
               {/* The photo itself */}
-              <div className="relative size-[228px] sm:size-[260px] rounded-full bg-[var(--cream)] border-2 border-[var(--charcoal)] overflow-hidden flex items-center justify-center">
+              <div className="relative size-[228px] sm:size-[260px] rounded-full bg-[var(--cream)] border border-[rgba(229,74,98,0.18)] overflow-hidden flex items-center justify-center">
                 {photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -143,7 +145,7 @@ export function DashboardView({
               {/* Handwritten name tag */}
               <span
                 aria-hidden
-                className="absolute -bottom-3 right-2 bg-white border-2 border-[var(--charcoal)] rounded-[100px] px-4 py-1 shadow-[2px_2px_0_var(--charcoal)] -rotate-2"
+                className="absolute -bottom-3 right-2 bg-white border border-[rgba(229,74,98,0.18)] rounded-[100px] px-4 py-1 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)] -rotate-2"
                 style={{
                   fontFamily: "var(--font-script)",
                   fontSize: 22,
@@ -156,7 +158,7 @@ export function DashboardView({
               {/* Small sky dot accent */}
               <span
                 aria-hidden
-                className="absolute -bottom-6 left-1/2 size-3 rounded-full bg-[var(--sky)] border-2 border-[var(--charcoal)]"
+                className="absolute -bottom-6 left-1/2 size-3 rounded-full bg-[var(--sky)] border border-[rgba(229,74,98,0.18)]"
               />
             </div>
           </div>
@@ -188,7 +190,7 @@ function DayDotTracker({
               key={day}
               aria-hidden
               className={[
-                "size-3 rounded-full border-2 border-[var(--charcoal)]",
+                "size-3 rounded-full border border-[rgba(229,74,98,0.18)]",
                 here
                   ? "bg-[var(--yellow)]"
                   : done

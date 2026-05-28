@@ -3,9 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { StageBox } from "@/components/stage-box";
+import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 import { JOURNEY_STAGES, getStageStatus } from "@/lib/stages";
 
-export const metadata = { title: "Your journey — Founders Club" };
+export const metadata = { title: "Your journey — Girls Camp" };
 
 function brandInitials(name: string | null | undefined) {
   if (!name) return "·";
@@ -44,41 +45,36 @@ export default async function JourneyPage() {
 
   return (
     <div className="relative space-y-7">
-      {/* Decorative sticker dots */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -top-2 right-8 size-3 rounded-full bg-[var(--yellow)] border-2 border-[var(--charcoal)] hidden sm:block"
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute top-24 -right-2 size-2.5 rounded-full bg-[var(--pink-hot)] border-2 border-[var(--charcoal)] hidden lg:block"
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -left-2 top-44 size-2.5 rounded-full bg-[var(--mint)] border-2 border-[var(--charcoal)] hidden lg:block"
-      />
+      <StickerDeco variant="journey" />
 
-      <header>
+      <header className="relative z-10">
         <Link
           href="/dashboard"
           className="text-xs font-semibold text-[var(--brown)] hover:text-[var(--charcoal)] underline underline-offset-4"
         >
           ← Back to welcome
         </Link>
-        <h2 className="mt-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--brown)]">
+        <h2 className="mt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--pink-berry)]">
           Your founder journey
         </h2>
+        <h1
+          className="mt-2 font-display italic font-medium leading-[0.95] tracking-tight text-[var(--charcoal)]"
+          style={{ fontSize: "clamp(44px, 7vw, 72px)" }}
+        >
+          let&apos;s <span style={{ color: "var(--pink-cherry)" }}>build</span>
+          <span style={{ color: "var(--pink-cherry)" }}>.</span>
+        </h1>
         <p
-          className="mt-1.5 text-[15px] text-[var(--brown)] leading-snug max-w-md"
+          className="mt-3 text-[16px] text-[var(--brown)] leading-snug max-w-md"
           style={{ fontFamily: "var(--font-hand)" }}
         >
           Tap a stage to begin. Locked ones{" "}
-          <i style={{ color: "var(--coral)", fontStyle: "italic" }}>unlock</i>{" "}
+          <i style={{ color: "var(--pink-cherry)", fontStyle: "italic" }}>unlock</i>{" "}
           as you finish the one before.
         </p>
       </header>
 
-      <div className="stage-wobble grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+      <div className="relative z-10 stage-wobble grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
         {stageStatuses.map(({ stage, status }) => (
           <StageBox key={stage} stage={stage} status={status} />
         ))}
@@ -94,14 +90,14 @@ export default async function JourneyPage() {
         </p>
       )}
 
-      <section className="bg-[var(--pink-soft)] border-2 border-[var(--charcoal)] rounded-[22px] p-5 sm:p-6 shadow-[4px_4px_0_var(--charcoal)] flex gap-5 items-center relative overflow-hidden">
+      <section className="bg-[var(--pink-soft)] border border-[rgba(229,74,98,0.18)] rounded-[22px] p-5 sm:p-6 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)] flex gap-5 items-center relative overflow-hidden">
         <span
           aria-hidden
-          className="pointer-events-none absolute -top-3 -right-3 size-12 rounded-full bg-[var(--yellow)] border-2 border-[var(--charcoal)] opacity-50"
+          className="pointer-events-none absolute -top-3 -right-3 size-12 rounded-full bg-[var(--yellow)] border border-[rgba(229,74,98,0.18)] opacity-50"
         />
         <div
           aria-hidden
-          className="size-[72px] shrink-0 rounded-2xl bg-[var(--cream)] border-2 border-[var(--charcoal)] flex items-center justify-center font-display italic text-[28px] text-[var(--pink-deep)] relative z-10"
+          className="size-[72px] shrink-0 rounded-2xl bg-[var(--cream)] border border-[rgba(229,74,98,0.18)] flex items-center justify-center font-display italic text-[28px] text-[var(--pink-deep)] relative z-10"
         >
           {brandInitials(girl.brand?.name)}
         </div>

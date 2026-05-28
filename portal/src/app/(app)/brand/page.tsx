@@ -2,8 +2,10 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { InlineEdit } from "./InlineEdit";
+import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 
-export const metadata = { title: "Your brand kit — Founders Club" };
+export const metadata = { title: "Your brand kit — Girls Camp" };
 export const dynamic = "force-dynamic";
 
 type BrandColors = { main?: string; accent1?: string; accent2?: string };
@@ -52,15 +54,16 @@ export default async function BrandPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <header>
+    <div className="relative space-y-6">
+      <StickerDeco variant="journey" />
+      <header className="relative z-10">
         <Link
           href="/dashboard"
           className="text-xs font-semibold text-[var(--brown)] hover:text-[var(--charcoal)] underline underline-offset-4"
         >
           ← Back to welcome
         </Link>
-        <h2 className="mt-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--brown)]">
+        <h2 className="mt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--pink-berry)]">
           Your brand kit · so far
         </h2>
         <p
@@ -74,10 +77,10 @@ export default async function BrandPage() {
       </header>
 
       {/* Poster top — brand name + tagline + initials avatar */}
-      <section className="bg-[var(--pink-soft)] border-2 border-[var(--charcoal)] rounded-[22px] p-6 sm:p-8 shadow-[5px_5px_0_var(--charcoal)] flex items-center gap-5 sm:gap-7">
+      <section className="bg-[var(--pink-soft)] border border-[rgba(229,74,98,0.18)] rounded-[22px] p-6 sm:p-8 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)] flex items-center gap-5 sm:gap-7">
         <div
           aria-hidden
-          className="size-[96px] sm:size-[112px] shrink-0 rounded-2xl bg-[var(--cream)] border-2 border-[var(--charcoal)] flex items-center justify-center font-display italic text-[40px] sm:text-[48px] text-[var(--pink-deep)]"
+          className="size-[96px] sm:size-[112px] shrink-0 rounded-2xl bg-[var(--cream)] border border-[rgba(229,74,98,0.18)] flex items-center justify-center font-display italic text-[40px] sm:text-[48px] text-[var(--pink-deep)]"
         >
           {initials(brand?.name)}
         </div>
@@ -86,13 +89,13 @@ export default async function BrandPage() {
             Your brand
           </p>
           <h1 className="mt-1 font-display text-3xl sm:text-5xl font-medium leading-tight text-[var(--charcoal)] break-words">
-            {brand?.name ? (
-              <span className="italic">{brand.name}</span>
-            ) : (
-              <span className="text-[var(--charcoal)]/40">
-                ✦ Name it on Day 1
-              </span>
-            )}
+            <InlineEdit
+              field="name"
+              initial={brand?.name ?? ""}
+              variant="headline"
+              placeholder="✦ Name it on Day 1"
+              maxLength={40}
+            />
           </h1>
           {brand?.tagline ? (
             <p
@@ -121,7 +124,7 @@ export default async function BrandPage() {
               {feelings.map((f) => (
                 <span
                   key={f}
-                  className="inline-flex items-center bg-[var(--yellow)] border-2 border-[var(--charcoal)] rounded-[100px] px-2.5 py-0.5 text-xs font-semibold text-[var(--charcoal)]"
+                  className="inline-flex items-center bg-[var(--yellow)] border border-[rgba(229,74,98,0.18)] rounded-[100px] px-2.5 py-0.5 text-xs font-semibold text-[var(--charcoal)]"
                 >
                   {f}
                 </span>
@@ -140,7 +143,7 @@ export default async function BrandPage() {
                   <div key={k} className="flex flex-col items-center gap-1">
                     <span
                       aria-hidden
-                      className="size-14 rounded-full border-2 border-[var(--charcoal)] shadow-[2px_2px_0_var(--charcoal)]"
+                      className="size-14 rounded-full border border-[rgba(229,74,98,0.18)] shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]"
                       style={{ background: c }}
                     />
                     <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--charcoal)]/60">
@@ -196,7 +199,7 @@ export default async function BrandPage() {
 
       {/* Site */}
       {(brand?.siteUrl || brand?.siteFormat) && (
-        <section className="bg-[var(--sky)] border-2 border-[var(--charcoal)] rounded-[22px] p-5 shadow-[3px_3px_0_var(--charcoal)]">
+        <section className="bg-[var(--sky)] border border-[rgba(229,74,98,0.18)] rounded-[22px] p-5 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]">
           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--charcoal)]">
             Site
           </p>
@@ -235,7 +238,7 @@ export default async function BrandPage() {
             {artifacts.map((a) => (
               <div
                 key={a.id}
-                className="bg-white border-2 border-[var(--charcoal)] rounded-2xl p-3 shadow-[2px_2px_0_var(--charcoal)]"
+                className="bg-white border border-[rgba(229,74,98,0.18)] rounded-2xl p-3 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]"
               >
                 <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--charcoal)]/60">
                   Day {a.day} · {a.type}
@@ -245,7 +248,7 @@ export default async function BrandPage() {
                   <img
                     src={a.url}
                     alt={`${a.type} artifact`}
-                    className="mt-2 w-full aspect-square object-cover rounded-xl border-2 border-[var(--charcoal)]"
+                    className="mt-2 w-full aspect-square object-cover rounded-xl border border-[rgba(229,74,98,0.18)]"
                   />
                 ) : (
                   <a
@@ -276,7 +279,7 @@ function PosterCard({
   children?: React.ReactNode;
 }) {
   return (
-    <section className="bg-white border-2 border-[var(--charcoal)] rounded-[22px] p-5 shadow-[3px_3px_0_var(--charcoal)]">
+    <section className="bg-white border border-[rgba(229,74,98,0.18)] rounded-[22px] p-5 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]">
       <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--brown)]">
         {title}
       </p>

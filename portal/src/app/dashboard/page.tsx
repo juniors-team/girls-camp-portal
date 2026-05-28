@@ -11,7 +11,7 @@ import { DashboardView } from "./view";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Welcome — Founders Club" };
+export const metadata = { title: "Welcome — Girls Camp" };
 
 function titleCaseSlot(memberCode: string) {
   const [squad, pos] = memberCode.split("-");

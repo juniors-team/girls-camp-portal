@@ -19,7 +19,7 @@ type Props = {
 
 function pillClass(state: "default" | "done" | "active") {
   const base =
-    "inline-flex items-center px-3.5 py-1.5 rounded-[100px] border-2 border-[var(--charcoal)] text-xs font-semibold";
+    "inline-flex items-center px-3.5 py-1.5 rounded-[100px] border border-[rgba(229,74,98,0.18)] text-xs font-semibold";
   if (state === "active") return `${base} bg-[var(--coral)] text-white`;
   if (state === "done") return `${base} bg-[var(--mint)] text-[var(--charcoal)]`;
   return `${base} bg-[var(--cream)] text-[var(--charcoal)]`;

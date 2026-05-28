@@ -5,7 +5,7 @@ import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
 import { EditPeriodForm, type ExistingSquadInitial } from "./form";
 
-export const metadata = { title: "Edit period — Founders Club Admin" };
+export const metadata = { title: "Edit period — Girls Camp Admin" };
 
 const DAY_CODES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as const;
 type DayCode = (typeof DAY_CODES)[number];

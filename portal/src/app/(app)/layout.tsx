@@ -4,8 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { RaydaProvider } from "@/components/rayda-context";
 import { getCurrentStage, getStageGreeting } from "@/lib/stages";
 import { LogoutButton } from "@/components/logout-button";
+import { CursorSparkles } from "@/components/cursor-sparkles/CursorSparkles";
+import { GirlsCampLogo } from "@/components/girls-camp-logo/GirlsCampLogo";
 
-const CAMP_NAME = process.env.CAMP_NAME || "Founders Club";
+const CAMP_NAME = process.env.CAMP_NAME || "Girls Camp";
 
 function titleCaseSlot(memberCode: string) {
   const [squad, pos] = memberCode.split("-");
@@ -37,16 +39,25 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const slotLabel = titleCaseSlot(girl.slot.memberCode);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--cream)]">
-      <header className="bg-[var(--coral)] border-b-2 border-[var(--charcoal)]">
+    <div className="min-h-dvh flex flex-col">
+      <CursorSparkles />
+      {/* Soft pink-bubblegum header — no heavy coral bar, no chunky charcoal border */}
+      <header
+        style={{
+          background:
+            "linear-gradient(180deg, var(--pink-bubblegum) 0%, var(--pink-cotton) 100%)",
+          borderBottom: "1.5px solid rgba(229, 74, 98, 0.18)",
+        }}
+      >
         <div className="max-w-4xl mx-auto px-5 py-4 flex items-center justify-between gap-3">
-          <h1 className="font-display text-xl sm:text-2xl font-medium text-white tracking-tight">
-            {namePrimary ? `${namePrimary} ` : ""}
-            <span className="italic text-[var(--yellow)]">{nameAccent}</span>
-          </h1>
+          <GirlsCampLogo color="var(--charcoal)" size="sm" tight />
+          {/* hidden but kept for screen readers / metadata-driven changes */}
+          <span className="sr-only">
+            {namePrimary} {nameAccent}
+          </span>
 
           <div className="flex items-center gap-3">
-            <div className="flex items-center bg-[var(--cream)] border-2 border-[var(--charcoal)] rounded-[100px] px-3 py-1.5 text-xs font-semibold text-[var(--charcoal)]">
+            <div className="flex items-center bg-white/85 backdrop-blur-sm border border-[rgba(229,74,98,0.18)] rounded-[100px] px-3 py-1.5 text-xs font-semibold text-[var(--charcoal)] shadow-[0_2px_6px_rgba(229,74,98,0.12)]">
               <span
                 aria-hidden
                 className="size-1.5 rounded-full bg-[var(--mint-deep)] mr-2"
@@ -55,13 +66,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 ID {paddedId} · {slotLabel} · {girl.firstName}
               </span>
             </div>
-            <LogoutButton />
+            <LogoutButton variant="dark" />
           </div>
         </div>
       </header>
 
-      <main className="flex-1 bg-[var(--cream)]">
-        <div className="max-w-4xl mx-auto w-full px-5 py-7 sm:px-8 sm:py-8 space-y-5">
+      <main className="flex-1">
+        <div className="max-w-4xl mx-auto w-full px-5 py-7 sm:px-8 sm:py-8 space-y-5 relative">
           <RaydaProvider defaultMessage={getStageGreeting(currentStageNum)}>
             {children}
           </RaydaProvider>

@@ -1,0 +1,45 @@
+/* Sticker decorations — glossy 3D moodboard shapes scattered around
+   a page. Purely visual; never blocks input. Each sticker floats
+   gently to feel "alive" without being noisy. */
+
+.sticker-deco {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+}
+
+.sticker {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 8px 14px rgba(229, 74, 98, 0.18));
+}
+
+/* Bigger idle float so the stickers visibly drift in place — feels alive */
+@keyframes sd-float {
+  0%, 100% { transform: translateY(0)    rotate(var(--sd-rot, 0deg)); }
+  50%      { transform: translateY(-18px) rotate(calc(var(--sd-rot, 0deg) + 3deg)); }
+}
+@keyframes sd-float-slow {
+  0%, 100% { transform: translateY(0)    rotate(var(--sd-rot, 0deg)); }
+  50%      { transform: translateY(-12px) rotate(calc(var(--sd-rot, 0deg) - 4deg)); }
+}
+/* Subtle horizontal drift for a couple variants — wobbly sticker energy */
+@keyframes sd-bob {
+  0%, 100% { transform: translate(0, 0)    rotate(var(--sd-rot, 0deg)); }
+  33%      { transform: translate(6px, -10px) rotate(calc(var(--sd-rot, 0deg) + 5deg)); }
+  66%      { transform: translate(-6px, -16px) rotate(calc(var(--sd-rot, 0deg) - 3deg)); }
+}
+
+.sd-float       { animation: sd-float 4.5s ease-in-out infinite; }
+.sd-float-slow  { animation: sd-float-slow 6.5s ease-in-out infinite; }
+.sd-bob         { animation: sd-bob 7s ease-in-out infinite; }
+.sd-tilt-l      { --sd-rot: -8deg; }
+.sd-tilt-r      { --sd-rot: 8deg;  }
+
+@media (prefers-reduced-motion: reduce) {
+  .sticker { animation: none !important; }
+}

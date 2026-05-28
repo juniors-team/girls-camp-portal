@@ -7,7 +7,6 @@ import "../entry.css";
 type GirlCard = {
   id: string;
   firstName: string;
-  age: number;
   displayId: number;
 };
 

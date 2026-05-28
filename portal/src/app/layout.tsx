@@ -5,6 +5,7 @@ import {
   Patrick_Hand,
   Caveat,
   JetBrains_Mono,
+  Bagel_Fat_One,
 } from "next/font/google";
 import "./globals.css";
 
@@ -47,7 +48,15 @@ const jetBrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const CAMP_NAME = process.env.CAMP_NAME || "Founders Club";
+// Ultra-chunky candy display — matches the "Girls CAMP" Figma wordmark.
+const bagelFatOne = Bagel_Fat_One({
+  variable: "--font-wordmark",
+  subsets: ["latin"],
+  weight: ["400"],
+  display: "swap",
+});
+
+const CAMP_NAME = process.env.CAMP_NAME || "Girls Camp";
 
 export const metadata: Metadata = {
   title: `${CAMP_NAME} Portal`,
@@ -60,7 +69,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${inter.variable} ${patrickHand.variable} ${caveat.variable} ${jetBrainsMono.variable} h-full antialiased`}
+      className={`${fraunces.variable} ${inter.variable} ${patrickHand.variable} ${caveat.variable} ${jetBrainsMono.variable} ${bagelFatOne.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         {children}

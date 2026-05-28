@@ -1,0 +1,61 @@
+/* "Girls CAMP" wordmark — matches the Figma moodboard lockup.
+   Bagel Fat One = ultra-chunky bubble font, glossy candy feel. */
+
+.gc-logo {
+  display: inline-flex;
+  align-items: center;
+  user-select: none;
+  line-height: 0.85;
+}
+
+.gc-stack {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.82;
+  font-family: var(--font-wordmark), "Bagel Fat One", system-ui, sans-serif;
+  font-weight: 400; /* Bagel Fat One only ships in 400 */
+  letter-spacing: -0.005em;
+  /* Layered drop-shadow — gives the candy 3D pop you see in the moodboard */
+  filter: drop-shadow(0 3px 0 rgba(229, 74, 98, 0.22))
+          drop-shadow(0 8px 18px rgba(229, 74, 98, 0.25));
+}
+
+.gc-girls {
+  display: block;
+  /* Slight forward lean to mimic the Figma "Girls" handwriting feel */
+  font-style: italic;
+  letter-spacing: -0.01em;
+}
+
+.gc-camp {
+  display: block;
+  letter-spacing: 0.02em;
+  /* tuck CAMP just under "Girls" — slight overlap reads as a stamped stack */
+  margin-top: -0.18em;
+}
+
+.gc-bow {
+  position: absolute;
+  /* pin the bow off the lower-left of "Girls" — like the Figma render */
+  left: -28%;
+  top: 22%;
+  pointer-events: none;
+  transform: rotate(-12deg);
+  filter: drop-shadow(0 4px 8px rgba(229, 74, 98, 0.32));
+}
+
+/* Tight variant — header use, horizontal lockup, no bow */
+.gc-logo.is-tight .gc-stack {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.32em;
+  filter: drop-shadow(0 2px 0 rgba(229, 74, 98, 0.20));
+}
+.gc-logo.is-tight .gc-girls {
+  font-style: italic;
+}
+.gc-logo.is-tight .gc-camp {
+  margin-top: 0;
+}

@@ -37,6 +37,30 @@ export async function completeDropAction() {
 
 export type SaveGirlPhotoResult = { error: string } | { ok: true };
 
+const AGE_MIN = 8;
+const AGE_MAX = 13;
+
+/**
+ * Save the girl's age. Day 0 step — gates Day-0 completion alongside
+ * the photo + meet-team steps. Range locked to the camp's 8-13 window.
+ */
+export async function saveAgeAction(
+  age: number
+): Promise<{ error: string } | { ok: true }> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  if (!Number.isInteger(age) || age < AGE_MIN || age > AGE_MAX) {
+    return { error: "Pick an age between 8 and 13." };
+  }
+  await prisma.girl.update({
+    where: { id: session.userId },
+    data: { age },
+  });
+  return { ok: true };
+}
+
 /**
  * Save the girl's founder photo. Receives a base64 data URL from the
  * client camera/file picker, uploads it to Supabase Storage, and stores

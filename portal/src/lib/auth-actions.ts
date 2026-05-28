@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { createSession, destroySession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { SQUAD_DISPLAY_AR } from "@/lib/types";
 import { getActivePeriod, getPeriodStatus } from "@/lib/periods";
 
 const squadSubmitSchema = z.object({
@@ -13,7 +14,8 @@ const squadSubmitSchema = z.object({
     .trim()
     .min(2)
     .max(40)
-    .regex(/^[a-zA-Z][a-zA-Z\s-]*$/, "Letters only")
+    // Allow Latin letters AND Arabic script (U+0600..U+06FF).
+    .regex(/^[a-zA-Z؀-ۿ][a-zA-Z؀-ۿ\s-]*$/, "Letters only")
     .transform((s) => s.trim()),
 });
 
@@ -44,12 +46,16 @@ export async function submitSquadName(
     return { error: "Squad name should only contain letters." };
   }
 
-  // Squads are stored canonically capitalized: "Amber", "Coral", "Mauve", etc.
-  // Resolve case-insensitively for friendliness.
+  // Squads are stored with English/code-friendly names ("Sidra", "Lulu",
+  // "Sadu", "Thahab", "Yasmin", "Bahar"). The girl types EITHER the
+  // English name or the Arabic glyph — both resolve to the same row via
+  // SQUAD_DISPLAY_AR.
+  const input = parsed.data.squadName.toLowerCase();
   const squads = await prisma.squad.findMany();
-  const match = squads.find(
-    (s) => s.name.toLowerCase() === parsed.data.squadName.toLowerCase()
-  );
+  const match = squads.find((s) => {
+    const ar = SQUAD_DISPLAY_AR[s.name] ?? "";
+    return s.name.toLowerCase() === input || ar === parsed.data.squadName;
+  });
   if (!match) return { error: "Squad not found. Check the spelling." };
 
   const activePeriod = await getActivePeriod(prisma);
@@ -98,10 +104,11 @@ export async function selectGirl(
     // notice once that page is built.
     archived: getPeriodStatus(girl.period) === "ended",
   });
-  // After login we always land on /dashboard — the page gates on Day 0
-  // and forwards to /drop if the founder photo + meet-team haven't
-  // happened yet.
-  redirect("/dashboard");
+  // After login we always land on /welcome:
+  //   - first-ever login (Day 0 not done) → silently forwards to /drop
+  //   - returning login (Day 0 done) → shows the "Ahlan, <name>" splash
+  //     with a "tap to begin" CTA that forwards to /dashboard
+  redirect("/welcome");
 }
 
 export async function loginAdmin(

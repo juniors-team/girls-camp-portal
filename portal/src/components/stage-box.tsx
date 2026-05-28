@@ -26,14 +26,14 @@ type Props = {
 function StateBadge({ status }: { status: StageStatus }) {
   if (status === "completed") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-[100px] border-2 border-[var(--charcoal)] bg-[var(--mint)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--charcoal)]">
+      <span className="inline-flex items-center gap-1 rounded-[100px] border border-[rgba(229,74,98,0.18)] bg-[var(--mint)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--charcoal)]">
         <span aria-hidden>✓</span> Done
       </span>
     );
   }
   if (status === "in_progress" || status === "available") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-[100px] border-2 border-[var(--charcoal)] bg-[var(--yellow)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--charcoal)]">
+      <span className="inline-flex items-center gap-1 rounded-[100px] border border-[rgba(229,74,98,0.18)] bg-[var(--yellow)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--charcoal)]">
         <span
           aria-hidden
           className="inline-block size-1.5 rounded-full bg-[var(--coral-dark)]"
@@ -43,7 +43,7 @@ function StateBadge({ status }: { status: StageStatus }) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-[100px] border-2 border-[var(--charcoal)]/40 bg-[var(--charcoal)]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--charcoal)]/60">
+    <span className="inline-flex items-center gap-1 rounded-[100px] border border-[rgba(229,74,98,0.18)]/40 bg-[var(--charcoal)]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--charcoal)]/60">
       Locked
     </span>
   );
@@ -87,11 +87,11 @@ export function StageBox({ stage, status }: Props) {
 
   const cardClasses = [
     "block w-full text-left",
-    "border-2 border-[var(--charcoal)] rounded-2xl",
+    "border border-[rgba(229,74,98,0.18)] rounded-2xl",
     "p-5 sm:p-6",
     isLocked
       ? "opacity-50 cursor-pointer"
-      : "shadow-[4px_4px_0_var(--charcoal)] transition-all duration-150 hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[6px_6px_0_var(--charcoal)]",
+      : "shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)] transition-all duration-150 hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]",
     shake ? "box-shaking" : "",
   ]
     .filter(Boolean)
@@ -107,7 +107,7 @@ export function StageBox({ stage, status }: Props) {
           <h3 className="mt-1 font-display text-xl sm:text-2xl font-medium leading-tight tracking-tight text-[var(--charcoal)]">
             {name}
           </h3>
-          <span className="mt-1.5 inline-block rounded-[100px] border-2 border-[var(--charcoal)] bg-white/60 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--charcoal)]">
+          <span className="mt-1.5 inline-block rounded-[100px] border border-[rgba(229,74,98,0.18)] bg-white/60 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--charcoal)]">
             {dayLabel}
           </span>
         </div>

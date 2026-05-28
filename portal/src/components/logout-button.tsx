@@ -18,7 +18,7 @@ export function LogoutButton({ variant = "light" }: Props) {
       <form action={logout}>
         <button
           type="submit"
-          className="inline-flex items-center gap-1.5 rounded-[100px] border-2 border-[var(--charcoal)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--charcoal)] shadow-[2px_2px_0_var(--charcoal)] transition-all duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[3px_3px_0_var(--charcoal)]"
+          className="inline-flex items-center gap-1.5 rounded-[100px] border border-[rgba(229,74,98,0.18)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--charcoal)] shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)] transition-all duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] hover:shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]"
         >
           Log out
         </button>

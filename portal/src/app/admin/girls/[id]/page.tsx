@@ -7,7 +7,7 @@ import { getPeriodStatus, PERIOD_STATUS_LABEL } from "@/lib/periods";
 import { getDayTitle } from "@/components/day-nav";
 import { STAGE_NAMES } from "@/lib/stages";
 
-export const metadata = { title: "Girl detail — Founders Club Admin" };
+export const metadata = { title: "Girl detail — Girls Camp Admin" };
 
 const DAY_LABEL: Record<string, string> = {
   SUN: "Sun",
@@ -75,6 +75,41 @@ export default async function GirlDetailPage({
   const voiceUses = asStringArray(girl.brand?.brandVoiceUses);
   const voiceNever = asStringArray(girl.brand?.brandVoiceNever);
 
+  // Day 1 INPUTS — what she typed into the prompt builder, saved on
+  // Brand.worldDump as { problem, audience, brandKind, whyDifferent, extraDetail, ideaCount }.
+  const worldDump = asObject(girl.brand?.worldDump);
+  const day1Inputs = worldDump
+    ? {
+        problem: typeof worldDump.problem === "string" ? worldDump.problem : "",
+        audience:
+          typeof worldDump.audience === "string" ? worldDump.audience : "",
+        brandKind:
+          typeof worldDump.brandKind === "string" ? worldDump.brandKind : "",
+        whyDifferent:
+          typeof worldDump.whyDifferent === "string"
+            ? worldDump.whyDifferent
+            : "",
+        extraDetail:
+          typeof worldDump.extraDetail === "string"
+            ? worldDump.extraDetail
+            : "",
+        ideaCount:
+          typeof worldDump.ideaCount === "number" ? worldDump.ideaCount : null,
+      }
+    : null;
+  const day1Progress = girl.dayProgress.find((p) => p.day === 1);
+  const day1Done = day1Progress?.status === "COMPLETED";
+  const hasDay1Data = day1Inputs !== null || day1Done;
+  const day1Prompt = girl.promptHistory.find(
+    (p) => p.day === 1 && p.task === "ideation"
+  );
+  const brandKindLabels: Record<string, string> = {
+    product: "📦 Product",
+    service: "🛠️ Service",
+    app: "📱 App",
+    community: "👥 Community",
+  };
+
   const completedDays = girl.dayProgress.filter(
     (p) => p.status === "COMPLETED"
   ).length;
@@ -98,9 +133,9 @@ export default async function GirlDetailPage({
               </span>
             </h1>
             <p className="text-xs text-stone-500">
-              {girl.slot.squad.name} · {girl.slot.memberCode} · age {girl.age} ·
-              led by {periodSquad?.leadName ?? "—"} · period{" "}
-              {PERIOD_STATUS_LABEL[periodStatus].toLowerCase()}
+              {girl.slot.squad.name} · {girl.slot.memberCode} · age{" "}
+              {girl.age ?? "—"} · led by {periodSquad?.leadName ?? "—"} ·
+              period {PERIOD_STATUS_LABEL[periodStatus].toLowerCase()}
             </p>
           </div>
           <LogoutButton variant="dark" />
@@ -141,7 +176,7 @@ export default async function GirlDetailPage({
               <Field label="Display ID" value={String(girl.displayId).padStart(3, "0")} mono />
               <Field label="Slot code" value={girl.slot.memberCode} mono />
               <Field label="Squad" value={girl.slot.squad.name} />
-              <Field label="Age" value={String(girl.age)} />
+              <Field label="Age" value={girl.age != null ? String(girl.age) : "—"} />
               <Field label="Period" value={girl.period.name} />
               <Field label="Squad lead" value={periodSquad?.leadName ?? "—"} />
             </dl>
@@ -211,6 +246,116 @@ export default async function GirlDetailPage({
             </p>
           )}
         </section>
+
+        {/* Day 1 — Ideation submission (the real meat of what she made) */}
+        {hasDay1Data && (
+          <section className="bg-white rounded-lg border border-stone-200 p-6">
+            <div className="flex items-baseline justify-between gap-3 flex-wrap">
+              <div>
+                <h2 className="font-display text-lg font-semibold">
+                  Day 1 — Ideation
+                </h2>
+                <p className="mt-1 text-sm text-stone-500">
+                  What she submitted after working with ChatGPT.
+                </p>
+              </div>
+              <span
+                className={[
+                  "inline-flex rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em]",
+                  day1Done
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-amber-50 text-amber-700",
+                ].join(" ")}
+              >
+                {day1Done ? "✓ Locked in" : "Draft"}
+              </span>
+            </div>
+
+            {/* OUTPUTS — what she pasted back after ChatGPT */}
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-6">
+              <Field
+                label="Brand name"
+                value={girl.brand?.name ?? "—"}
+                span2
+              />
+              <Field
+                label="The idea she picked"
+                value={girl.brand?.description ?? "—"}
+                span2
+              />
+              <Field
+                label="Target audience"
+                value={girl.brand?.targetAudience ?? "—"}
+                span2
+              />
+              <Field
+                label="Brand story"
+                value={girl.brand?.brandStory ?? "—"}
+                span2
+              />
+            </div>
+
+            {/* INPUTS — the world dump that built the prompt */}
+            {day1Inputs && (
+              <div className="mt-6">
+                <p className="text-xs uppercase tracking-wider text-stone-500 mb-2">
+                  What she put in
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-6 bg-stone-50 border border-stone-200 rounded-lg p-4">
+                  <Field
+                    label="Problem to solve"
+                    value={day1Inputs.problem || "—"}
+                    span2
+                  />
+                  <Field
+                    label="Who it's helping"
+                    value={day1Inputs.audience || "—"}
+                    span2
+                  />
+                  <Field
+                    label="Kind of brand"
+                    value={
+                      day1Inputs.brandKind
+                        ? brandKindLabels[day1Inputs.brandKind] ??
+                          day1Inputs.brandKind
+                        : "—"
+                    }
+                  />
+                  <Field
+                    label="Ideas requested"
+                    value={
+                      day1Inputs.ideaCount != null
+                        ? String(day1Inputs.ideaCount)
+                        : "—"
+                    }
+                  />
+                  <Field
+                    label="Why hers is different"
+                    value={day1Inputs.whyDifferent || "—"}
+                    span2
+                  />
+                  <Field
+                    label="Extra context for ChatGPT"
+                    value={day1Inputs.extraDetail || "—"}
+                    span2
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* The prompt — collapsed by default, expandable */}
+            {day1Prompt && (
+              <details className="mt-4 group">
+                <summary className="cursor-pointer text-xs uppercase tracking-wider text-stone-500 hover:text-stone-700">
+                  ▸ Prompt she sent to ChatGPT
+                </summary>
+                <pre className="mt-2 text-xs font-mono bg-stone-50 border border-stone-200 p-3 rounded whitespace-pre-wrap text-stone-700">
+                  {day1Prompt.prompt}
+                </pre>
+              </details>
+            )}
+          </section>
+        )}
 
         {/* Stage / day progress */}
         <section className="bg-white rounded-lg border border-stone-200 p-6">

@@ -77,7 +77,7 @@ export function DayNav({ days, currentDay }: { days: DayInfo[]; currentDay: numb
           : "border-transparent hover:bg-white/50 text-[var(--charcoal)]";
 
         const numBase =
-          "shrink-0 size-7 rounded-full flex items-center justify-center text-xs font-bold border-2 border-[var(--charcoal)]";
+          "shrink-0 size-7 rounded-full flex items-center justify-center text-xs font-bold border border-[rgba(229,74,98,0.18)]";
         const numState = isCurrent
           ? "bg-[var(--yellow)] text-[var(--charcoal)]"
           : isDone

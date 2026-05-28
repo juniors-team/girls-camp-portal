@@ -2,9 +2,10 @@
 
 import { useActionState, useState, useEffect, useRef } from "react";
 import { submitSquadName, type LoginResult } from "@/lib/auth-actions";
+import { GirlsCampLogo } from "@/components/girls-camp-logo/GirlsCampLogo";
 import "./entry.css";
 
-const CAMP_NAME = process.env.NEXT_PUBLIC_CAMP_NAME || "Founders Club";
+const CAMP_NAME = process.env.NEXT_PUBLIC_CAMP_NAME || "Girls Camp";
 const EXAMPLE_SQUAD = "AMBER";
 
 export default function GirlLogin() {
@@ -15,6 +16,19 @@ export default function GirlLogin() {
   const [code, setCode] = useState("");
   const [shake, setShake] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  // Secret admin access: 5 quick taps on the wordmark within 3 seconds
+  // navigates to /admin/login. Keeps the public login surface clean while
+  // letting staff get in without typing the URL.
+  const tapTimes = useRef<number[]>([]);
+  function tapWordmark() {
+    const now = Date.now();
+    tapTimes.current = [...tapTimes.current.filter((t) => now - t < 3000), now];
+    if (tapTimes.current.length >= 5) {
+      tapTimes.current = [];
+      window.location.href = "/admin/login";
+    }
+  }
 
   // Trigger the shake animation when the server returns an error.
   useEffect(() => {
@@ -60,10 +74,19 @@ export default function GirlLogin() {
       </div>
 
       <div className="entry-card">
-        <p className="entry-wordmark">
-          {namePrimary ? `${namePrimary} ` : ""}
-          <i>{nameAccent}</i>
-        </p>
+        <div
+          className="entry-wordmark"
+          onClick={tapWordmark}
+          style={{
+            cursor: "default",
+            userSelect: "none",
+            display: "flex",
+            justifyContent: "center",
+            marginBottom: 28,
+          }}
+        >
+          <GirlsCampLogo color="var(--pink-cherry)" size="md" />
+        </div>
 
         <div className="entry-greet">
           <p className="entry-pre">welcome to camp</p>
@@ -131,31 +154,7 @@ export default function GirlLogin() {
           </span>
         </div>
 
-        {/* Admin link */}
-        <div
-          style={{
-            marginTop: 18,
-            paddingTop: 14,
-            borderTop: "1.5px dashed rgba(42,36,34,0.25)",
-            textAlign: "center",
-            fontSize: 12,
-            fontFamily: "var(--font-hand)",
-            color: "var(--brown)",
-          }}
-        >
-          Squad lead?{" "}
-          <a
-            href="/admin/login"
-            style={{
-              fontWeight: 700,
-              color: "var(--coral)",
-              textDecoration: "underline",
-              textUnderlineOffset: 3,
-            }}
-          >
-            Admin login
-          </a>
-        </div>
+        {/* Admin access is hidden — staff get in via 5 taps on the wordmark. */}
       </div>
     </div>
   );

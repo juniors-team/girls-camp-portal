@@ -66,7 +66,7 @@ export default async function AdminDashboard() {
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
           <div>
             <h1 className="font-display text-xl font-semibold">
-              Founders Club — Admin
+              Girls Camp — Admin
             </h1>
             <p className="text-xs text-stone-500">
               {activePeriod

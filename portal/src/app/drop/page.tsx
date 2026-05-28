@@ -2,8 +2,9 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { DropView } from "./view";
+import { displaySquadName } from "@/lib/types";
 
-export const metadata = { title: "The Drop — Founders Club" };
+export const metadata = { title: "The Drop — Girls Camp" };
 
 function titleCaseSlot(memberCode: string) {
   const [squad, pos] = memberCode.split("-");
@@ -45,11 +46,12 @@ export default async function Drop() {
     <DropView
       founderName={girl.firstName}
       founderId={girl.displayId}
-      squadName={girl.slot.squad.name}
+      squadName={displaySquadName(girl.slot.squad.name)}
       slotLabel={titleCaseSlot(girl.slot.memberCode)}
       squadLead={periodSquad?.leadName ?? "Your squad lead"}
       squadLeadPhotoUrl={periodSquad?.leadPhotoUrl ?? null}
       initialPhotoUrl={girl.photoUrl ?? null}
+      initialAge={girl.age ?? null}
     />
   );
 }
