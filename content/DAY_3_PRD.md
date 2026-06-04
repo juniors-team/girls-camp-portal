@@ -1,8 +1,54 @@
 # Day 3 — Build the Foundation · PRD
 
 **Stage:** 3 · Production (Days 3, 4, 5)
-**Day role:** Foundation — pick the format, pick the brand kind, build the wireframe, generate a Google Stitch prompt.
-**Status:** Spec only — to be built by Claude Code.
+**Day role:** Foundation — confirm the brand kind, build the wireframe, generate a Google Stitch prompt.
+**Status:** ✅ Built — shipped on branch `day-3-builder`. **Sections 1–16 below are the original spec; the build evolved past it. Section 0 records what actually shipped and supersedes anything below it where they conflict.**
+
+---
+
+## 0. Shipped reality (read this first — supersedes the spec below)
+
+The implementation deliberately simplified the original spec. Where §1–§16 disagree with this section, **this section wins.**
+
+### Three changes from the original spec
+
+1. **No "pick your format" step.** The original Step 1 (Landing / Multi-page / App / Social) is **gone**. Every girl now gets the **same fixed 3-page landing site**: Page 1 **Home** (vision + mission), Page 2 **Brand Story** (about/origin), Page 3 **kind-specific** (Products / Services / App Demo / Events). Consequences:
+   - `Brand.siteFormat` is no longer written by Day 3. There is **no `saveSiteFormatAction`**.
+   - `buildStitchPrompt` takes **2 args** — `buildStitchPrompt(ctx, structure)` — not 3. It always emits a 3-page brief.
+
+2. **Brand kind is 4 options, auto-filled from Day 1 — not re-picked.** The set is **`product · service · app · community`** (the original `event` + `creator` were dropped; `app` was added) — these match Day 1's `worldDump.brandKind`. Day 3 reads it from Day 1 and **only shows a picker if Day 1 left it blank** (or the girl taps "Change"). The wireframe builder's palette and the auto-seeded starter stack key off this kind. Third-page name derives from it (`product → Products`, `service → Services`, `app → App Demo`, `community → Events`).
+
+3. **Two new actions for the locked state** (not in the original spec):
+   - `editDay3Action()` — flips `DayProgress` back to `IN_PROGRESS`, keeps all data, re-opens the builder.
+   - `redoDay3Action()` — clears `Brand.siteStructure` and reverts to `IN_PROGRESS` (brand name + earlier work kept). Behind a confirm dialog.
+
+### What the live flow actually is
+
+```
+[recap: vibe image · brand name · tone · colors · 2D logo]
+
+  1. YOUR SITE — 3 pages, one brand   (explainer; shows the fixed Home / Brand Story / [kind] pages)
+     ▸ Brand kind auto-confirmed from Day 1 → shows "[kind] brand — from Day 1 · your third page is '[name]'"
+     ▸ "1b. What kind of brand is it?" picker ONLY if Day 1 was blank, or she taps Change.
+
+  2. BUILD YOUR WIREFRAME (drag-and-drop)    — these are the Home page sections
+     ▸ First brand-kind confirm on an empty stack auto-seeds a starter stack.
+     ▸ Saves Brand.siteStructure on every change (debounced ~400ms). Needs ≥3 blocks to submit.
+
+  3. RUN IT THROUGH GOOGLE STITCH
+     ▸ Live 3-page Stitch prompt. "Copy prompt & open Stitch →" copies + opens stitch.withgoogle.com.
+
+  [Submit Day 3 →]  requires brandKind set + ≥3 blocks → flips DayProgress, unlocks Day 4.
+  Locked state shows a "Day 3 done" banner with ✎ Edit / ↺ Start over.
+```
+
+### Palette catalog as shipped (replaces the §3 catalog)
+
+Universal (always): `hero · about · image · text · cta · testimonials · contact · footer`.
+Kind-conditional: `product → productGrid, featuredProduct` · `service → servicesCards, bookSession` · `app → appConcept, appFeatures, appDemo` · `community → communityDescription, eventsList, joinCallout`.
+
+### Health (this branch)
+`npx tsc --noEmit` → clean ✅ · `npm run build` → clean, all routes incl. `/day/3` ✅. Browser end-to-end run still pending.
 
 ---
 
@@ -140,6 +186,8 @@ Day 3 produces no uploaded files. The Stitch design lives in her Stitch tab exte
 
 ## 4. Server actions
 
+> ⚠️ **Superseded — see §0.** As shipped: there is **no `saveSiteFormatAction`**. The live actions are `saveSiteStructureAction`, `submitDay3Action`, plus `editDay3Action` and `redoDay3Action` (locked-state edit / start-over). `submitDay3Action` checks `brandKind` set + `blocks.length >= 3` only — it does **not** check `siteFormat`. The original spec below is kept for history.
+
 All in `src/app/(app)/day/3/actions.ts`. Existing app conventions:
 - All actions are `"use server"`, async, return `{ ok: true } | { error: string }` (or `{ url: string } | { error: string }` for uploads).
 - All use Zod for input validation.
@@ -177,7 +225,8 @@ No Day 4 unlock logic needed — `getStageStatus(3, dayProgress)` already derive
 Lives in `src/lib/day-3-types.ts` as a pure function:
 
 ```ts
-buildStitchPrompt(ctx: PromptContext, format: SiteFormat, structure: SiteStructure): string
+// As shipped (see §0): no format arg — always emits a 3-page landing brief.
+buildStitchPrompt(ctx: PromptContext, structure: SiteStructure): string
 ```
 
 The prompt is a structured brief Google Stitch turns into a first-pass site mockup. Sections:

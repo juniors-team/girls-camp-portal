@@ -294,6 +294,7 @@ export function Day3View({
             <WireframeBuilder
               blocks={blocks}
               brandKind={brandKind}
+              brandColor={colors.main}
               disabled={isLocked}
               onChange={setBlocks}
             />
