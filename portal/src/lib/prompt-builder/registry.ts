@@ -11,11 +11,9 @@
 
 import type { PromptBuilderConfig } from "./types";
 import { day1Config } from "./configs/day-1";
-import { day2Config } from "./configs/day-2";
 
 export const PROMPT_BUILDER_CONFIGS: Record<string, PromptBuilderConfig> = {
   "day-1": day1Config,
-  "day-2": day2Config,
 };
 
 export function getPromptBuilderConfig(

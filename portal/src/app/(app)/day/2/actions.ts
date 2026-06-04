@@ -1,106 +1,74 @@
 "use server";
 
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { z } from "zod";
-import { day2Config } from "@/lib/prompt-builder/configs/day-2";
+import {
+  uploadPhotoFromDataUrl,
+  pathFromPublicUrl,
+  deletePhoto,
+} from "@/lib/supabase";
+import { isValidPhotoDataUrl } from "@/lib/photo";
+import { HEX_RE, type CustomChips } from "@/lib/day-2-types";
 
-const HEX = /^#?[0-9a-fA-F]{6}$/;
+type Result = { error: string } | { ok: true };
+type UrlResult = { error: string } | { url: string };
 
-const saveDraftSchema = z.object({
-  inputs: z.object({
-    vibe: z.string().trim().min(1).max(80),
-    colorDirection: z.string().trim().min(1).max(120),
-    voiceTone: z.string().trim().min(1).max(100),
-    extraDetail: z.string().trim().max(300).optional().default(""),
+const hexSchema = z.string().regex(HEX_RE, "Use a 6-char hex like #FF8494");
+
+const saveBrandIdentitySchema = z.object({
+  audienceDetail: z.object({
+    ageRange: z.string().trim().min(1).max(60),
+    caresAbout: z.string().trim().min(1).max(200),
+    spendsTimeAt: z.string().trim().min(1).max(150),
   }),
-  builtPrompt: z.string().min(1),
+  tone: z.array(z.string().trim().min(1).max(20)).length(3),
+  brandColors: z.object({
+    main: hexSchema,
+    accent1: hexSchema,
+    accent2: hexSchema,
+  }),
+  feelingWords: z.array(z.string().trim().min(1).max(20)).length(3),
 });
-
-const submitOutputsSchema = z.object({
-  colorMain: z.string().trim().regex(HEX, "Use a 6-char hex like #FF8494"),
-  colorAccent1: z.string().trim().regex(HEX, "Use a 6-char hex like #FCED9A"),
-  colorAccent2: z.string().trim().regex(HEX, "Use a 6-char hex like #A7CAFF"),
-  voiceUses: z.string().trim().min(1).max(400),
-  voiceNever: z.string().trim().min(1).max(300),
-});
-
-export type ActionResult = { error: string } | { ok: true };
-
-/** Normalize "ff8494" or "FF8494" or "#ff8494" to "#FF8494". */
-function normalizeHex(value: string): string {
-  const v = value.trim().replace(/^#/, "").toUpperCase();
-  return `#${v}`;
-}
-
-/** Split a newline / comma-separated text into a clean string[] */
-function splitLines(value: string): string[] {
-  return value
-    .split(/[\n,]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
 
 /**
- * Save Day 2 input draft to Brand.worldDump (merged in alongside Day 1
- * inputs so we don't clobber them) + log to PromptHistory. Fires when
- * the girl clicks "Copy prompt & open ChatGPT".
+ * Save the four input blocks (audience / tone / palette / feeling
+ * words) for Day 2. Idempotent — call it any time the girl changes
+ * something. Flips DayProgress(day=2) to IN_PROGRESS.
  */
-export async function saveDay2DraftAction(payload: {
-  inputs: Record<string, string>;
-  builtPrompt: string;
-}): Promise<ActionResult> {
+export async function saveBrandIdentityAction(
+  payload: unknown
+): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
   }
-
-  const parsed = saveDraftSchema.safeParse(payload);
+  const parsed = saveBrandIdentitySchema.safeParse(payload);
   if (!parsed.success) {
-    return { error: "Couldn't read your inputs. Try filling them again." };
+    return {
+      error: "Couldn't save — make sure all 4 blocks are filled correctly.",
+    };
   }
 
   await prisma.$transaction(async (tx) => {
-    // Merge Day 2 inputs into worldDump under a namespaced key, leaving
-    // Day 1's worldDump fields untouched.
-    const existing = await tx.brand.findUnique({
-      where: { girlId: session.userId },
-      select: { worldDump: true },
-    });
-    const prev =
-      existing?.worldDump && typeof existing.worldDump === "object"
-        ? (existing.worldDump as Record<string, unknown>)
-        : {};
-    const next = {
-      ...prev,
-      day2: {
-        vibe: parsed.data.inputs.vibe,
-        colorDirection: parsed.data.inputs.colorDirection,
-        voiceTone: parsed.data.inputs.voiceTone,
-        extraDetail: parsed.data.inputs.extraDetail || undefined,
-      },
-    };
-
+    // Upsert: brand row should already exist (seeded), but be defensive
+    // in case a girl was admin-added without one.
     await tx.brand.upsert({
       where: { girlId: session.userId },
-      update: { worldDump: next as unknown as object },
+      update: {
+        audienceDetail: parsed.data.audienceDetail as unknown as object,
+        tone: parsed.data.tone as unknown as object,
+        brandColors: parsed.data.brandColors as unknown as object,
+        feelingWords: parsed.data.feelingWords as unknown as object,
+      },
       create: {
         girlId: session.userId,
-        worldDump: next as unknown as object,
+        audienceDetail: parsed.data.audienceDetail as unknown as object,
+        tone: parsed.data.tone as unknown as object,
+        brandColors: parsed.data.brandColors as unknown as object,
+        feelingWords: parsed.data.feelingWords as unknown as object,
       },
     });
-
-    await tx.promptHistory.create({
-      data: {
-        girlId: session.userId,
-        day: 2,
-        task: day2Config.task,
-        answers: parsed.data.inputs as unknown as object,
-        prompt: parsed.data.builtPrompt,
-      },
-    });
-
     await tx.dayProgress.upsert({
       where: { girlId_day: { girlId: session.userId, day: 2 } },
       update: { status: "IN_PROGRESS" },
@@ -116,99 +84,115 @@ export async function saveDay2DraftAction(payload: {
 }
 
 /**
- * Final Day 2 submit. Writes brandColors (JSON object), brandVoiceUses
- * (string[]), brandVoiceNever (string[]) to Brand columns and flips
- * DayProgress(day=2) to COMPLETED, unlocking Day 3.
+ * Add a per-girl custom chip to Brand.customChips so it shows up again
+ * on her future renders. Scope: 'tone' | 'feelingWords'.
  */
-export async function submitDay2Action(
-  outputs: Record<string, string>
-): Promise<ActionResult> {
+export async function addCustomChipAction(
+  scope: "tone" | "feelingWords",
+  chip: string
+): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
   }
-
-  const parsed = submitOutputsSchema.safeParse(outputs);
-  if (!parsed.success) {
-    const first = parsed.error.issues[0];
-    return {
-      error:
-        first?.message ??
-        "Fill in all 3 colors (hex codes) + both voice lists.",
-    };
+  const clean = chip.trim().toLowerCase();
+  // Allow letters (any script), numbers, spaces, basic punctuation.
+  // Blocks angle-brackets, braces, control chars, emoji.
+  if (!clean || clean.length > 30 || /[<>{}/"\\]/.test(clean)) {
+    return { error: "Keep it short, skip brackets/slashes/quotes." };
   }
 
-  const colors = {
-    main: normalizeHex(parsed.data.colorMain),
-    accent1: normalizeHex(parsed.data.colorAccent1),
-    accent2: normalizeHex(parsed.data.colorAccent2),
-  };
-  const voiceUses = splitLines(parsed.data.voiceUses);
-  const voiceNever = splitLines(parsed.data.voiceNever);
-  if (voiceUses.length === 0) {
-    return { error: "Give me at least one phrase your brand says." };
+  const brand = await prisma.brand.findUnique({
+    where: { girlId: session.userId },
+    select: { customChips: true },
+  });
+  const current = (brand?.customChips ?? null) as
+    | Partial<CustomChips>
+    | null;
+  const tone = Array.isArray(current?.tone) ? [...current.tone] : [];
+  const feelingWords = Array.isArray(current?.feelingWords)
+    ? [...current.feelingWords]
+    : [];
+  if (scope === "tone" && !tone.includes(clean)) tone.push(clean);
+  if (scope === "feelingWords" && !feelingWords.includes(clean))
+    feelingWords.push(clean);
+
+  await prisma.brand.upsert({
+    where: { girlId: session.userId },
+    update: { customChips: { tone, feelingWords } as unknown as object },
+    create: {
+      girlId: session.userId,
+      customChips: { tone, feelingWords } as unknown as object,
+    },
+  });
+  return { ok: true };
+}
+
+/**
+ * Upload the vibe image she generated in Gemini. Saves to the photos
+ * bucket and creates / replaces the Artifact(day=2, type='vibe-image').
+ */
+export async function saveVibeImageAction(
+  dataUrl: string
+): Promise<UrlResult> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
   }
-  if (voiceNever.length === 0) {
-    return { error: "Give me at least one phrase your brand avoids." };
+  if (!isValidPhotoDataUrl(dataUrl)) {
+    return { error: "Image didn't pass the format/size check." };
   }
 
-  const now = new Date();
+  // Stable path so re-uploads overwrite cleanly.
+  const path = `artifacts/${session.userId}/day-2/vibe-image.jpg`;
+  const upload = await uploadPhotoFromDataUrl(dataUrl, path);
+  if ("error" in upload) {
+    return { error: `Upload failed: ${upload.error}` };
+  }
+  const url = `${upload.url}?v=${Date.now()}`;
+
   await prisma.$transaction(async (tx) => {
-    await tx.brand.update({
-      where: { girlId: session.userId },
-      data: {
-        brandColors: colors as unknown as object,
-        brandVoiceUses: voiceUses as unknown as object,
-        brandVoiceNever: voiceNever as unknown as object,
-      },
-    });
-    await tx.dayProgress.upsert({
-      where: { girlId_day: { girlId: session.userId, day: 2 } },
-      update: { status: "COMPLETED", completedAt: now },
-      create: {
+    // Replace any existing vibe-image artifact for this girl.
+    await tx.artifact.deleteMany({
+      where: {
         girlId: session.userId,
         day: 2,
-        status: "COMPLETED",
-        completedAt: now,
+        type: "vibe-image",
       },
     });
-  });
-
-  return { ok: true };
-}
-
-/** Reopen Day 2 for editing without clearing data. */
-export async function editDay2Action(): Promise<ActionResult> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  await prisma.dayProgress.update({
-    where: { girlId_day: { girlId: session.userId, day: 2 } },
-    data: { status: "IN_PROGRESS", completedAt: null },
-  });
-  return { ok: true };
-}
-
-/** Start Day 2 over — clears the visual identity outputs. */
-export async function redoDay2Action(): Promise<ActionResult> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  await prisma.$transaction(async (tx) => {
-    await tx.brand.update({
-      where: { girlId: session.userId },
+    await tx.artifact.create({
       data: {
-        brandColors: Prisma.JsonNull,
-        brandVoiceUses: Prisma.JsonNull,
-        brandVoiceNever: Prisma.JsonNull,
+        girlId: session.userId,
+        day: 2,
+        type: "vibe-image",
+        url,
       },
     });
-    await tx.dayProgress.update({
-      where: { girlId_day: { girlId: session.userId, day: 2 } },
-      data: { status: "IN_PROGRESS", completedAt: null },
-    });
   });
+
+  return { url };
+}
+
+/**
+ * Clear the vibe image — used if she wants to start the image flow over.
+ */
+export async function clearVibeImageAction(): Promise<Result> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  const artifact = await prisma.artifact.findFirst({
+    where: {
+      girlId: session.userId,
+      day: 2,
+      type: "vibe-image",
+    },
+  });
+  if (artifact) {
+    const path = pathFromPublicUrl(artifact.url.split("?")[0]);
+    if (path) await deletePhoto(path);
+    await prisma.artifact.delete({ where: { id: artifact.id } });
+  }
   return { ok: true };
 }
+

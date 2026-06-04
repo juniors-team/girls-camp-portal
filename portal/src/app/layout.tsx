@@ -70,6 +70,7 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${fraunces.variable} ${inter.variable} ${patrickHand.variable} ${caveat.variable} ${jetBrainsMono.variable} ${bagelFatOne.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
         {children}

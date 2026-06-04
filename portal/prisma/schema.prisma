@@ -113,14 +113,23 @@ model Brand {
   description     String?  // Day 1 (the picked idea, 1-sentence)
   targetAudience  String?  // Day 1 (who it's for — chosen post-ChatGPT)
   brandStory      String?  // Day 1 (the why behind it — chosen post-ChatGPT)
-  feelingWords    Json?    // string[] — Day 1
-  brandColors     Json?    // { main, accent1, accent2 } — Day 2
-  brandVoiceUses  Json?    // string[] — Day 2
-  brandVoiceNever Json?    // string[] — Day 2
+  feelingWords    Json?    // string[3] — Day 2 (chip cloud picks)
+  tone            Json?    // string[3] — Day 2 (tone chip cloud picks)
+  audienceDetail  Json?    // { ageRange, caresAbout, spendsTimeAt } — Day 2
+  brandColors     Json?    // { main, accent1, accent2 } hex — Day 2 (palette)
+  customChips     Json?    // { tone: string[], feelingWords: string[] } per-girl additions — Day 2
+  logoConfig      Json?    // { shape, includesImage, imageDescription, fontStyle, contentType, logoText } — Day 2
+  extraPrintChoice String? // "sticker" | "card" | "bookmark" | "pin" | "poster" | "tote" — Day 2
+  brandVoiceUses  Json?    // string[] — Day 4
+  brandVoiceNever Json?    // string[] — Day 4
   pitchBullets    Json?    // string[5] — Day 8
   tagline         String?  // Day 8
-  siteUrl         String?  // Day 5
+  siteUrl         String?  // Day 5 (final, official URL)
+  siteUrlDraft    String?  // Day 4 (first publish, may differ from final)
   siteFormat      String?  // "landing" | "multipage" | "app" | "social" — Day 3
+  siteStructure   Json?    // { brandKind, blocks: [{id,type,props}] } — Day 3 wireframe builder
+  siteObservations Json?   // { tappedFirst, gotStuck, surprise, observedAt } — Day 5
+  oneFix          String?  // Day 5 — the one thing she'll change after observation
   worldDump       Json?    // { problem, audience, whyDifferent, extraDetail, ideaCount } — Day 1
 
   updatedAt       DateTime @updatedAt

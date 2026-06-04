@@ -45,7 +45,10 @@ export type PromptField = {
   validate?: (value: string) => string | null;
 };
 
-/** Static context a day's config has access to when assembling the prompt. */
+/** Static context a day's config has access to when assembling the prompt.
+ *  Carries EVERY accumulated brand decision + uploaded artifact URL so
+ *  any future day's template can reference past work without each page
+ *  having to hand-wire the data it might need. */
 export type PromptContext = {
   girl: {
     firstName: string;
@@ -53,13 +56,78 @@ export type PromptContext = {
      *  fall back to a generic phrasing when this is null. */
     age: number | null;
   };
-  /** Brand state accumulated from earlier days — Day 2+ prompts use it
-   *  to ground ChatGPT in what she already decided. */
+  /** Brand state accumulated from earlier days. Day N+ prompts use any
+   *  subset to ground ChatGPT in what she already decided. */
   brand?: {
+    // Day 1
     name?: string | null;
     description?: string | null;
     targetAudience?: string | null;
     brandStory?: string | null;
+    // Day 2
+    tone?: string[];
+    feelingWords?: string[];
+    audienceDetail?: {
+      ageRange?: string;
+      caresAbout?: string;
+      spendsTimeAt?: string;
+    } | null;
+    brandColors?: {
+      main?: string;
+      accent1?: string;
+      accent2?: string;
+    } | null;
+    logoConfig?: {
+      shape?: string;
+      includesImage?: boolean;
+      imageDescription?: string;
+      fontStyle?: string;
+      contentType?: string;
+      logoText?: string;
+    } | null;
+    extraPrintChoice?: string | null;
+    // Day 3 — site foundation
+    siteFormat?: string | null;
+    siteStructure?: {
+      brandKind?:
+        | "product"
+        | "community"
+        | "service"
+        | "event"
+        | "creator"
+        | null;
+      blocks?: Array<{
+        id: string;
+        type: string;
+        props?: { title?: string };
+      }>;
+    } | null;
+    // Day 4 — Replit ship-it
+    siteUrlDraft?: string | null;
+    // Day 5 — observation + one-fix
+    siteObservations?: {
+      tappedFirst?: string;
+      gotStuck?: string;
+      surprise?: string;
+      observedAt?: string;
+    } | null;
+    oneFix?: string | null;
+    // Day 4 / later
+    brandVoiceUses?: string[];
+    brandVoiceNever?: string[];
+    // Day 5 / 8
+    siteUrl?: string | null;
+    tagline?: string | null;
+    pitchBullets?: string[];
+  };
+  /** Public Supabase Storage URLs for uploaded artifacts, keyed by type. */
+  artifacts?: {
+    vibeImage?: string | null;
+    logo2D?: string | null;
+    logo3DRender?: string | null;
+    logo3D?: string | null;
+    extraPrint3DRender?: string | null;
+    extraPrint3D?: string | null;
   };
 };
 

@@ -84,3 +84,27 @@ export function pathFromPublicUrl(url: string): string | null {
   if (idx === -1) return null;
   return url.slice(idx + marker.length);
 }
+
+/**
+ * Upload a generic binary (any contentType) to the photos bucket.
+ * Used for 3D model files (.glb/.obj/.stl/.fbx) that aren't image data
+ * URLs. Returns the public URL on success.
+ */
+export async function uploadBinary(
+  bytes: Buffer | Uint8Array,
+  path: string,
+  contentType: string
+): Promise<{ url: string } | { error: string }> {
+  const supabase = getSupabaseAdmin();
+  const { error: uploadError } = await supabase.storage
+    .from(STORAGE_BUCKET)
+    .upload(path, bytes, {
+      contentType,
+      upsert: true,
+    });
+  if (uploadError) {
+    return { error: uploadError.message };
+  }
+  const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+  return { url: data.publicUrl };
+}
