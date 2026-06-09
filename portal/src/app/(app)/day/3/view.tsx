@@ -286,10 +286,10 @@ export function Day3View({
           <div className="d3-block-body">
             <p className="d3-helper">
               You sketched this on your brandbook. Now stack it here.
-              These sections go on your <strong>Home page</strong> — drag to
-              reorder, tap titles to rename, ✕ to remove.
-              Add sections for your <strong>{thirdTab}</strong> page from the
-              palette on the right.
+              These sections go on your <strong>Home page</strong> — drag a
+              section from the palette onto the canvas (or tap it), drag the
+              handle to reorder, tap titles to rename, ✕ to remove.
+              Add sections for your <strong>{thirdTab}</strong> page too.
             </p>
             <WireframeBuilder
               blocks={blocks}

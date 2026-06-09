@@ -428,3 +428,57 @@
 .wfb-sk {
   width: 100%;
 }
+
+/* ── Drag-from-palette: ghost, drop line, canvas highlights ──── */
+
+.wfb-item-wrap {
+  position: relative;
+  list-style: none;
+}
+
+.wfb-palette-item {
+  touch-action: manipulation;
+}
+.wfb-palette-item.is-dragging {
+  opacity: 0.4;
+}
+
+/* Canvas reacts while a palette card is in flight */
+.wfb-canvas.is-dropping {
+  border-style: solid;
+  border-color: rgba(229, 74, 98, 0.45);
+  background-color: rgba(229, 74, 98, 0.04);
+}
+.wfb-canvas.is-over {
+  border-color: var(--pink-cherry);
+  box-shadow: inset 0 0 0 2px rgba(229, 74, 98, 0.22);
+}
+.wfb-empty.is-dropping .wfb-empty-title {
+  color: var(--pink-cherry);
+}
+
+/* Insertion line shown where the dragged section will land */
+.wfb-drop-line {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--pink-cherry);
+  margin: 0 4px 8px;
+  box-shadow: 0 0 0 3px rgba(229, 74, 98, 0.16);
+}
+.wfb-drop-line.is-end {
+  margin: 4px 4px 0;
+}
+
+/* Floating card that follows the cursor while dragging from the palette */
+.wfb-drag-ghost {
+  width: 232px;
+  background: white;
+  border: 1.5px solid rgba(229, 74, 98, 0.4);
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.2);
+  transform: rotate(-1.5deg);
+  cursor: grabbing;
+  pointer-events: none;
+}

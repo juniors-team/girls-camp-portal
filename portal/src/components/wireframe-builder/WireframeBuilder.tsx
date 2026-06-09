@@ -10,11 +10,16 @@
  * reads as an actual rough draft of her site instead of a list of labels.
  *
  * Left:  palette of section types (mini skeleton preview + label + helper).
- *        Tap to APPEND that section to the canvas.
+ *        DRAG a card onto the canvas to drop it where you want — or just
+ *        TAP it to append (kept as a touch-friendly fallback).
  * Right: the canvas (dotted grid) holding her sortable stack of sections.
- *        Drag the handle to reorder (mouse + keyboard, via @dnd-kit).
+ *        Drag the handle to reorder (mouse, touch + keyboard, via @dnd-kit).
  *        Tap the title to rename. ✕ to remove.
  *        A Desktop / Phone toggle frames the canvas like a real screen.
+ *
+ * One <DndContext> wraps BOTH the palette and the canvas:
+ *   • palette cards   → useDraggable (id "palette-<type>")  → drop = insert
+ *   • placed sections → useSortable  (id <block.id>)        → drag = reorder
  *
  * Stack changes call onChange — the Day 3 view debounces server saves on top.
  */
@@ -22,11 +27,17 @@
 import { useState } from "react";
 import {
   DndContext,
+  DragOverlay,
   PointerSensor,
+  TouchSensor,
   KeyboardSensor,
   useSensor,
   useSensors,
+  useDraggable,
+  useDroppable,
   closestCenter,
+  type DragStartEvent,
+  type DragOverEvent,
   type DragEndEvent,
 } from "@dnd-kit/core";
 import {
@@ -42,6 +53,7 @@ import {
   makeBlock,
   paletteItemFor,
   type BrandKind,
+  type PaletteItem,
   type WireframeBlock,
   type WireframeBlockType,
 } from "@/lib/day-3-types";
@@ -58,6 +70,14 @@ type Props = {
 
 type Frame = "web" | "phone";
 
+const CANVAS_ID = "wfb-canvas-zone";
+
+/** What's currently being dragged (drives the floating ghost + drop line). */
+type ActiveDrag =
+  | { kind: "palette"; type: WireframeBlockType }
+  | { kind: "stack"; id: string }
+  | null;
+
 export function WireframeBuilder({
   blocks,
   brandKind,
@@ -67,19 +87,69 @@ export function WireframeBuilder({
 }: Props) {
   const palette = availablePalette(brandKind);
   const [frame, setFrame] = useState<Frame>("web");
+  const [active, setActive] = useState<ActiveDrag>(null);
+  const [overId, setOverId] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    // Press-and-hold to drag on touch, so the palette can still scroll.
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 160, tolerance: 8 },
+    }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
+  const draggingPalette = active?.kind === "palette";
+
+  function handleDragStart(e: DragStartEvent) {
+    const data = e.active.data.current as
+      | { kind?: string; type?: WireframeBlockType }
+      | undefined;
+    if (data?.kind === "palette" && data.type) {
+      setActive({ kind: "palette", type: data.type });
+    } else {
+      setActive({ kind: "stack", id: String(e.active.id) });
+    }
+  }
+
+  function handleDragOver(e: DragOverEvent) {
+    setOverId(e.over ? String(e.over.id) : null);
+  }
+
   function handleDragEnd(e: DragEndEvent) {
-    const { active, over } = e;
-    if (!over || active.id === over.id) return;
-    const oldIndex = blocks.findIndex((b) => b.id === active.id);
-    const newIndex = blocks.findIndex((b) => b.id === over.id);
-    if (oldIndex < 0 || newIndex < 0) return;
-    onChange(arrayMove(blocks, oldIndex, newIndex));
+    const { active: a, over } = e;
+    const data = a.data.current as
+      | { kind?: string; type?: WireframeBlockType }
+      | undefined;
+
+    if (data?.kind === "palette" && data.type) {
+      // New section dragged from the palette → insert it.
+      if (!disabled) {
+        const oid = over ? String(over.id) : null;
+        let index = blocks.length; // default: append
+        if (oid && oid !== CANVAS_ID) {
+          const i = blocks.findIndex((b) => b.id === oid);
+          if (i >= 0) index = i; // drop = insert BEFORE the hovered section
+        }
+        const next = [...blocks];
+        next.splice(index, 0, makeBlock(data.type));
+        onChange(next);
+      }
+    } else if (over && a.id !== over.id && over.id !== CANVAS_ID) {
+      // Existing section dragged → reorder.
+      const oldIndex = blocks.findIndex((b) => b.id === a.id);
+      const newIndex = blocks.findIndex((b) => b.id === over.id);
+      if (oldIndex >= 0 && newIndex >= 0) {
+        onChange(arrayMove(blocks, oldIndex, newIndex));
+      }
+    }
+    setActive(null);
+    setOverId(null);
+  }
+
+  function handleDragCancel() {
+    setActive(null);
+    setOverId(null);
   }
 
   function addBlock(type: WireframeBlockType) {
@@ -99,82 +169,74 @@ export function WireframeBuilder({
   }
 
   return (
-    <div className="wfb-shell">
-      {/* ── Palette (left) ── */}
-      <div className="wfb-palette">
-        <p className="wfb-palette-label">Sections — tap to add ↓</p>
-        <ul className="wfb-palette-list">
-          {palette.map((p) => (
-            <li key={p.type}>
-              <button
-                type="button"
-                className={`wfb-palette-item${p.brandKind ? " is-kind" : ""}`}
-                onClick={() => addBlock(p.type)}
+    <DndContext
+      id="wfb-dnd"
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
+      onDragOver={handleDragOver}
+      onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
+    >
+      <div className="wfb-shell">
+        {/* ── Palette (left) ── */}
+        <div className="wfb-palette">
+          <p className="wfb-palette-label">Sections — drag or tap to add ↓</p>
+          <ul className="wfb-palette-list">
+            {palette.map((p) => (
+              <PaletteCard
+                key={p.type}
+                item={p}
+                brandColor={brandColor}
                 disabled={disabled}
-                title={p.helper}
-              >
-                <span className="wfb-palette-head">
-                  <span className="wfb-palette-name">{p.label}</span>
-                  {p.brandKind && (
-                    <span className="wfb-palette-tag">{capitalize(p.brandKind)}</span>
-                  )}
-                </span>
-                <span className="wfb-palette-preview" aria-hidden>
-                  <SectionSkeleton type={p.type} color={brandColor} mini />
-                </span>
-                <span className="wfb-palette-helper">{p.helper}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* ── Canvas (right) ── */}
-      <div className="wfb-canvas-col">
-        <div className="wfb-toolbar">
-          <p className="wfb-canvas-label">Your page — top to bottom</p>
-          <div className="wfb-frame-toggle" role="group" aria-label="Preview frame">
-            <button
-              type="button"
-              className={`wfb-frame-btn${frame === "web" ? " is-on" : ""}`}
-              onClick={() => setFrame("web")}
-              aria-pressed={frame === "web"}
-            >
-              🖥 Desktop
-            </button>
-            <button
-              type="button"
-              className={`wfb-frame-btn${frame === "phone" ? " is-on" : ""}`}
-              onClick={() => setFrame("phone")}
-              aria-pressed={frame === "phone"}
-            >
-              📱 Phone
-            </button>
-          </div>
+                onAdd={() => addBlock(p.type)}
+              />
+            ))}
+          </ul>
         </div>
 
-        <div className={`wfb-frame is-${frame}`}>
-          <div className="wfb-canvas">
-            {blocks.length === 0 ? (
-              <div className="wfb-empty">
-                <span className="wfb-empty-icon" aria-hidden>
-                  <span />
-                  <span />
-                  <span />
-                </span>
-                <p className="wfb-empty-title">Build your page here</p>
-                <p className="wfb-empty-sub">
-                  Tap sections from the palette → they stack here.
-                  Drag to reorder.
-                </p>
-              </div>
-            ) : (
-              <DndContext
-                id="wfb-dnd"
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                onDragEnd={handleDragEnd}
+        {/* ── Canvas (right) ── */}
+        <div className="wfb-canvas-col">
+          <div className="wfb-toolbar">
+            <p className="wfb-canvas-label">Your page — top to bottom</p>
+            <div className="wfb-frame-toggle" role="group" aria-label="Preview frame">
+              <button
+                type="button"
+                className={`wfb-frame-btn${frame === "web" ? " is-on" : ""}`}
+                onClick={() => setFrame("web")}
+                aria-pressed={frame === "web"}
               >
+                🖥 Desktop
+              </button>
+              <button
+                type="button"
+                className={`wfb-frame-btn${frame === "phone" ? " is-on" : ""}`}
+                onClick={() => setFrame("phone")}
+                aria-pressed={frame === "phone"}
+              >
+                📱 Phone
+              </button>
+            </div>
+          </div>
+
+          <div className={`wfb-frame is-${frame}`}>
+            <CanvasDropZone active={draggingPalette}>
+              {blocks.length === 0 ? (
+                <div className={`wfb-empty${draggingPalette ? " is-dropping" : ""}`}>
+                  <span className="wfb-empty-icon" aria-hidden>
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                  <p className="wfb-empty-title">
+                    {draggingPalette ? "Drop it here ↓" : "Build your page here"}
+                  </p>
+                  <p className="wfb-empty-sub">
+                    Drag a section from the palette, or tap one. They stack
+                    here — drag the handle to reorder.
+                  </p>
+                </div>
+              ) : (
                 <SortableContext
                   items={blocks.map((b) => b.id)}
                   strategy={verticalListSortingStrategy}
@@ -187,18 +249,103 @@ export function WireframeBuilder({
                         index={i}
                         brandColor={brandColor}
                         disabled={disabled}
+                        dropBefore={draggingPalette && overId === b.id}
                         onRemove={() => removeBlock(b.id)}
                         onRename={(t) => renameBlock(b.id, t)}
                       />
                     ))}
+                    {/* Append indicator when hovering below the last section */}
+                    {draggingPalette && overId === CANVAS_ID && (
+                      <li className="wfb-drop-line is-end" aria-hidden />
+                    )}
                   </ul>
                 </SortableContext>
-              </DndContext>
-            )}
+              )}
+            </CanvasDropZone>
           </div>
         </div>
       </div>
+
+      {/* Floating ghost that follows the cursor while dragging from palette */}
+      <DragOverlay dropAnimation={null}>
+        {active?.kind === "palette" ? (
+          <div className="wfb-drag-ghost">
+            <SectionSkeleton type={active.type} color={brandColor} mini />
+          </div>
+        ) : null}
+      </DragOverlay>
+    </DndContext>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────────
+
+/** The dotted canvas, registered as a droppable so palette cards can land. */
+function CanvasDropZone({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: CANVAS_ID });
+  return (
+    <div
+      ref={setNodeRef}
+      className={`wfb-canvas${active ? " is-dropping" : ""}${
+        active && isOver ? " is-over" : ""
+      }`}
+    >
+      {children}
     </div>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────────
+
+function PaletteCard({
+  item,
+  brandColor,
+  disabled,
+  onAdd,
+}: {
+  item: PaletteItem;
+  brandColor?: string;
+  disabled?: boolean;
+  onAdd: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `palette-${item.type}`,
+    data: { kind: "palette", type: item.type },
+    disabled,
+  });
+
+  return (
+    <li>
+      <button
+        ref={setNodeRef}
+        type="button"
+        className={`wfb-palette-item${item.brandKind ? " is-kind" : ""}${
+          isDragging ? " is-dragging" : ""
+        }`}
+        onClick={onAdd}
+        disabled={disabled}
+        title={item.helper}
+        {...attributes}
+        {...listeners}
+      >
+        <span className="wfb-palette-head">
+          <span className="wfb-palette-name">{item.label}</span>
+          {item.brandKind && (
+            <span className="wfb-palette-tag">{capitalize(item.brandKind)}</span>
+          )}
+        </span>
+        <span className="wfb-palette-preview" aria-hidden>
+          <SectionSkeleton type={item.type} color={brandColor} mini />
+        </span>
+        <span className="wfb-palette-helper">{item.helper}</span>
+      </button>
+    </li>
   );
 }
 
@@ -209,6 +356,8 @@ type StackItemProps = {
   index: number;
   brandColor?: string;
   disabled?: boolean;
+  /** Show an insertion line above this section (a palette drag is hovering it). */
+  dropBefore?: boolean;
   onRemove: () => void;
   onRename: (title: string) => void;
 };
@@ -218,6 +367,7 @@ function StackItem({
   index,
   brandColor,
   disabled,
+  dropBefore,
   onRemove,
   onRename,
 }: StackItemProps) {
@@ -234,66 +384,69 @@ function StackItem({
   };
 
   return (
-    <li ref={setNodeRef} style={style} className="wfb-item">
-      <div className="wfb-item-head">
-        <span className="wfb-item-index">{index + 1}</span>
-        <button
-          type="button"
-          className="wfb-item-handle"
-          aria-label="Drag to reorder"
-          disabled={disabled}
-          {...attributes}
-          {...listeners}
-        >
-          ⋮⋮
-        </button>
-        <div className="wfb-item-body">
-          <p className="wfb-item-type">{def?.label ?? block.type}</p>
-          {editing ? (
-            <input
-              type="text"
-              className="wfb-item-title-input"
-              value={block.props.title ?? ""}
-              onChange={(e) => onRename(e.target.value)}
-              onBlur={() => setEditing(false)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  setEditing(false);
-                }
-              }}
-              placeholder="Section title…"
-              maxLength={60}
-              autoFocus
-              disabled={disabled}
-            />
-          ) : (
-            <button
-              type="button"
-              className="wfb-item-title"
-              onClick={() => !disabled && setEditing(true)}
-              disabled={disabled}
-            >
-              {block.props.title?.trim() || (
-                <span className="wfb-item-title-empty">
-                  {def?.defaultTitle ? `“${def.defaultTitle}”` : "tap to title"}
-                </span>
-              )}
-            </button>
-          )}
+    <li ref={setNodeRef} style={style} className="wfb-item-wrap">
+      {dropBefore && <span className="wfb-drop-line" aria-hidden />}
+      <div className="wfb-item">
+        <div className="wfb-item-head">
+          <span className="wfb-item-index">{index + 1}</span>
+          <button
+            type="button"
+            className="wfb-item-handle"
+            aria-label="Drag to reorder"
+            disabled={disabled}
+            {...attributes}
+            {...listeners}
+          >
+            ⋮⋮
+          </button>
+          <div className="wfb-item-body">
+            <p className="wfb-item-type">{def?.label ?? block.type}</p>
+            {editing ? (
+              <input
+                type="text"
+                className="wfb-item-title-input"
+                value={block.props.title ?? ""}
+                onChange={(e) => onRename(e.target.value)}
+                onBlur={() => setEditing(false)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    setEditing(false);
+                  }
+                }}
+                placeholder="Section title…"
+                maxLength={60}
+                autoFocus
+                disabled={disabled}
+              />
+            ) : (
+              <button
+                type="button"
+                className="wfb-item-title"
+                onClick={() => !disabled && setEditing(true)}
+                disabled={disabled}
+              >
+                {block.props.title?.trim() || (
+                  <span className="wfb-item-title-empty">
+                    {def?.defaultTitle ? `“${def.defaultTitle}”` : "tap to title"}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            className="wfb-item-remove"
+            onClick={onRemove}
+            aria-label="Remove section"
+            disabled={disabled}
+          >
+            ✕
+          </button>
         </div>
-        <button
-          type="button"
-          className="wfb-item-remove"
-          onClick={onRemove}
-          aria-label="Remove section"
-          disabled={disabled}
-        >
-          ✕
-        </button>
-      </div>
-      <div className="wfb-item-preview" aria-hidden>
-        <SectionSkeleton type={block.type} color={brandColor} />
+        <div className="wfb-item-preview" aria-hidden>
+          <SectionSkeleton type={block.type} color={brandColor} />
+        </div>
       </div>
     </li>
   );
@@ -301,7 +454,7 @@ function StackItem({
 
 // ──────────────────────────────────────────────────────────────────
 // SectionSkeleton — a tiny grey wireframe of each section type.
-// Used both in the palette (mini) and on the canvas.
+// Used in the palette (mini), on the canvas, and in the drag ghost.
 // ──────────────────────────────────────────────────────────────────
 
 type Arch =
