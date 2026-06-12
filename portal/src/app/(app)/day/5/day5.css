@@ -1,0 +1,525 @@
+/* ─────────────────────────────────────────────────────────────
+   Day 5 page styles — "The Pitch (First Pass)".
+   d5-* classes mirror d3-* in shape so the visual rhythm carries.
+   ───────────────────────────────────────────────────────────── */
+
+.d5-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  position: relative;
+  z-index: 5;
+}
+
+/* ── Block card (shared shape) ── */
+
+.d5-block {
+  background: white;
+  border: 1.5px solid rgba(229, 74, 98, 0.18);
+  border-radius: 22px;
+  padding: 22px 22px 24px;
+  box-shadow: var(--shadow-bubble);
+}
+.d5-block-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.d5-block-n {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--pink-coral), var(--pink-cherry));
+  color: white;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 3px 8px rgba(229, 74, 98, 0.3);
+}
+.d5-block-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  margin: 0;
+  letter-spacing: -0.01em;
+  color: var(--charcoal);
+}
+.d5-block-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.d5-helper {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 14px;
+  color: var(--brown);
+  line-height: 1.45;
+}
+.d5-block-meta {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--brown);
+}
+.d5-needed { color: var(--pink-cherry); font-weight: 600; }
+
+/* ── Block 1 · Founder highlight reel ── */
+
+.d5-reel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 18px;
+  background: linear-gradient(165deg, var(--cream) 0%, #fff 60%);
+  border: 1.5px solid rgba(229, 74, 98, 0.15);
+}
+.d5-reel-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.d5-reel-logo {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: white;
+  border: 1.5px solid rgba(229, 74, 98, 0.12);
+  flex-shrink: 0;
+}
+.d5-reel-id { min-width: 0; }
+.d5-reel-eyebrow {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--brown);
+}
+.d5-reel-name {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 500;
+  color: var(--charcoal);
+  line-height: 1.05;
+}
+.d5-reel-tagline {
+  margin: 3px 0 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 15px;
+  color: var(--pink-cherry);
+}
+
+.d5-reel-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 18px;
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .d5-reel-facts { grid-template-columns: 1fr; }
+}
+.d5-fact { min-width: 0; }
+.d5-fact dt {
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--pink-berry);
+}
+.d5-fact dd {
+  margin: 2px 0 0;
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  color: var(--charcoal);
+  line-height: 1.4;
+}
+
+.d5-reel-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1.5px dashed rgba(229, 74, 98, 0.18);
+}
+.d5-reel-colors { min-width: 0; }
+.d5-swatches { margin-top: 6px; display: flex; gap: 6px; }
+.d5-swatches > span {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(0, 0, 0, 0.08);
+}
+.d5-reel-vibe {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.d5-reel-site {
+  padding-top: 12px;
+  border-top: 1.5px dashed rgba(229, 74, 98, 0.18);
+}
+.d5-site-shot {
+  display: block;
+  margin-top: 6px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid rgba(229, 74, 98, 0.15);
+  box-shadow: var(--shadow-bubble-sm);
+}
+.d5-site-shot img {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  object-position: top;
+}
+.d5-site-empty {
+  margin: 6px 0 0;
+  padding: 16px;
+  border: 1.5px dashed rgba(229, 74, 98, 0.25);
+  border-radius: 12px;
+  background: var(--cream);
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brown);
+  text-align: center;
+}
+.d5-site-url {
+  display: inline-block;
+  margin-top: 8px;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--pink-cherry);
+  word-break: break-all;
+  text-decoration: none;
+}
+.d5-site-url:hover { text-decoration: underline; }
+
+/* ── Block 2 · What a pitch is ── */
+
+.d5-q-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+@media (max-width: 560px) {
+  .d5-q-grid { grid-template-columns: 1fr; }
+}
+.d5-q-card {
+  position: relative;
+  padding: 16px 14px 14px;
+  background: var(--cream);
+  border: 1.5px solid rgba(229, 74, 98, 0.12);
+  border-radius: 14px;
+}
+.d5-q-n {
+  position: absolute;
+  top: -10px;
+  left: 14px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--pink-coral), var(--pink-cherry));
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.d5-q-q {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--charcoal);
+}
+.d5-q-helper {
+  margin: 4px 0 0;
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brown);
+  line-height: 1.4;
+}
+.d5-rule {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(229, 74, 98, 0.08), rgba(229, 74, 98, 0.03));
+  border: 1px solid rgba(229, 74, 98, 0.2);
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--charcoal);
+  line-height: 1.5;
+}
+
+/* ── Block 3 · Pitch helper prompt preview ── */
+
+.d5-preview {
+  background: var(--cream);
+  border: 1.5px solid rgba(229, 74, 98, 0.12);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.d5-preview-eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--brown);
+}
+.d5-preview-body {
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: var(--charcoal);
+  white-space: pre-wrap;
+  max-height: 260px;
+  overflow-y: auto;
+  line-height: 1.5;
+}
+.d5-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.d5-copied { font-family: var(--font-hand); font-size: 14px; color: var(--pink-cherry); }
+
+/* ── Block 4 · The 5 bullets ── */
+
+.d5-bullets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.d5-bullet {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 12px;
+  padding: 14px;
+  background: var(--cream);
+  border: 1.5px solid rgba(229, 74, 98, 0.12);
+  border-radius: 14px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.d5-bullet.is-filled {
+  background: linear-gradient(180deg, rgba(160, 241, 167, 0.16), white);
+  border-color: rgba(74, 200, 107, 0.4);
+}
+.d5-bullet-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: white;
+  border: 1.5px solid rgba(229, 74, 98, 0.25);
+  color: var(--pink-cherry);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.d5-bullet.is-filled .d5-bullet-dot {
+  background: var(--mint-deep);
+  border-color: var(--mint-deep);
+  color: white;
+}
+.d5-bullet-main { min-width: 0; position: relative; }
+.d5-bullet-label {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--charcoal);
+}
+.d5-bullet-help {
+  margin: 2px 0 8px;
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brown);
+  line-height: 1.4;
+}
+.d5-bullet-input,
+.d5-tagline-input,
+.d5-url-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid rgba(229, 74, 98, 0.25);
+  border-radius: 12px;
+  background: white;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--charcoal);
+}
+.d5-bullet-input { resize: vertical; min-height: 56px; }
+.d5-bullet-input:focus,
+.d5-tagline-input:focus,
+.d5-url-input:focus {
+  outline: none;
+  border-color: var(--pink-cherry);
+}
+.d5-bullet-input:disabled,
+.d5-tagline-input:disabled,
+.d5-url-input:disabled { opacity: 0.6; }
+.d5-bullet-count {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  color: var(--brown);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.d5-tagline {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1.5px dashed rgba(229, 74, 98, 0.18);
+}
+.d5-optional {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--brown);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* ── Block 5 · Lock the URL ── */
+
+.d5-soft-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(252, 237, 154, 0.4);
+  border: 1px solid rgba(217, 182, 51, 0.4);
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brown);
+  line-height: 1.4;
+}
+
+/* ── Block 6 · The Pitch (First Pass) spread ── */
+
+.d5-spread-block { background: var(--cream); }
+.d5-spread {
+  padding: 20px;
+  border-radius: 16px;
+  background: white;
+  border: 2px solid var(--charcoal);
+  box-shadow: 4px 4px 0 var(--charcoal);
+}
+.d5-spread-head {
+  text-align: center;
+  padding-bottom: 14px;
+  border-bottom: 2px dashed rgba(42, 36, 34, 0.2);
+}
+.d5-spread-brand {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 500;
+  color: var(--charcoal);
+}
+.d5-spread-tagline {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 15px;
+  color: var(--pink-cherry);
+}
+.d5-spread-bullets {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.d5-spread-bullets li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.d5-spread-bullets li.is-blank { opacity: 0.4; }
+.d5-spread-beat {
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--pink-berry);
+}
+.d5-spread-text {
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--charcoal);
+  line-height: 1.4;
+}
+.d5-spread-site {
+  margin-top: 16px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid rgba(42, 36, 34, 0.15);
+}
+.d5-spread-site img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  object-position: top;
+}
+.d5-spread-url {
+  margin: 12px 0 0;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--brown);
+  word-break: break-all;
+}
+
+/* ── Submit + footer ── */
+
+.d5-continue {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.d5-continue-hint {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brown);
+}
+.d5-error {
+  margin: 0;
+  font-family: var(--font-body);
+  color: var(--pink-cherry);
+  font-weight: 600;
+  position: relative;
+  z-index: 5;
+}

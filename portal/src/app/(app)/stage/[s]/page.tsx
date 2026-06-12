@@ -9,6 +9,7 @@ import {
   stageColorVar,
 } from "@/lib/stages";
 import { getDayTitle } from "@/components/day-nav";
+import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 
 export default async function StagePage({
   params,
@@ -43,8 +44,10 @@ export default async function StagePage({
   const bg = stageColorVar(stage);
 
   return (
-    <section
-      className="relative overflow-hidden border border-[rgba(229,74,98,0.18)] rounded-[28px] p-7 sm:p-9 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]"
+    <div className="relative">
+      <StickerDeco variant="day" />
+      <section
+      className="relative z-10 overflow-hidden border border-[rgba(229,74,98,0.18)] rounded-[28px] p-7 sm:p-9 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]"
       style={{ background: bg }}
     >
       {/* Decorative shapes */}
@@ -116,6 +119,7 @@ export default async function StagePage({
           </Link>
         </div>
       </div>
-    </section>
+      </section>
+    </div>
   );
 }
