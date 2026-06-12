@@ -1,0 +1,403 @@
+/* ─────────────────────────────────────────────────────────────
+   Day 4 page styles — Go Live on Replit.
+   d4-* classes mirror d3-* so the visual rhythm carries across days.
+   ───────────────────────────────────────────────────────────── */
+
+.d4-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  position: relative;
+  z-index: 5;
+}
+
+/* ── Recap row ── */
+
+.d4-recap {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  background: white;
+  border: 1.5px solid rgba(229, 74, 98, 0.18);
+  border-radius: 18px;
+}
+@media (max-width: 560px) {
+  .d4-recap {
+    grid-template-columns: auto 1fr;
+  }
+  .d4-recap-logo {
+    display: none;
+  }
+}
+.d4-recap-vibe {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.d4-recap-logo {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: var(--cream, #fffaf3);
+}
+.d4-recap-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.d4-recap-eyebrow {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--brown);
+}
+.d4-recap-brand {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--charcoal);
+}
+.d4-recap-tone {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 14px;
+  color: var(--brown);
+}
+.d4-recap-swatches {
+  margin-top: 6px;
+  display: flex;
+  gap: 6px;
+}
+.d4-recap-swatches > span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(0, 0, 0, 0.08);
+}
+
+/* ── Step bar ── */
+
+.d4-steps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.5px solid rgba(229, 74, 98, 0.18);
+  border-radius: 18px;
+  padding: 12px 16px;
+}
+.d4-steps-eyebrow {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--pink-cherry);
+}
+.d4-steps-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--charcoal);
+}
+.d4-steps-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.d4-steps-dots {
+  display: inline-flex;
+  gap: 6px;
+  margin-right: 4px;
+}
+.d4-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(74, 52, 46, 0.18);
+}
+.d4-dot.is-on {
+  background: var(--pink-cherry);
+}
+
+/* ── Block card ── */
+
+.d4-block {
+  background: white;
+  border: 1.5px solid rgba(229, 74, 98, 0.18);
+  border-radius: 22px;
+  padding: 22px 22px 24px;
+  box-shadow: var(--shadow-bubble);
+}
+.d4-block-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.d4-block-n {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--pink-coral), var(--pink-cherry));
+  color: white;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 3px 8px rgba(229, 74, 98, 0.3);
+}
+.d4-block-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  margin: 0;
+  letter-spacing: -0.01em;
+  color: var(--charcoal);
+}
+.d4-block-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.d4-helper {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 14px;
+  color: var(--brown);
+  line-height: 1.45;
+}
+.d4-fineprint {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--brown);
+  line-height: 1.45;
+}
+.d4-fineprint a,
+.d4-codecard a {
+  color: var(--pink-cherry);
+  font-weight: 600;
+}
+
+/* ── Saved-code card (Step 1) ── */
+
+.d4-codecard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--cream, #fffaf3);
+  border: 1.5px solid rgba(229, 74, 98, 0.15);
+  border-radius: 14px;
+}
+.d4-codecard.is-empty {
+  border-color: rgba(229, 74, 98, 0.35);
+  background: rgba(229, 74, 98, 0.05);
+}
+.d4-codecard-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+.d4-codecard-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--charcoal);
+}
+.d4-codecard-meta {
+  margin: 2px 0 0;
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brown);
+  line-height: 1.4;
+}
+
+/* ── Numbered list (Step 2) ── */
+
+.d4-numlist {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-family: var(--font-hand);
+  font-size: 14px;
+  color: var(--brown);
+  line-height: 1.45;
+}
+.d4-numlist strong {
+  color: var(--charcoal);
+}
+
+/* ── Context preview (Step 3) ── */
+
+.d4-preview {
+  background: var(--cream, #fffaf3);
+  border: 1.5px solid rgba(229, 74, 98, 0.12);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.d4-preview-eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--brown);
+}
+.d4-preview-body {
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: var(--charcoal);
+  white-space: pre-wrap;
+  max-height: 280px;
+  overflow-y: auto;
+  line-height: 1.5;
+}
+
+/* ── Actions row ── */
+
+.d4-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.d4-linkbtn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.d4-copied {
+  font-family: var(--font-hand);
+  font-size: 14px;
+  color: var(--pink-cherry);
+}
+
+/* ── Live URL field (Step 4) ── */
+
+.d4-field-label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--charcoal);
+}
+.d4-url-input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid rgba(229, 74, 98, 0.25);
+  border-radius: 12px;
+  background: var(--cream, #fffaf3);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 14px;
+  color: var(--charcoal);
+}
+.d4-url-input:focus {
+  outline: none;
+  border-color: var(--pink-cherry);
+  background: white;
+}
+.d4-url-input:disabled {
+  opacity: 0.6;
+}
+.d4-url-meta {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brown);
+}
+.d4-url-bad {
+  color: var(--pink-cherry);
+}
+
+/* ── Screenshot capture ── */
+
+.d4-shot {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1.5px dashed rgba(229, 74, 98, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.d4-substep-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--charcoal);
+}
+.d4-shot-drop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px;
+  border: 1.5px dashed rgba(229, 74, 98, 0.3);
+  border-radius: 14px;
+  background: var(--cream, #fffaf3);
+}
+.d4-shot-drop input[type="file"] {
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--brown);
+}
+.d4-shot-uploading {
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--pink-cherry);
+}
+.d4-shot-preview {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.d4-shot-preview img {
+  max-width: 280px;
+  width: 100%;
+  border-radius: 14px;
+  border: 1.5px solid rgba(229, 74, 98, 0.18);
+  object-fit: cover;
+}
+
+/* ── Submit + footer ── */
+
+.d4-continue {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.d4-continue-hint {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brown);
+}
+
+.d4-error {
+  margin: 0;
+  font-family: var(--font-body);
+  color: var(--pink-cherry);
+  font-weight: 600;
+  position: relative;
+  z-index: 5;
+}
