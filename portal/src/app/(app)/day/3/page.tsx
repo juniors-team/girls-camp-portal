@@ -144,6 +144,7 @@ export default async function Day3Page() {
         colors={colors}
         tone={tone}
         initialSiteStructure={initialSiteStructure}
+        initialStitchCode={girl.brand?.stitchCode ?? ""}
         brandKindFromDay1={brandKindFromDay1}
         ctx={ctx}
         isLocked={isLocked}

@@ -110,11 +110,37 @@ export async function redoDay3Action(): Promise<Result> {
   return { ok: true };
 }
 
-/** Final Day 3 submit — flips DayProgress, unlocks Day 4. */
-export async function submitDay3Action(): Promise<Result> {
+/**
+ * Save the exported Google Stitch code she pasted back (Day 3 deliverable).
+ * Called on blur so the paste isn't lost. Day 4 deploys this to Replit.
+ */
+const stitchCodeSchema = z.string().max(600_000);
+export async function saveStitchCodeAction(code: unknown): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
+  }
+  const parsed = stitchCodeSchema.safeParse(code);
+  if (!parsed.success) {
+    return { error: "That code is too long to save." };
+  }
+  await prisma.brand.upsert({
+    where: { girlId: session.userId },
+    update: { stitchCode: parsed.data },
+    create: { girlId: session.userId, stitchCode: parsed.data },
+  });
+  return { ok: true };
+}
+
+/** Final Day 3 submit — saves the Stitch code, flips DayProgress, unlocks Day 4. */
+export async function submitDay3Action(code: unknown): Promise<Result> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  const parsedCode = stitchCodeSchema.safeParse(code);
+  if (!parsedCode.success) {
+    return { error: "That code is too long to save." };
   }
   const girl = await prisma.girl.findUnique({
     where: { id: session.userId },
@@ -134,6 +160,16 @@ export async function submitDay3Action(): Promise<Result> {
   if (blocks.length < 3) {
     return { error: "Place at least 3 blocks on your wireframe." };
   }
+  if (!parsedCode.data.trim()) {
+    return { error: "Paste your code from Google Stitch first." };
+  }
+
+  // Persist the pasted Stitch code with the submission.
+  await prisma.brand.upsert({
+    where: { girlId: session.userId },
+    update: { stitchCode: parsedCode.data },
+    create: { girlId: session.userId, stitchCode: parsedCode.data },
+  });
 
   const now = new Date();
   await prisma.dayProgress.upsert({

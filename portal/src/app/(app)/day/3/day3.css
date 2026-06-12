@@ -393,3 +393,42 @@
 .d3-steps-dots { display: inline-flex; gap: 6px; margin-right: 4px; }
 .d3-dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(74, 52, 46, 0.18); }
 .d3-dot.is-on { background: var(--pink-cherry); }
+
+/* ── Bring-your-Stitch-code-back sub-step ── */
+.d3-stitch-back {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1.5px dashed rgba(229, 74, 98, 0.2);
+}
+.d3-substep-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--charcoal);
+}
+.d3-code-input {
+  width: 100%;
+  min-height: 120px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid rgba(229, 74, 98, 0.25);
+  border-radius: 12px;
+  background: var(--cream, #fffaf3);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--charcoal);
+  resize: vertical;
+}
+.d3-code-input:focus {
+  outline: none;
+  border-color: var(--pink-cherry);
+  background: white;
+}
+.d3-code-input:disabled { opacity: 0.6; }
+.d3-code-meta {
+  margin: 6px 2px 0;
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brown);
+}

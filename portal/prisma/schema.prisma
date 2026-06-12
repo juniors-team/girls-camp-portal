@@ -127,7 +127,8 @@ model Brand {
   siteUrl         String?  // Day 5 (final, official URL)
   siteUrlDraft    String?  // Day 4 (first publish, may differ from final)
   siteFormat      String?  // "landing" | "multipage" | "app" | "social" — Day 3
-  siteStructure   Json?    // { brandKind, blocks: [{id,type,props}] } — Day 3 wireframe builder
+  siteStructure   Json?    // { brandKind, blocks: [{id,type,props,align}] } — Day 3 wireframe builder
+  stitchCode      String?  // Day 3 — exported Google Stitch code, pasted back (Day 4 deploys it)
   siteObservations Json?   // { tappedFirst, gotStuck, surprise, observedAt } — Day 5
   oneFix          String?  // Day 5 — the one thing she'll change after observation
   worldDump       Json?    // { problem, audience, whyDifferent, extraDetail, ideaCount } — Day 1
