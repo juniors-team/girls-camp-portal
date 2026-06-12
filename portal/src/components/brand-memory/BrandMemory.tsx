@@ -33,10 +33,12 @@ type Props = {
   words?: string[];
 };
 
-const MAX_PAIRS = 6;
+/** Cards on the board at level 1. Each Play-again adds a pair until we run
+ *  out of distinct brand tokens, then difficulty ramps via flip-back speed. */
+const START_PAIRS = 4;
 const MIN_PAIRS = 4;
 
-/** Build up to MAX_PAIRS distinct brand tokens from whatever she has. */
+/** Build every distinct brand token she has — the deck draws a subset. */
 function buildTokens(props: Props): Token[] {
   const tokens: Token[] = [];
   if (props.logoUrl) {
@@ -85,7 +87,7 @@ function buildTokens(props: Props): Token[] {
     seenWords.add(word.toLowerCase());
     tokens.push({ id: `word-${word}`, kind: "word", label: word });
   }
-  return tokens.slice(0, MAX_PAIRS);
+  return tokens;
 }
 
 /** Deterministic-enough shuffle for a kids' card game. */
@@ -108,15 +110,22 @@ function buildDeck(tokens: Token[]): Card[] {
 }
 
 export function BrandMemory(props: Props) {
-  const tokens = useMemo(() => buildTokens(props), [props]);
-  const playable = tokens.length >= MIN_PAIRS;
+  const allTokens = useMemo(() => buildTokens(props), [props]);
+  const playable = allTokens.length >= MIN_PAIRS;
 
-  const [round, setRound] = useState(0); // bump to reshuffle
+  const [level, setLevel] = useState(1); // Play-again bumps this
+  const [round, setRound] = useState(0); // bump to reshuffle same level
+
+  // More pairs each level, capped at how many distinct tokens she has.
+  const pairCount = Math.min(allTokens.length, START_PAIRS + (level - 1));
+  // Once pairs are maxed, keep ramping by shrinking the mismatch peek.
+  const peekMs = Math.max(420, 850 - (level - 1) * 110);
+
   const deck = useMemo(
-    () => buildDeck(tokens),
-    // round forces a new shuffle; tokens is stable per brand
+    () => buildDeck(shuffle(allTokens).slice(0, pairCount)),
+    // round/level force a fresh shuffle + selection; tokens stable per brand
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [round, tokens]
+    [round, level, allTokens, pairCount]
   );
 
   const [flipped, setFlipped] = useState<number[]>([]); // indices face-up this turn
@@ -124,7 +133,7 @@ export function BrandMemory(props: Props) {
   const [moves, setMoves] = useState(0);
   const [lock, setLock] = useState(false);
 
-  const won = playable && matched.size === tokens.length;
+  const won = playable && pairCount > 0 && matched.size === pairCount;
 
   function handleFlip(index: number) {
     if (lock) return;
@@ -154,15 +163,16 @@ export function BrandMemory(props: Props) {
       window.setTimeout(() => {
         setFlipped([]);
         setLock(false);
-      }, 850);
+      }, peekMs);
     }
   }
 
-  function reset() {
+  function reset(harder = false) {
     setFlipped([]);
     setMatched(new Set());
     setMoves(0);
     setLock(false);
+    if (harder) setLevel((l) => l + 1);
     setRound((r) => r + 1);
   }
 
@@ -179,13 +189,14 @@ export function BrandMemory(props: Props) {
   return (
     <div className="bm-wrap">
       <div className="bm-hud">
+        <span className="bm-hud-stat bm-hud-level">Level {level}</span>
         <span className="bm-hud-stat">
-          <strong>{matched.size}</strong>/{tokens.length} pairs
+          <strong>{matched.size}</strong>/{pairCount} pairs
         </span>
         <span className="bm-hud-stat">
           <strong>{moves}</strong> {moves === 1 ? "flip" : "flips"}
         </span>
-        <button type="button" className="bm-reset" onClick={reset}>
+        <button type="button" className="bm-reset" onClick={() => reset(false)}>
           ↺ Shuffle
         </button>
       </div>
@@ -238,9 +249,13 @@ export function BrandMemory(props: Props) {
           <span className="bm-won-emoji" aria-hidden>
             🎉
           </span>
-          You found them all in {moves} flips! Your site might be ready —{" "}
-          <button type="button" className="bm-won-again" onClick={reset}>
-            play again
+          You found all {pairCount} in {moves} flips! Your site might be ready —{" "}
+          <button
+            type="button"
+            className="bm-won-again"
+            onClick={() => reset(true)}
+          >
+            play again (harder)
           </button>{" "}
           or hit Next.
         </div>

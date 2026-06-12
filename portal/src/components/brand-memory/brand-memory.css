@@ -37,6 +37,15 @@
   font-size: 16px;
   color: var(--pink-cherry);
 }
+.bm-hud-level {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--charcoal);
+  background: var(--yellow, #fced9a);
+  border: 1.5px solid var(--charcoal, #34201c);
+  border-radius: 20px;
+  padding: 2px 12px;
+}
 .bm-reset {
   margin-left: auto;
   border: 1.5px solid rgba(229, 74, 98, 0.3);

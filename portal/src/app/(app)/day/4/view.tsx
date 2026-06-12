@@ -425,7 +425,7 @@ export function Day4View({
               logoUrl={logo2DUrl}
               vibeUrl={vibeImageUrl}
               colors={colors}
-              words={tone}
+              words={[...tone, ...(ctx.brand?.feelingWords ?? [])]}
             />
           </div>
         </section>
