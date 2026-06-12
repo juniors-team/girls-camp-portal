@@ -195,6 +195,27 @@
 
 /* drop indicator + drag ghost */
 .wfb-drop-line { display: block; height: 4px; border-radius: 4px; background: var(--pink-cherry); margin: 0 0 8px; box-shadow: 0 0 0 3px rgba(229, 74, 98, 0.16); }
-.wfb-drag-ghost { width: 210px; background: white; border: 1.5px solid rgba(229, 74, 98, 0.4); border-radius: 12px; padding: 10px 12px; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.2); transform: rotate(-1.5deg); cursor: grabbing; pointer-events: none; }
+.wfb-drag-ghost {
+  width: 168px;
+  background: white;
+  border: 1.5px solid rgba(229, 74, 98, 0.45);
+  border-radius: 11px;
+  padding: 8px 10px;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18);
+  transform: rotate(-2deg) scale(0.96);
+  opacity: 0.95;
+  cursor: grabbing;
+  pointer-events: none;
+}
+.wfb-ghost-label {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--pink-cherry);
+  margin-bottom: 5px;
+}
 
 .wfb-sk { width: 100%; }

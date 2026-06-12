@@ -40,7 +40,6 @@ import {
   rectSortingStrategy,
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import {
   groupedPalette,
   makeBlock,
@@ -137,6 +136,8 @@ export function WireframeBuilder({ blocks, brandKind, brandColor, disabled, onCh
   }
 
   const rows = toRows(blocks);
+  const activeBlock =
+    active?.kind === "stack" ? blocks.find((b) => b.id === active.id) ?? null : null;
 
   return (
     <DndContext
@@ -229,7 +230,15 @@ export function WireframeBuilder({ blocks, brandKind, brandColor, disabled, onCh
 
       <DragOverlay dropAnimation={null}>
         {active?.kind === "palette" ? (
-          <div className="wfb-drag-ghost"><Skeleton type={active.type} brandColor={brandColor} mini /></div>
+          <div className="wfb-drag-ghost">
+            <span className="wfb-ghost-label">{paletteItemFor(active.type)?.label ?? active.type}</span>
+            <Skeleton type={active.type} brandColor={brandColor} mini />
+          </div>
+        ) : activeBlock ? (
+          <div className="wfb-drag-ghost">
+            <span className="wfb-ghost-label">{paletteItemFor(activeBlock.type)?.label ?? activeBlock.type}</span>
+            <Skeleton type={activeBlock.type} brandColor={brandColor} mini />
+          </div>
         ) : null}
       </DragOverlay>
     </DndContext>
@@ -321,16 +330,16 @@ type PlacedProps = {
 };
 
 function PlacedItem({ block, brandColor, disabled, dropBefore, onRemove, onRename, onAlign }: PlacedProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.id, disabled });
+  const { attributes, listeners, setNodeRef, isDragging } = useSortable({ id: block.id, disabled });
   const def = paletteItemFor(block.type);
   const isSmall = sizeOf(block.type) === "small";
   const [editing, setEditing] = useState(false);
 
+  // No live sort transform — the custom full/small bucket layout doesn't map to
+  // a sortable strategy, so we keep items put and reorder on drop. While
+  // dragging, the source is hidden and the compact ghost follows the cursor.
   const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : 1,
-    zIndex: isDragging ? 5 : undefined,
+    opacity: isDragging ? 0 : 1,
   };
 
   return (
