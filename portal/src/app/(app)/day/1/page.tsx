@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { PromptBuilder } from "@/components/prompt-builder/PromptBuilder";
 import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
+import { buildPromptContext } from "@/lib/prompt-builder/build-context";
 import type { Day1WorldDump } from "@/lib/prompt-builder/types";
 import {
   editDay1Action,
@@ -42,7 +43,7 @@ export default async function Day1Page() {
 
   const girl = await prisma.girl.findUnique({
     where: { id: session.userId },
-    include: { brand: true, dayProgress: true },
+    include: { brand: true, dayProgress: true, artifacts: true },
   });
   if (!girl) redirect("/login");
 
@@ -99,7 +100,7 @@ export default async function Day1Page() {
         // instead of carrying over the previous "submitted=true" state.
         key={isLocked ? "locked" : "open"}
         dayKey="day-1"
-        ctx={{ girl: { firstName: girl.firstName, age: girl.age } }}
+        ctx={buildPromptContext(girl)}
         initialInputs={initialInputs}
         initialOutputs={initialOutputs}
         isLocked={isLocked}

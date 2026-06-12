@@ -1,0 +1,116 @@
+/* Chip cloud — tappable multi-select with inline custom-add */
+
+.cc-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cc-chip {
+  appearance: none;
+  cursor: pointer;
+  position: relative;
+  background: white;
+  color: var(--charcoal);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 13px;
+  border: 1.5px solid rgba(229, 74, 98, 0.22);
+  border-radius: 100px;
+  padding: 7px 14px;
+  box-shadow: 0 2px 6px rgba(229, 74, 98, 0.10);
+  transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+}
+.cc-chip:hover:not(:disabled) {
+  background: var(--pink-mist);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(229, 74, 98, 0.18);
+}
+.cc-chip.is-picked {
+  background: linear-gradient(180deg, var(--pink-coral) 0%, var(--pink-cherry) 100%);
+  color: white;
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 4px 10px rgba(229, 74, 98, 0.35);
+  padding-right: 32px; /* room for the number badge */
+}
+.cc-chip:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.cc-num {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  background: white;
+  color: var(--pink-cherry);
+  border-radius: 50%;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* "+ Add your own" row */
+.cc-add-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+}
+.cc-add-input {
+  flex: 1 1 auto;
+  min-width: 120px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--charcoal);
+  background: var(--pink-mist);
+  border: 1.5px dashed rgba(229, 74, 98, 0.32);
+  border-radius: 100px;
+  padding: 7px 14px;
+  outline: none;
+}
+.cc-add-input::placeholder {
+  color: rgba(42, 36, 34, 0.4);
+}
+.cc-add-input:focus {
+  background: white;
+  border-style: solid;
+  box-shadow: 0 0 0 3px rgba(229, 74, 98, 0.12);
+}
+.cc-add-btn {
+  appearance: none;
+  cursor: pointer;
+  background: white;
+  color: var(--charcoal);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 12px;
+  border: 1.5px solid rgba(229, 74, 98, 0.22);
+  border-radius: 100px;
+  padding: 7px 14px;
+}
+.cc-add-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.cc-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--brown);
+  font-family: var(--font-hand);
+  min-height: 18px;
+}
+.cc-count { letter-spacing: 0.04em; }
+.cc-error { color: var(--pink-berry); font-weight: 600; }

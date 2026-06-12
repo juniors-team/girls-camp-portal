@@ -2,50 +2,26 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { PromptBuilder } from "@/components/prompt-builder/PromptBuilder";
+import { Day2BrandIdentityView } from "./view";
 import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 import { getStageStatus } from "@/lib/stages";
-import {
-  editDay2Action,
-  redoDay2Action,
-  saveDay2DraftAction,
-  submitDay2Action,
-} from "./actions";
+import { buildPromptContext } from "@/lib/prompt-builder/build-context";
+import type {
+  AudienceDetail,
+  ColorPalette,
+  CustomChips,
+} from "@/lib/day-2-types";
 
-export const metadata = { title: "Day 2 — Brand Story · Girls Camp" };
+export const metadata = { title: "Day 2 — Brand Identity · Girls Camp" };
 export const dynamic = "force-dynamic";
-
-type Day2Inputs = {
-  vibe: string;
-  colorDirection: string;
-  voiceTone: string;
-  extraDetail: string;
-};
 
 function asObject(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v)
     ? (v as Record<string, unknown>)
     : null;
 }
-
 function asStringArray(v: unknown): string[] {
-  return Array.isArray(v)
-    ? v.filter((x): x is string => typeof x === "string")
-    : [];
-}
-
-function extractDay2Inputs(worldDump: unknown): Day2Inputs {
-  const dump = asObject(worldDump);
-  const day2 = asObject(dump?.day2);
-  return {
-    vibe: typeof day2?.vibe === "string" ? day2.vibe : "",
-    colorDirection:
-      typeof day2?.colorDirection === "string" ? day2.colorDirection : "",
-    voiceTone:
-      typeof day2?.voiceTone === "string" ? day2.voiceTone : "",
-    extraDetail:
-      typeof day2?.extraDetail === "string" ? day2.extraDetail : "",
-  };
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
 export default async function Day2Page() {
@@ -54,11 +30,10 @@ export default async function Day2Page() {
 
   const girl = await prisma.girl.findUnique({
     where: { id: session.userId },
-    include: { brand: true, dayProgress: true },
+    include: { brand: true, dayProgress: true, artifacts: true },
   });
   if (!girl) redirect("/login");
 
-  // Day 0 must be done; Stage 2 must be unlocked (= Day 1 COMPLETED).
   const day0Done = girl.dayProgress.some(
     (p) => p.day === 0 && p.status === "COMPLETED"
   );
@@ -66,31 +41,56 @@ export default async function Day2Page() {
   const stage2Status = getStageStatus(2, girl.dayProgress);
   if (stage2Status === "locked") redirect("/journey");
 
-  const day2 = girl.dayProgress.find((p) => p.day === 2);
-  const isLocked = day2?.status === "COMPLETED";
-
-  // Hydrate inputs from worldDump.day2 (saved when she copies the prompt)
-  const day2Inputs = extractDay2Inputs(girl.brand?.worldDump);
-  const initialInputs: Record<string, string> = {
-    vibe: day2Inputs.vibe,
-    colorDirection: day2Inputs.colorDirection,
-    voiceTone: day2Inputs.voiceTone,
-    extraDetail: day2Inputs.extraDetail,
+  // Build the unified prompt context (covers all past days + artifacts)
+  // and pull Day 1 brand off it for the recap card.
+  const ctx = buildPromptContext(girl);
+  const day1 = {
+    name: ctx.brand?.name ?? null,
+    description: ctx.brand?.description ?? null,
+    targetAudience: ctx.brand?.targetAudience ?? null,
+    brandStory: ctx.brand?.brandStory ?? null,
   };
 
-  // Hydrate outputs from Brand columns
-  const colors = asObject(girl.brand?.brandColors) as
-    | { main?: string; accent1?: string; accent2?: string }
+  // Hydrate Day 2 inputs from Brand JSON columns.
+  const audienceRaw = asObject(girl.brand?.audienceDetail);
+  const initialAudience: AudienceDetail = {
+    ageRange:
+      typeof audienceRaw?.ageRange === "string" ? audienceRaw.ageRange : "",
+    caresAbout:
+      typeof audienceRaw?.caresAbout === "string"
+        ? audienceRaw.caresAbout
+        : "",
+    spendsTimeAt:
+      typeof audienceRaw?.spendsTimeAt === "string"
+        ? audienceRaw.spendsTimeAt
+        : "",
+  };
+
+  const initialTone = asStringArray(girl.brand?.tone).slice(0, 3);
+  const initialFeelings = asStringArray(girl.brand?.feelingWords).slice(0, 3);
+
+  const colorsRaw = asObject(girl.brand?.brandColors);
+  const initialColors: ColorPalette = {
+    main: typeof colorsRaw?.main === "string" ? colorsRaw.main : "",
+    accent1:
+      typeof colorsRaw?.accent1 === "string" ? colorsRaw.accent1 : "",
+    accent2:
+      typeof colorsRaw?.accent2 === "string" ? colorsRaw.accent2 : "",
+  };
+
+  const customRaw = asObject(girl.brand?.customChips) as
+    | Partial<CustomChips>
     | null;
-  const voiceUses = asStringArray(girl.brand?.brandVoiceUses);
-  const voiceNever = asStringArray(girl.brand?.brandVoiceNever);
-  const initialOutputs: Record<string, string> = {
-    colorMain: colors?.main ?? "",
-    colorAccent1: colors?.accent1 ?? "",
-    colorAccent2: colors?.accent2 ?? "",
-    voiceUses: voiceUses.join("\n"),
-    voiceNever: voiceNever.join("\n"),
-  };
+  const customChipsTone = Array.isArray(customRaw?.tone)
+    ? customRaw.tone.filter((x): x is string => typeof x === "string")
+    : [];
+  const customChipsFeeling = Array.isArray(customRaw?.feelingWords)
+    ? customRaw.feelingWords.filter((x): x is string => typeof x === "string")
+    : [];
+
+  const vibeArtifact = girl.artifacts.find(
+    (a) => a.day === 2 && a.type === "vibe-image"
+  );
 
   return (
     <div className="relative space-y-5">
@@ -113,25 +113,15 @@ export default async function Day2Page() {
         </h1>
       </div>
 
-      <PromptBuilder
-        key={isLocked ? "locked" : "open"}
-        dayKey="day-2"
-        ctx={{
-          girl: { firstName: girl.firstName, age: girl.age },
-          brand: {
-            name: girl.brand?.name,
-            description: girl.brand?.description,
-            targetAudience: girl.brand?.targetAudience,
-            brandStory: girl.brand?.brandStory,
-          },
-        }}
-        initialInputs={initialInputs}
-        initialOutputs={initialOutputs}
-        isLocked={isLocked}
-        onSaveDraft={saveDay2DraftAction}
-        onSubmit={submitDay2Action}
-        onEdit={editDay2Action}
-        onRedo={redoDay2Action}
+      <Day2BrandIdentityView
+        day1={day1}
+        initialAudience={initialAudience}
+        initialTone={initialTone}
+        initialColors={initialColors}
+        initialFeelings={initialFeelings}
+        customChipsTone={customChipsTone}
+        customChipsFeeling={customChipsFeeling}
+        vibeImageUrl={vibeArtifact?.url ?? null}
       />
     </div>
   );
