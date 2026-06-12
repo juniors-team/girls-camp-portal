@@ -196,45 +196,18 @@ function buildExtraPrint3DRenderPrompt({
   const desc = description.trim() || "a small brand-themed object";
   const moodLine =
     feelings.length > 0
-      ? `The brand "${brandName}" feels ${feelings.join(", ")}. Let that mood come through in the proportions and gesture of the form — but keep the geometry simple.`
-      : `The piece is for a brand called "${brandName}".`;
-  return `Generate an image with these instructions:
+      ? `It's for "${brandName}" (which feels ${feelings.join(", ")}) — let that show in the shape, but keep it simple.`
+      : `It's an extra piece for the brand "${brandName}".`;
+  return `Generate an image:
 
-SUBJECT
-A simple, solid 3D object representing: ${desc}.
-This is an extra brand-themed piece for the brand "${brandName}" — designed to be 3D-printed at the camp. Render it as if it were a small, single, sculpted object you could hold in your hand.
+A single, solid 3D object of ${desc} — an extra brand piece to be 3D-printed at camp. ${moodLine}
 
-MATERIAL — PURE WHITE ONLY
-- Entirely plain matte white, like an unpainted 3D-printed model or white plaster sculpture
-- NO colors, NO gradients, NO patterns, NO surface decoration of any kind
-- Smooth, slightly soft surface finish — like sanded PLA or clean ceramic
-- Single uniform material across the whole object
+Make it:
+- Pure matte WHITE only — no color, patterns, or decoration (like unpainted PLA or white plaster).
+- Simple and chunky — thick rounded edges, no thin or fragile parts. Fuse any multiples (e.g. "three stars") into one connected piece on a flat, stable base. Turn fine details into bigger shapes; render any text as chunky raised 3D letters.
+- Front-on and centered on a plain white background, with soft even lighting and ~25% padding all around. Just the object — nothing else.
 
-FORM — DESIGNED FOR EASY 3D PRINTING
-- Simple, chunky, low-detail geometry — think a child-friendly toy or a desk paperweight
-- Thick, rounded edges everywhere — no sharp corners, no knife-edge details
-- No thin pieces, no spindly arms, no fragile overhangs (anything thin would snap when printed)
-- No floating or disconnected parts — if the description mentions multiple things (like "three stars"), FUSE them into one continuous solid shape on a small connected base
-- Flat or gently rounded bottom so it sits stable on a table
-- If the description has fine detail, simplify it into bigger chunky shapes — keep the silhouette readable, lose the tiny details
-- If text or letters are part of the description, render them as chunky raised 3D letters fused to the body, thick enough to print
-
-MOOD
-${moodLine}
-
-COMPOSITION — CRITICAL FOR MESHY CONVERSION
-- Square format
-- Single subject, perfectly centered, photographed FRONT-ON (not isometric, not three-quarter, not from above)
-- Pure white or very light neutral grey background — solid, no texture, no gradient
-- Generous padding around the object (roughly 25% breathing room on all sides)
-- Soft, even studio lighting from the front so the white form reads clearly — gentle shading on curves, no harsh shadows, no rim lights, no dramatic spotlights
-- The object should be the ONLY thing in the frame
-
-DO NOT INCLUDE
-No colors of any kind (the object must be pure white). No painted details, no decals, no surface patterns. No background scenery, no environment, no surface or ground beneath the object (a tight contact shadow directly under the object is fine). No mockups, no props, no decorative elements. No multiple separate instances (fuse multiples into one piece). No bokeh, no lens flares, no watermarks. No thin/fragile geometry.
-
-GOAL
-Output a clean, simple, all-white 3D form of ${desc} — easy for Meshy.ai to convert into a 3D model and easy for a 3D printer to make in one piece. Simple solid geometry, pure white material, even front-on lighting, neutral background — those four things matter more than anything else.`;
+Keep it simple, solid, white, and front-on — that's what makes it easy for Meshy.ai to convert and easy to print.`;
 }
 
 export function Day2LogoView({
