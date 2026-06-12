@@ -26,11 +26,15 @@ Girls spend 9 days building a real brand; each "Day" is a guided builder in the 
 
 ## What's in flight — Day 3 "Build the Foundation"
 New route `portal/src/app/(app)/day/3/` (page.tsx, view.tsx, actions.ts, day3.css).
-The girl: picks a site **format** → picks a **brand kind** → builds a **wireframe** (drag-and-drop,
-@dnd-kit) → gets a **Google Stitch prompt** copied to clipboard.
+Every girl gets a **fixed 3-page landing site** (Home · Brand Story · kind-specific page — no
+format pick). Her **brand kind** (`product · service · app · community`) is **auto-filled from Day 1's
+`worldDump.brandKind`** — a picker shows only if Day 1 left it blank. She then builds a **wireframe**
+of the Home page sections (drag-and-drop, @dnd-kit) → gets a **3-page Google Stitch prompt** copied to
+clipboard. Locked state has ✎ Edit / ↺ Start over.
 Supporting code: `src/lib/day-3-types.ts`, `src/lib/prompt-builder/build-context.ts`,
-new shared components (`chip-cloud`, `day-recap`, `hex-palette`, `logo-config`, `wireframe-builder`).
-Spec: `content/DAY_3_PRD.md`. Also drafted: `content/DAY_4_PRD.md`, `DAY_5_PRD.md`, `STAGE_3_PRD.md`.
+`src/components/wireframe-builder/`.
+Spec: `content/DAY_3_PRD.md` — **§0 there records what actually shipped (the build simplified the
+original spec); §1–16 are the original draft.** Also drafted: `content/DAY_4_PRD.md`, `DAY_5_PRD.md`, `STAGE_3_PRD.md`.
 
 ## Health
 - `npx tsc --noEmit` → passes ✅

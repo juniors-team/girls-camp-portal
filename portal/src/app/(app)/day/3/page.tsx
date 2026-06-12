@@ -41,7 +41,11 @@ function hydrateStructure(raw: unknown): SiteStructure {
     const propsRaw = asObject(bo.props);
     const title =
       propsRaw && typeof propsRaw.title === "string" ? propsRaw.title : "";
-    return [{ id, type: type as WireframeBlockType, props: { title } }];
+    const align =
+      bo.align === "left" || bo.align === "center" || bo.align === "right"
+        ? bo.align
+        : undefined;
+    return [{ id, type: type as WireframeBlockType, props: { title }, ...(align ? { align } : {}) }];
   });
   return { brandKind, blocks };
 }
@@ -140,6 +144,7 @@ export default async function Day3Page() {
         colors={colors}
         tone={tone}
         initialSiteStructure={initialSiteStructure}
+        initialStitchCode={girl.brand?.stitchCode ?? ""}
         brandKindFromDay1={brandKindFromDay1}
         ctx={ctx}
         isLocked={isLocked}

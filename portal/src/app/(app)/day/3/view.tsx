@@ -22,6 +22,7 @@ import {
   editDay3Action,
   redoDay3Action,
   saveSiteStructureAction,
+  saveStitchCodeAction,
   submitDay3Action,
 } from "./actions";
 import "./day3.css";
@@ -39,6 +40,7 @@ type Props = {
   colors: ColorPalette;
   tone: string[];
   initialSiteStructure: SiteStructure;
+  initialStitchCode: string;
   /** Brand kind from Day 1's worldDump. Used to skip the picker if already known. */
   brandKindFromDay1: BrandKind | null;
   ctx: PromptContext;
@@ -52,6 +54,7 @@ export function Day3View({
   colors,
   tone,
   initialSiteStructure,
+  initialStitchCode,
   brandKindFromDay1,
   ctx,
   isLocked,
@@ -70,6 +73,7 @@ export function Day3View({
   const [blocks, setBlocks] = useState<WireframeBlock[]>(
     initialSiteStructure.blocks
   );
+  const [stitchCode, setStitchCode] = useState<string>(initialStitchCode);
 
   // Show the brand-kind picker only if Day 1 didn't capture it
   const [showKindPicker, setShowKindPicker] = useState(
@@ -132,10 +136,14 @@ export function Day3View({
   function handleSubmit() {
     setError(null);
     startSubmit(async () => {
-      const result = await submitDay3Action();
+      const result = await submitDay3Action(stitchCode);
       if ("error" in result) { setError(result.error); return; }
       setShowCelebration(true);
     });
+  }
+
+  function saveStitchCode() {
+    void saveStitchCodeAction(stitchCode);
   }
 
   function handleEdit() {
@@ -160,9 +168,35 @@ export function Day3View({
     });
   }
 
-  const submitReady = Boolean(brandKind) && blocks.length >= 3;
+  const submitReady =
+    Boolean(brandKind) && blocks.length >= 3 && stitchCode.trim().length > 0;
   const currentKindMeta = BRAND_KINDS.find((k) => k.value === brandKind);
   const thirdTab = thirdPageName(brandKind);
+
+  // ── Step flow (a "next page" inside Day 3) ──
+  const [step, setStep] = useState<number>(isLocked ? 2 : 0);
+  const stepTitles = [
+    "Your site — 3 pages, one brand",
+    "Build your layout",
+    "Run it through Google Stitch",
+  ];
+  function goNext() {
+    setError(null);
+    if (step === 0) {
+      if (!brandKind) {
+        setShowKindPicker(true);
+        setError("Pick what kind of brand it is first.");
+        return;
+      }
+      setStep(1);
+    } else if (step === 1) {
+      setStep(2);
+    }
+  }
+  function goBack() {
+    setError(null);
+    setStep((s) => Math.max(0, s - 1));
+  }
 
   return (
     <div className="d3-shell">
@@ -190,7 +224,34 @@ export function Day3View({
         )}
       </section>
 
-      {/* ── BLOCK 1 — What is a landing page ── */}
+      {/* ── Step bar — Day 3 is a 3-step flow ── */}
+      <div className="d3-steps">
+        <div className="d3-steps-meta">
+          <p className="d3-steps-eyebrow">Step {step + 1} of 3</p>
+          <p className="d3-steps-title">{stepTitles[step]}</p>
+        </div>
+        <div className="d3-steps-nav">
+          <span className="d3-steps-dots" aria-hidden>
+            {[0, 1, 2].map((i) => (
+              <span key={i} className={`d3-dot${i <= step ? " is-on" : ""}`} />
+            ))}
+          </span>
+          {step > 0 && (
+            <button type="button" className="v3-soft-btn" onClick={goBack}>
+              ← Back
+            </button>
+          )}
+          {step < 2 && (
+            <button type="button" className="v3-glossy" onClick={goNext}>
+              Next →
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ── STEP 1 — pages + brand kind ── */}
+      {step === 0 && (
+      <>
       <section className="d3-block">
         <header className="d3-block-head">
           <span className="d3-block-n">1</span>
@@ -275,25 +336,28 @@ export function Day3View({
           </div>
         </section>
       )}
+      </>
+      )}
 
-      {/* ── BLOCK 2 — Wireframe builder ── */}
-      {brandKind && (
+      {/* ── STEP 2 — builder ── */}
+      {step === 1 && brandKind && (
         <section className="d3-block">
           <header className="d3-block-head">
             <span className="d3-block-n">2</span>
-            <h2 className="d3-block-title">Build your wireframe</h2>
+            <h2 className="d3-block-title">Build your layout</h2>
           </header>
           <div className="d3-block-body">
             <p className="d3-helper">
-              You sketched this on your brandbook. Now stack it here.
-              These sections go on your <strong>Home page</strong> — drag to
-              reorder, tap titles to rename, ✕ to remove.
-              Add sections for your <strong>{thirdTab}</strong> page from the
-              palette on the right.
+              Drag pieces from the palette onto your page — <strong>full</strong>{" "}
+              sections stack, <strong>small</strong> pieces take only their space
+              and sit left / center / right (try a notification top-right). Drag
+              the handle to reorder, ✕ to remove. Build your{" "}
+              <strong>Home</strong> page; add <strong>{thirdTab}</strong> pieces too.
             </p>
             <WireframeBuilder
               blocks={blocks}
               brandKind={brandKind}
+              brandColor={colors.main}
               disabled={isLocked}
               onChange={setBlocks}
             />
@@ -310,8 +374,8 @@ export function Day3View({
         </section>
       )}
 
-      {/* ── BLOCK 3 — Stitch prompt ── */}
-      {brandKind && blocks.length > 0 && (
+      {/* ── STEP 3 — Stitch prompt ── */}
+      {step === 2 && brandKind && (
         <section className="d3-block">
           <header className="d3-block-head">
             <span className="d3-block-n">3</span>
@@ -340,12 +404,36 @@ export function Day3View({
                 <span className="d3-copied">✓ Copied. Paste it in Stitch.</span>
               )}
             </div>
+
+            {/* Bring the exported code back to submit Day 3 */}
+            <div className="d3-stitch-back">
+              <p className="d3-substep-title">Then bring your code back ↓</p>
+              <p className="d3-helper">
+                Once your design looks good, in Stitch tap{" "}
+                <strong>Export → Select all → Code to clipboard</strong>. Then
+                paste it here — tomorrow we put it live on Replit.
+              </p>
+              <textarea
+                className="d3-code-input"
+                value={stitchCode}
+                onChange={(e) => setStitchCode(e.target.value)}
+                onBlur={saveStitchCode}
+                placeholder="Paste your Google Stitch code here…"
+                spellCheck={false}
+                disabled={isLocked}
+              />
+              <p className="d3-code-meta">
+                {stitchCode.trim()
+                  ? `✓ ${stitchCode.trim().length.toLocaleString()} characters ready`
+                  : "Paste your exported code to finish Day 3."}
+              </p>
+            </div>
           </div>
         </section>
       )}
 
-      {/* ── Submit ── */}
-      {!isLocked && (
+      {/* ── Submit (step 3) ── */}
+      {step === 2 && !isLocked && (
         <div className="d3-continue">
           <button
             type="button"
@@ -359,7 +447,9 @@ export function Day3View({
             <p className="d3-continue-hint">
               {!brandKind
                 ? "Confirm your brand kind first."
-                : `Place at least ${3 - blocks.length} more section${3 - blocks.length === 1 ? "" : "s"}.`}
+                : blocks.length < 3
+                ? `Place at least ${3 - blocks.length} more piece${3 - blocks.length === 1 ? "" : "s"}.`
+                : "Paste your Stitch code above to finish."}
             </p>
           )}
         </div>
