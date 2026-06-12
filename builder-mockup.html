@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Day 3 Builder — concept mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --cream:#fff7ee; --paper:#fffdf9; --pink-cherry:#e54a62; --pink-coral:#ff8aa0;
+    --charcoal:#2e2a28; --brown:#7a6a62; --yellow:#ffd66b; --mint:#bfe8d3; --sky:#cfe6ff;
+    --grey:rgba(74,52,46,0.14); --greyd:rgba(74,52,46,0.26);
+    --line:rgba(229,74,98,0.18);
+    --display:"Fraunces",Georgia,serif; --body:"Inter",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#fbeef2;font-family:var(--body);color:var(--charcoal)}
+  .wrap{max-width:1240px;margin:0 auto;padding:18px}
+
+  /* Day 3 step header — shows it's a "next page" inside Day 3 */
+  .stepbar{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    background:var(--paper);border:1.5px solid var(--line);border-radius:18px;padding:12px 16px;margin-bottom:14px}
+  .crumb{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--pink-cherry)}
+  .steptitle{font-family:var(--display);font-size:22px;margin:2px 0 0}
+  .steps{display:flex;gap:6px;align-items:center}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--grey)}
+  .dot.on{background:var(--pink-cherry)}
+  .btn{font-family:var(--body);font-weight:600;border-radius:100px;border:1.5px solid var(--line);
+    background:var(--paper);color:var(--brown);padding:8px 16px;cursor:pointer;font-size:13px}
+  .btn.primary{background:linear-gradient(180deg,var(--pink-coral),var(--pink-cherry));color:#fff;border:0;
+    box-shadow:0 4px 0 #c23a50}
+
+  .builder{display:grid;grid-template-columns:230px 1fr 280px;gap:14px;align-items:start}
+
+  /* Palette */
+  .panel{background:var(--paper);border:1.5px solid var(--line);border-radius:18px;padding:14px}
+  .panel h3{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--pink-cherry);margin:0 0 10px;font-family:var(--display)}
+  .group-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brown);margin:12px 0 6px}
+  .group-label:first-of-type{margin-top:0}
+  .pcard{border:1.5px solid var(--line);background:var(--cream);border-radius:12px;padding:9px;margin-bottom:8px;cursor:grab}
+  .pcard:active{cursor:grabbing}
+  .pcap{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .pname{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--brown)}
+  .ptag{font-size:9px;font-weight:600;color:var(--pink-cherry);background:rgba(229,74,98,.1);border-radius:100px;padding:1px 7px}
+  .ptag.full{color:#2f8f6b;background:rgba(60,160,110,.12)}
+  .ppv{background:#fff;border:1px solid var(--grey);border-radius:7px;padding:7px}
+
+  /* skeleton bits */
+  .sk{display:flex;flex-direction:column;gap:5px}
+  .bar{height:6px;border-radius:3px;background:var(--grey)}
+  .bar.d{background:var(--greyd)}
+  .pill{height:14px;border-radius:8px;background:var(--pink-cherry)}
+  .box{height:30px;border-radius:5px;background:var(--grey)}
+  .row{display:flex;gap:6px;align-items:center}
+  .chip{height:18px;border-radius:6px;background:var(--grey)}
+  .circle{width:16px;height:16px;border-radius:50%;background:var(--grey)}
+
+  /* Canvas column */
+  .canvas-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .canvas-head .lbl{font-family:var(--display);font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--pink-cherry)}
+  .toggle{display:inline-flex;background:rgba(229,74,98,.08);border-radius:100px;padding:3px;gap:2px}
+  .toggle button{border:0;background:transparent;font-weight:600;font-size:12px;color:var(--brown);padding:5px 12px;border-radius:100px;cursor:pointer}
+  .toggle button.on{background:#fff;color:var(--pink-cherry);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+  .canvas{background:var(--cream);
+    background-image:radial-gradient(circle, rgba(229,74,98,.16) 1px, transparent 1px);
+    background-size:18px 18px;border:1.5px dashed rgba(229,74,98,.35);border-radius:16px;padding:14px;min-height:460px}
+
+  /* a placed item on the canvas */
+  .item{position:relative;background:#fff;border:1.5px solid var(--line);border-radius:12px;
+    box-shadow:0 2px 8px rgba(0,0,0,.05);padding:8px 10px;margin-bottom:10px}
+  .item .tag{position:absolute;top:-9px;left:10px;font-size:9px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+    color:#fff;background:var(--pink-cherry);border-radius:100px;padding:2px 8px}
+  .item .tag.full{background:#2f8f6b}
+  .ann{font-size:10px;color:var(--brown);font-style:italic;margin:0 0 4px}
+
+  /* a flow row: small elements take only needed space + align */
+  .flowrow{display:flex;align-items:center;gap:8px;min-height:34px}
+  .flowrow.spread{justify-content:space-between}
+  .el{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;font-size:11px;color:var(--brown);font-weight:600}
+  .el .b{width:18px;height:18px;border-radius:50%;background:var(--grey)}
+  .badge{position:absolute;top:-5px;right:-5px;width:13px;height:13px;border-radius:50%;background:var(--pink-cherry);border:2px solid #fff}
+  .el.rel{position:relative}
+
+  .note{font-size:10px;color:var(--pink-cherry);font-weight:600;margin-top:6px}
+
+  /* Stitch prompt panel */
+  .prompt{font-family:ui-monospace,Menlo,monospace;font-size:11px;line-height:1.5;color:#444;background:var(--cream);border:1px solid var(--grey);border-radius:10px;padding:10px;white-space:pre-wrap}
+  .legend{display:flex;gap:14px;margin:10px 2px 0;font-size:11px;color:var(--brown)}
+  .key{display:inline-flex;align-items:center;gap:5px}
+  .swatch{width:11px;height:11px;border-radius:3px}
+  @media(max-width:980px){.builder{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- STEP BAR: proves it's a "next page" INSIDE Day 3, not a route -->
+  <div class="stepbar">
+    <div>
+      <div class="crumb">Day 3 · Foundation</div>
+      <div class="steptitle">Step 2 of 3 — <span style="font-style:italic;color:var(--pink-cherry)">build your layout</span></div>
+    </div>
+    <div class="steps">
+      <span class="dot on"></span><span class="dot on"></span><span class="dot"></span>
+      <button class="btn" style="margin-left:8px">← Back</button>
+      <button class="btn primary">Next →</button>
+    </div>
+  </div>
+
+  <div class="builder">
+
+    <!-- PALETTE -->
+    <div class="panel">
+      <h3>Drag or tap to add</h3>
+
+      <div class="group-label">Sections — full width</div>
+      <div class="pcard">
+        <div class="pcap"><span class="pname">Hero</span><span class="ptag full">Full</span></div>
+        <div class="ppv"><div class="sk"><div class="bar d" style="width:64%"></div><div class="bar" style="width:42%"></div><div class="pill" style="width:60px"></div></div></div>
+      </div>
+      <div class="pcard">
+        <div class="pcap"><span class="pname">Products</span><span class="ptag full">Full</span></div>
+        <div class="ppv"><div class="sk"><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px"><div class="box" style="height:22px"></div><div class="box" style="height:22px"></div></div></div></div>
+      </div>
+
+      <div class="group-label">Elements — take only their space</div>
+      <div class="pcard">
+        <div class="pcap"><span class="pname">Logo</span><span class="ptag">Small</span></div>
+        <div class="ppv"><div class="row"><div class="circle"></div><div class="bar" style="width:40px"></div></div></div>
+      </div>
+      <div class="pcard">
+        <div class="pcap"><span class="pname">🔔 Notification</span><span class="ptag">Small</span></div>
+        <div class="ppv"><div class="row"><div class="circle"></div></div></div>
+      </div>
+      <div class="pcard">
+        <div class="pcap"><span class="pname">Button</span><span class="ptag">Small</span></div>
+        <div class="ppv"><div class="row"><div class="chip" style="width:70px"></div></div></div>
+      </div>
+    </div>
+
+    <!-- CANVAS -->
+    <div>
+      <div class="canvas-head">
+        <span class="lbl">Your page — drag pieces in</span>
+        <div class="toggle"><button class="on">🖥 Desktop</button><button>📱 Phone</button></div>
+      </div>
+      <div class="canvas">
+
+        <!-- HEADER ROW: small elements, logo LEFT + bell RIGHT on the SAME row -->
+        <div class="item">
+          <span class="tag">Row · small pieces</span>
+          <p class="ann">Small elements share a row and sit where you drop them →</p>
+          <div class="flowrow spread">
+            <span class="el"><span class="b"></span> Logo</span>
+            <span class="el rel">🔔 <span class="badge"></span></span>
+          </div>
+          <div class="note">↑ the bell takes only its own space, pinned top-right</div>
+        </div>
+
+        <!-- FULL-WIDTH HERO -->
+        <div class="item">
+          <span class="tag full">Hero · full width</span>
+          <div class="sk" style="background:rgba(229,74,98,.1);border-radius:8px;padding:12px;gap:7px">
+            <div class="bar d" style="width:60%"></div><div class="bar" style="width:40%"></div>
+            <div class="pill" style="width:80px;margin-top:2px"></div>
+          </div>
+        </div>
+
+        <!-- A single small element centered -->
+        <div class="item">
+          <span class="tag">Row · 1 small piece</span>
+          <div class="flowrow" style="justify-content:center">
+            <span class="el"><span class="chip" style="width:90px;height:14px;background:var(--pink-cherry)"></span></span>
+          </div>
+          <div class="note">↑ one button, centered</div>
+        </div>
+
+        <!-- FULL-WIDTH PRODUCTS -->
+        <div class="item">
+          <span class="tag full">Products · full width</span>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px">
+            <div class="box"></div><div class="box"></div><div class="box"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- STITCH PROMPT -->
+    <div class="panel">
+      <h3>Stitch prompt · live</h3>
+      <div class="prompt">LAYOUT (top → bottom):
+
+1. ROW — logo (left),
+   notification bell (right)
+2. HERO (full width) —
+   headline + button
+3. ROW — primary button
+   (centered)
+4. PRODUCTS (full width) —
+   3-card grid
+
+Use brand colors. Place each
+piece exactly where listed.</div>
+      <div class="legend">
+        <span class="key"><span class="swatch" style="background:#2f8f6b"></span> full-width</span>
+        <span class="key"><span class="swatch" style="background:var(--pink-cherry)"></span> small / aligned</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

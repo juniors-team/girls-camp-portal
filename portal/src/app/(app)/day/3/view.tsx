@@ -164,6 +164,31 @@ export function Day3View({
   const currentKindMeta = BRAND_KINDS.find((k) => k.value === brandKind);
   const thirdTab = thirdPageName(brandKind);
 
+  // ── Step flow (a "next page" inside Day 3) ──
+  const [step, setStep] = useState<number>(isLocked ? 2 : 0);
+  const stepTitles = [
+    "Your site — 3 pages, one brand",
+    "Build your layout",
+    "Run it through Google Stitch",
+  ];
+  function goNext() {
+    setError(null);
+    if (step === 0) {
+      if (!brandKind) {
+        setShowKindPicker(true);
+        setError("Pick what kind of brand it is first.");
+        return;
+      }
+      setStep(1);
+    } else if (step === 1) {
+      setStep(2);
+    }
+  }
+  function goBack() {
+    setError(null);
+    setStep((s) => Math.max(0, s - 1));
+  }
+
   return (
     <div className="d3-shell">
       {/* ── Recap row ── */}
@@ -190,7 +215,34 @@ export function Day3View({
         )}
       </section>
 
-      {/* ── BLOCK 1 — What is a landing page ── */}
+      {/* ── Step bar — Day 3 is a 3-step flow ── */}
+      <div className="d3-steps">
+        <div className="d3-steps-meta">
+          <p className="d3-steps-eyebrow">Step {step + 1} of 3</p>
+          <p className="d3-steps-title">{stepTitles[step]}</p>
+        </div>
+        <div className="d3-steps-nav">
+          <span className="d3-steps-dots" aria-hidden>
+            {[0, 1, 2].map((i) => (
+              <span key={i} className={`d3-dot${i <= step ? " is-on" : ""}`} />
+            ))}
+          </span>
+          {step > 0 && (
+            <button type="button" className="v3-soft-btn" onClick={goBack}>
+              ← Back
+            </button>
+          )}
+          {step < 2 && (
+            <button type="button" className="v3-glossy" onClick={goNext}>
+              Next →
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ── STEP 1 — pages + brand kind ── */}
+      {step === 0 && (
+      <>
       <section className="d3-block">
         <header className="d3-block-head">
           <span className="d3-block-n">1</span>
@@ -275,21 +327,23 @@ export function Day3View({
           </div>
         </section>
       )}
+      </>
+      )}
 
-      {/* ── BLOCK 2 — Wireframe builder ── */}
-      {brandKind && (
+      {/* ── STEP 2 — builder ── */}
+      {step === 1 && brandKind && (
         <section className="d3-block">
           <header className="d3-block-head">
             <span className="d3-block-n">2</span>
-            <h2 className="d3-block-title">Build your wireframe</h2>
+            <h2 className="d3-block-title">Build your layout</h2>
           </header>
           <div className="d3-block-body">
             <p className="d3-helper">
-              You sketched this on your brandbook. Now stack it here.
-              These sections go on your <strong>Home page</strong> — drag a
-              section from the palette onto the canvas (or tap it), drag the
-              handle to reorder, tap titles to rename, ✕ to remove.
-              Add sections for your <strong>{thirdTab}</strong> page too.
+              Drag pieces from the palette onto your page — <strong>full</strong>{" "}
+              sections stack, <strong>small</strong> pieces take only their space
+              and sit left / center / right (try a notification top-right). Drag
+              the handle to reorder, ✕ to remove. Build your{" "}
+              <strong>Home</strong> page; add <strong>{thirdTab}</strong> pieces too.
             </p>
             <WireframeBuilder
               blocks={blocks}
@@ -311,8 +365,8 @@ export function Day3View({
         </section>
       )}
 
-      {/* ── BLOCK 3 — Stitch prompt ── */}
-      {brandKind && blocks.length > 0 && (
+      {/* ── STEP 3 — Stitch prompt ── */}
+      {step === 2 && brandKind && (
         <section className="d3-block">
           <header className="d3-block-head">
             <span className="d3-block-n">3</span>
@@ -345,8 +399,8 @@ export function Day3View({
         </section>
       )}
 
-      {/* ── Submit ── */}
-      {!isLocked && (
+      {/* ── Submit (step 3) ── */}
+      {step === 2 && !isLocked && (
         <div className="d3-continue">
           <button
             type="button"

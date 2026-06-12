@@ -1,131 +1,73 @@
 /**
- * Day 3 — Production Foundation.
+ * Day 3 — Production Foundation. Component catalog + layout model.
  *
- * Every girl builds the SAME format: a 3-page landing site.
- * - Page 1: Home (vision + mission)
- * - Page 2: Brand Story / About Us
- * - Page 3: Brand-kind-specific (Products / Services / App Demo / Events)
+ * The girl builds her site by dragging COMPONENTS onto a canvas. Each component
+ * is either:
+ *   • size "full"  — a full-width section that stacks top-to-bottom (hero, products…)
+ *   • size "small" — an element that takes only its own space and can sit
+ *                    left / center / right and share a row (logo, notification, button…)
  *
- * Brand kind is read from Day 1's worldDump.brandKind — NOT re-asked on Day 3.
+ * Components are grouped: universal pieces everyone can use + four brand-kind
+ * groups (product / service / app / community). All groups are shown; each has a
+ * curated core set plus extras revealed under "More". Catalog is research-backed
+ * (real e-commerce / service / app / community sites).
  */
 
 import type { PromptContext } from "@/lib/prompt-builder/types";
 
 // ──────────────────────────────────────────────────────────────────
-// Brand kind — 4 options matching Day 1's worldDump.brandKind.
-// Auto-filled from Day 1; only shown as a picker if Day 1 left it blank.
+// Brand kind — matches Day 1's worldDump.brandKind.
 // ──────────────────────────────────────────────────────────────────
 
 export const BRAND_KINDS = [
-  {
-    value: "product",
-    label: "Product",
-    emoji: "🛍️",
-    helper: "You sell something — physical or digital.",
-    thirdPageName: "Products",
-    thirdPageHelper: "Showcase your products with examples and details.",
-  },
-  {
-    value: "service",
-    label: "Service",
-    emoji: "🛠️",
-    helper: "You do something for someone — coaching, classes, sessions.",
-    thirdPageName: "Services",
-    thirdPageHelper: "Explain the services you offer and how to book.",
-  },
-  {
-    value: "app",
-    label: "App",
-    emoji: "📱",
-    helper: "You built an app or digital tool.",
-    thirdPageName: "App Demo",
-    thirdPageHelper: "Explain the concept and show how it works.",
-  },
-  {
-    value: "community",
-    label: "Community",
-    emoji: "👥",
-    helper: "You bring people together around a shared thing.",
-    thirdPageName: "Events",
-    thirdPageHelper: "Share your community concept and event types.",
-  },
+  { value: "product",   label: "Product",   emoji: "🛍️", helper: "You sell something — physical or digital.",        thirdPageName: "Products", thirdPageHelper: "Showcase your products with examples and details." },
+  { value: "service",   label: "Service",   emoji: "🛠️", helper: "You do something for someone — classes, sessions.", thirdPageName: "Services", thirdPageHelper: "Explain the services you offer and how to book." },
+  { value: "app",       label: "App",       emoji: "📱", helper: "You built an app or digital tool.",                 thirdPageName: "App Demo", thirdPageHelper: "Explain the concept and show how it works." },
+  { value: "community", label: "Community", emoji: "👥", helper: "You bring people together around a shared thing.",   thirdPageName: "Events",   thirdPageHelper: "Share your community concept and event types." },
 ] as const;
 
 export type BrandKind = (typeof BRAND_KINDS)[number]["value"];
 
-/** The name of the third tab/page given a brand kind. */
 export function thirdPageName(kind: BrandKind | null): string {
   if (!kind) return "Offers";
   return BRAND_KINDS.find((k) => k.value === kind)?.thirdPageName ?? "Offers";
 }
 
-/** Map Day 1 worldDump.brandKind → our BrandKind (handles blank + mismatches). */
-export function normalizeBrandKind(
-  raw: string | null | undefined
-): BrandKind | null {
+export function normalizeBrandKind(raw: string | null | undefined): BrandKind | null {
   if (!raw) return null;
   const match = BRAND_KINDS.find((k) => k.value === raw);
   return match ? match.value : null;
 }
 
-// ──────────────────────────────────────────────────────────────────
-// The fixed 3-page structure every girl gets
-// ──────────────────────────────────────────────────────────────────
-
 export const FIXED_PAGES = [
-  {
-    id: "home",
-    name: "Home",
-    emoji: "🏠",
-    description: "Your vision + mission. This is the face of your brand.",
-  },
-  {
-    id: "brandStory",
-    name: "Brand Story",
-    emoji: "📖",
-    description: "Why you started it. Who you are. What you stand for.",
-  },
-  {
-    id: "thirdPage",
-    name: "", // filled dynamically from thirdPageName(brandKind)
-    emoji: "✨",
-    description: "", // filled dynamically
-  },
+  { id: "home",       name: "Home",        emoji: "🏠", description: "Your vision + mission. This is the face of your brand." },
+  { id: "brandStory", name: "Brand Story", emoji: "📖", description: "Why you started it. Who you are. What you stand for." },
+  { id: "thirdPage",  name: "",            emoji: "✨", description: "" },
 ] as const;
 
 // ──────────────────────────────────────────────────────────────────
-// Wireframe block — placed in the canvas stack
+// Block + layout model
 // ──────────────────────────────────────────────────────────────────
 
-export type WireframeBlockType =
-  // Universal — appear on all pages / any brand kind
-  | "hero"
-  | "about"
-  | "image"
-  | "text"
-  | "cta"
-  | "testimonials"
-  | "contact"
-  | "footer"
-  // Product-specific
-  | "productGrid"
-  | "featuredProduct"
-  // Service-specific
-  | "servicesCards"
-  | "bookSession"
-  // App-specific
-  | "appConcept"
-  | "appDemo"
-  | "appFeatures"
-  // Community-specific
-  | "eventsList"
-  | "communityDescription"
-  | "joinCallout";
+/** Loose string — the PALETTE below is the source of truth for valid types. */
+export type WireframeBlockType = string;
+export type BlockSize = "full" | "small";
+export type BlockAlign = "left" | "center" | "right";
+export type PaletteGroup = "universal" | "product" | "service" | "app" | "community";
+
+/** Visual skeleton archetypes (how a component is drawn as a grey wireframe). */
+export type Archetype =
+  | "hero" | "text" | "image" | "button" | "chip" | "quote" | "contact"
+  | "footer" | "grid" | "feature" | "list" | "badges" | "pricing" | "mockup"
+  | "logo" | "bell" | "avatar" | "nav" | "search" | "calendar" | "downloads"
+  | "chatlink" | "tiles" | "card" | "stat";
 
 export type WireframeBlock = {
-  id: string; // client-generated
+  id: string;
   type: WireframeBlockType;
   props: { title?: string };
+  /** Only meaningful for size "small" — where it sits in its row. */
+  align?: BlockAlign;
 };
 
 export type SiteStructure = {
@@ -133,70 +75,151 @@ export type SiteStructure = {
   blocks: WireframeBlock[];
 };
 
-export const EMPTY_SITE_STRUCTURE: SiteStructure = {
-  brandKind: null,
-  blocks: [],
-};
-
-// ──────────────────────────────────────────────────────────────────
-// Palette — sections she can add to her wireframe
-// ──────────────────────────────────────────────────────────────────
+export const EMPTY_SITE_STRUCTURE: SiteStructure = { brandKind: null, blocks: [] };
 
 export type PaletteItem = {
   type: WireframeBlockType;
   label: string;
-  emoji: string;
   helper: string;
-  /** null = universal; otherwise only shows when that brandKind is active. */
-  brandKind: BrandKind | null;
+  group: PaletteGroup;
+  size: BlockSize;
+  archetype: Archetype;
+  /** core items show up front; non-core hide under "More". */
+  core: boolean;
   defaultTitle?: string;
+  defaultAlign?: BlockAlign;
 };
 
+// Shorthand builders to keep the catalog readable.
+const full = (
+  type: string, label: string, archetype: Archetype, group: PaletteGroup,
+  core: boolean, helper: string, defaultTitle?: string
+): PaletteItem => ({ type, label, helper, group, size: "full", archetype, core, defaultTitle });
+const small = (
+  type: string, label: string, archetype: Archetype, group: PaletteGroup,
+  core: boolean, helper: string, defaultAlign: BlockAlign = "center", defaultTitle?: string
+): PaletteItem => ({ type, label, helper, group, size: "small", archetype, core, defaultAlign, defaultTitle });
+
+// ──────────────────────────────────────────────────────────────────
+// THE CATALOG
+// ──────────────────────────────────────────────────────────────────
+
 export const PALETTE: PaletteItem[] = [
-  // ── Universal ──────────────────────────────────────────────────
-  { type: "hero",         label: "Hero banner",   emoji: "🌟", helper: "Big headline + tagline at the top of a page.",           brandKind: null, defaultTitle: "Welcome" },
-  { type: "about",        label: "About",         emoji: "📖", helper: "Who you are and why this brand exists.",                 brandKind: null, defaultTitle: "About us" },
-  { type: "image",        label: "Image",         emoji: "🖼️", helper: "Full-width photo or illustration.",                     brandKind: null },
-  { type: "text",         label: "Text block",    emoji: "📝", helper: "A paragraph — story, manifesto, mission.",               brandKind: null },
-  { type: "cta",          label: "CTA button",    emoji: "🔘", helper: "Call to action — 'Shop now', 'Join', 'Book', etc.",      brandKind: null, defaultTitle: "Get started" },
-  { type: "testimonials", label: "Testimonials",  emoji: "💬", helper: "Quotes or reviews from real people.",                   brandKind: null, defaultTitle: "What people say" },
-  { type: "contact",      label: "Contact",       emoji: "✉️", helper: "Email / DMs / location.",                              brandKind: null, defaultTitle: "Get in touch" },
-  { type: "footer",       label: "Footer",        emoji: "🦶", helper: "Links + credits at the very bottom.",                   brandKind: null },
+  // ── Universal — full sections ──
+  full("hero", "Hero", "hero", "universal", true, "Big headline + tagline at the top of a page.", "Welcome"),
+  full("about", "About / Story", "text", "universal", true, "Who you are and why this brand exists.", "About us"),
+  full("image", "Image", "image", "universal", true, "Full-width photo or illustration."),
+  full("text", "Text block", "text", "universal", false, "A paragraph — story, manifesto, mission."),
+  full("testimonials", "Testimonials", "quote", "universal", true, "Quotes or reviews from real people.", "What people say"),
+  full("gallery", "Photo gallery", "grid", "universal", false, "A wall of photos.", "Gallery"),
+  full("faq", "FAQ", "list", "universal", false, "Common questions with answers.", "Questions"),
+  full("contact", "Contact", "contact", "universal", false, "Email / DMs / location.", "Get in touch"),
+  full("footer", "Footer", "footer", "universal", true, "Links + credits at the very bottom."),
+  // ── Universal — small elements ──
+  small("logo", "Logo", "logo", "universal", true, "Your brand mark.", "left"),
+  small("nav", "Nav menu", "nav", "universal", false, "A few links at the top.", "center"),
+  small("search", "Search bar", "search", "universal", false, "A box to search.", "center"),
+  small("notification", "Notification / Cart", "bell", "universal", true, "Bell or cart icon, usually top-right.", "right"),
+  small("cta", "Button", "chip", "universal", true, "A tap-to-act button.", "center", "Get started"),
+  small("avatar", "Avatar / Profile", "avatar", "universal", false, "A profile picture.", "left"),
+  small("social", "Social icons", "nav", "universal", false, "Instagram / TikTok links.", "center"),
+  small("newsletter", "Newsletter", "search", "universal", false, "Email signup box.", "center", "Join the list"),
 
-  // ── Product ────────────────────────────────────────────────────
-  { type: "productGrid",     label: "Products grid",    emoji: "🛍️", helper: "Grid of products with name, example, price.",    brandKind: "product", defaultTitle: "Shop the collection" },
-  { type: "featuredProduct", label: "Featured product", emoji: "⭐", helper: "One product spotlighted big — the star of the shop.", brandKind: "product", defaultTitle: "Featured" },
+  // ── Product ──
+  full("productGrid", "Products grid", "grid", "product", true, "A wall of your products with photo + price.", "Shop the collection"),
+  full("featuredProduct", "Featured product", "feature", "product", true, "One product, spotlighted big.", "Featured"),
+  full("categoryTiles", "Category tiles", "tiles", "product", true, "Picture tiles that sort products into groups.", "Shop by category"),
+  small("productCard", "Product card", "card", "product", true, "One item: photo, name, price.", "center"),
+  small("priceBadge", "Price / Promo badge", "chip", "product", true, "A sale sticker like '20% off'.", "right", "20% off"),
+  small("valueBadges", "Value badges", "badges", "product", true, "A row like 'Handmade · Free shipping'.", "center"),
+  full("reviews", "Reviews & ratings", "quote", "product", false, "Star ratings from happy buyers.", "Reviews"),
+  full("collection", "Collection / Lookbook", "grid", "product", false, "A styled set of products.", "Lookbook"),
+  small("addToCart", "Add-to-cart button", "chip", "product", false, "Buy / add to bag button.", "center", "Add to cart"),
 
-  // ── Service ────────────────────────────────────────────────────
-  { type: "servicesCards", label: "Services list", emoji: "🧰", helper: "Cards listing each service type + description.",       brandKind: "service", defaultTitle: "What we offer" },
-  { type: "bookSession",   label: "Book / Contact", emoji: "📅", helper: "A booking form or link to schedule a session.",       brandKind: "service", defaultTitle: "Book your spot" },
+  // ── Service ──
+  full("servicesList", "Services list", "list", "service", true, "Cards for each service you offer.", "What we offer"),
+  full("booking", "Booking / Calendar", "calendar", "service", true, "Pick-a-time calendar to reserve a slot.", "Book a time"),
+  full("pricingTiers", "Pricing tiers", "pricing", "service", true, "Packages with what's included.", "Pricing"),
+  full("howItWorks", "How it works", "list", "service", true, "3–4 numbered steps.", "How it works"),
+  small("bookButton", "Book button", "chip", "service", true, "A 'Book a session' button.", "center", "Book now"),
+  small("trustBadges", "Trust badges", "badges", "service", true, "'Licensed · Top rated · Kid-safe'.", "center"),
+  full("beforeAfter", "Before & after", "feature", "service", false, "A split image showing results.", "Before & after"),
+  full("quoteForm", "Quote / Contact form", "contact", "service", false, "A form to request a quote.", "Get a quote"),
+  small("ratingChip", "Rating chip", "stat", "service", false, "'★★★★★ 5.0'.", "left"),
 
-  // ── App ────────────────────────────────────────────────────────
-  { type: "appConcept",  label: "App concept",  emoji: "💡", helper: "Explain what the app does and who it helps.",             brandKind: "app", defaultTitle: "What it does" },
-  { type: "appFeatures", label: "Key features", emoji: "✅", helper: "List the 3–4 most important things the app can do.",      brandKind: "app", defaultTitle: "Key features" },
-  { type: "appDemo",     label: "Demo section", emoji: "📲", helper: "Screenshots or a walkthrough of the app in action.",      brandKind: "app", defaultTitle: "See it in action" },
+  // ── App ──
+  full("featuresGrid", "Features grid", "grid", "app", true, "Boxes with icon + text for each feature.", "Features"),
+  full("screenshots", "Screenshots / Mockup", "mockup", "app", true, "Your app inside a phone frame.", "See it in action"),
+  full("appHowItWorks", "How it works", "list", "app", true, "Simple numbered steps.", "How it works"),
+  full("pricingPlans", "Pricing plans", "pricing", "app", true, "Free vs Paid cards.", "Plans"),
+  small("downloadButtons", "Download buttons", "downloads", "app", true, "App Store / Google Play badges.", "center"),
+  small("getStarted", "Get-started button", "chip", "app", true, "The main action button.", "center", "Get started free"),
+  full("demoVideo", "Demo video", "image", "app", false, "A short video of the app.", "Watch the demo"),
+  small("appRating", "Rating chip", "stat", "app", false, "'4.8 ★ on the App Store'.", "left"),
+  small("statsCounter", "Stats counter", "badges", "app", false, "'10k users · 4.8 stars'.", "center"),
 
-  // ── Community ──────────────────────────────────────────────────
-  { type: "communityDescription", label: "Community intro", emoji: "👥", helper: "What the community is, who it's for, the vibe.",  brandKind: "community", defaultTitle: "Who we are" },
-  { type: "eventsList",           label: "Events list",     emoji: "📆", helper: "Upcoming or recurring events / gatherings.",       brandKind: "community", defaultTitle: "What's happening" },
-  { type: "joinCallout",          label: "Join us",         emoji: "🤝", helper: "Invitation to join + where (Discord, WhatsApp…).", brandKind: "community", defaultTitle: "Be part of it" },
+  // ── Community ──
+  full("mission", "Mission / About", "text", "community", true, "Why your group exists.", "Our mission"),
+  full("eventsList", "Events list", "list", "community", true, "Upcoming meetups + dates.", "What's happening"),
+  full("photoGallery", "Photo gallery", "grid", "community", true, "Pictures from events.", "Moments"),
+  small("memberSpotlight", "Member spotlight", "card", "community", true, "One member, photo + fun fact.", "center"),
+  small("joinButton", "Join button", "chatlink", "community", true, "'Join the squad' button.", "center", "Join us"),
+  small("discordLink", "Discord / Chat", "chatlink", "community", true, "Link to your group chat.", "right", "Join the chat"),
+  full("feed", "Feed / News", "list", "community", false, "Latest posts and updates.", "Latest"),
+  full("membersDirectory", "Members directory", "grid", "community", false, "A grid of everyone.", "Our crew"),
+  small("communityStats", "Stats counter", "badges", "community", false, "'500 members · 30 events'.", "center"),
 ];
 
-/** All palette items available for a given brand kind (universal + that kind's). */
-export function availablePalette(brandKind: BrandKind | null): PaletteItem[] {
-  return PALETTE.filter(
-    (p) => p.brandKind === null || p.brandKind === brandKind
-  );
-}
+// ──────────────────────────────────────────────────────────────────
+// Lookups + grouping
+// ──────────────────────────────────────────────────────────────────
 
-/** Look up a palette item by block type (for rendering placed blocks). */
 export function paletteItemFor(type: WireframeBlockType): PaletteItem | null {
   return PALETTE.find((p) => p.type === type) ?? null;
 }
 
+export function sizeOf(type: WireframeBlockType): BlockSize {
+  return paletteItemFor(type)?.size ?? "full";
+}
+
+const GROUP_LABELS: Record<PaletteGroup, string> = {
+  universal: "Basics",
+  product: "🛍️ Product",
+  service: "🛠️ Service",
+  app: "📱 App",
+  community: "👥 Community",
+};
+
+export type PaletteGroupView = {
+  group: PaletteGroup;
+  label: string;
+  core: PaletteItem[];
+  more: PaletteItem[];
+};
+
+/**
+ * All groups, in order: Basics first, then the girl's own brand kind, then the
+ * rest. Each split into core (shown) + more (under an expander).
+ */
+export function groupedPalette(brandKind: BrandKind | null): PaletteGroupView[] {
+  const order: PaletteGroup[] = ["universal"];
+  if (brandKind) order.push(brandKind);
+  for (const k of ["product", "service", "app", "community"] as const) {
+    if (!order.includes(k)) order.push(k);
+  }
+  return order.map((group) => {
+    const items = PALETTE.filter((p) => p.group === group);
+    return {
+      group,
+      label: GROUP_LABELS[group],
+      core: items.filter((p) => p.core),
+      more: items.filter((p) => !p.core),
+    };
+  });
+}
+
 // ──────────────────────────────────────────────────────────────────
-// Starter stack — seeded when brand kind is first confirmed on Day 3.
-// Gives her a sensible default she can edit / remove / reorder.
+// Block factory + starter stack
 // ──────────────────────────────────────────────────────────────────
 
 function uid(): string {
@@ -205,38 +228,60 @@ function uid(): string {
 
 export function makeBlock(type: WireframeBlockType): WireframeBlock {
   const def = paletteItemFor(type);
-  return { id: uid(), type, props: { title: def?.defaultTitle ?? "" } };
+  const block: WireframeBlock = {
+    id: uid(),
+    type,
+    props: { title: def?.defaultTitle ?? "" },
+  };
+  if (def?.size === "small") block.align = def.defaultAlign ?? "center";
+  return block;
 }
 
 export function starterBlocks(brandKind: BrandKind): WireframeBlock[] {
-  // Home page foundation: hero + about + CTA
-  // Then the brand-kind-specific key section(s)
-  // Then contact + footer
-  const stacks: Record<BrandKind, WireframeBlockType[]> = {
-    product:   ["hero", "about", "productGrid",          "cta", "contact", "footer"],
-    service:   ["hero", "about", "servicesCards",        "cta", "contact", "footer"],
-    app:       ["hero", "appConcept", "appFeatures",     "cta", "contact", "footer"],
-    community: ["hero", "about", "communityDescription", "eventsList", "joinCallout", "footer"],
+  const byKind: Record<BrandKind, WireframeBlockType[]> = {
+    product:   ["logo", "notification", "hero", "productGrid", "valueBadges", "footer"],
+    service:   ["logo", "bookButton", "hero", "servicesList", "pricingTiers", "footer"],
+    app:       ["logo", "getStarted", "hero", "featuresGrid", "screenshots", "footer"],
+    community: ["logo", "joinButton", "hero", "mission", "eventsList", "footer"],
   };
-  const ordered: WireframeBlockType[] = stacks[brandKind];
-
-  const seen = new Set<WireframeBlockType>();
-  return ordered.filter((t) => {
-    if (seen.has(t)) return false;
-    seen.add(t);
-    return true;
-  }).map(makeBlock);
+  return byKind[brandKind].map(makeBlock);
 }
 
 // ──────────────────────────────────────────────────────────────────
-// Google Stitch prompt builder
-// Always generates a 3-page landing site.
+// Google Stitch prompt — describes the layout BY POSITION.
 // ──────────────────────────────────────────────────────────────────
 
-export function buildStitchPrompt(
-  ctx: PromptContext,
-  structure: SiteStructure
-): string {
+type Row =
+  | { kind: "full"; block: WireframeBlock }
+  | { kind: "smalls"; blocks: WireframeBlock[] };
+
+/** Group the flat block list into visual rows (consecutive smalls share a row). */
+export function toRows(blocks: WireframeBlock[]): Row[] {
+  const rows: Row[] = [];
+  let bucket: WireframeBlock[] = [];
+  const flush = () => {
+    if (bucket.length) { rows.push({ kind: "smalls", blocks: bucket }); bucket = []; }
+  };
+  for (const b of blocks) {
+    if (sizeOf(b.type) === "small") {
+      bucket.push(b);
+    } else {
+      flush();
+      rows.push({ kind: "full", block: b });
+    }
+  }
+  flush();
+  return rows;
+}
+
+function labelFor(b: WireframeBlock): string {
+  const def = paletteItemFor(b.type);
+  const label = def?.label ?? b.type;
+  const title = b.props.title?.trim();
+  return title ? `${label} ("${title}")` : label;
+}
+
+export function buildStitchPrompt(ctx: PromptContext, structure: SiteStructure): string {
   const brand = ctx.brand ?? {};
   const name = brand.name?.trim() || "(unnamed brand)";
   const tagline = brand.tagline?.trim() || "";
@@ -249,24 +294,29 @@ export function buildStitchPrompt(
   const kind = structure.brandKind ?? "product";
   const thirdPage = thirdPageName(structure.brandKind);
 
-  const thirdPageDescription = {
-    product:   `Products page — list each product with a name, a short example, and key details (price, size, what it does). Each product gets its own card. Add a "Shop / Order" CTA.`,
-    service:   `Services page — list the types of services offered. Each service gets a card with its name, a 1–2 sentence description, and a "Book" or "Learn more" button.`,
-    app:       `App Demo page — explain what the app does, who it's for, and why it matters. Show 3–4 key features. Add a demo section with placeholder screenshots of the app in action. Include a "Try it" or "Download" CTA.`,
-    community: `Events page — describe the community concept (who it's for, what the shared thing is). List 2–3 example event types (e.g. weekly meetup, monthly market, online session). Add a "Join us" callout with how to sign up.`,
-  }[kind];
+  const rows = toRows(structure.blocks);
+  const layoutLines = rows.length
+    ? rows
+        .map((row, i) => {
+          if (row.kind === "full") {
+            return `  ${i + 1}. ${labelFor(row.block)} — full width`;
+          }
+          const byAlign = (a: BlockAlign) =>
+            row.blocks
+              .filter((b) => (b.align ?? "center") === a)
+              .map(labelFor)
+              .join(", ");
+          const parts: string[] = [];
+          const l = byAlign("left"), c = byAlign("center"), r = byAlign("right");
+          if (l) parts.push(`left: ${l}`);
+          if (c) parts.push(`center: ${c}`);
+          if (r) parts.push(`right: ${r}`);
+          return `  ${i + 1}. ROW — ${parts.join(" · ") || "items"}`;
+        })
+        .join("\n")
+    : "  (no components placed yet)";
 
-  const blockLines = structure.blocks
-    .map((b, i) => {
-      const def = paletteItemFor(b.type);
-      const label = def?.label ?? b.type;
-      const title = b.props.title?.trim();
-      const titlePart = title ? ` — titled "${title}"` : "";
-      return `  ${i + 1}. ${label}${titlePart}: ${def?.helper ?? ""}`;
-    })
-    .join("\n");
-
-  return `Build a website for a brand in Google Stitch using these instructions:
+  return `Build a 3-page website for a brand in Google Stitch using these instructions:
 
 BRAND
 - Name: ${name}${tagline ? `\n- Tagline: ${tagline}` : ""}
@@ -284,38 +334,25 @@ COLOR PALETTE
 - Accent 2: ${colors.accent2 ?? "#000000"}
 Use these AS the actual brand colors everywhere. Don't substitute generic palettes.
 
-FORMAT
-Build a 3-page website with a top navigation bar showing these tabs:
-  1. Home
-  2. Brand Story
-  3. ${thirdPage}
+PAGES
+Build a 3-page site with a top nav: 1. Home  2. Brand Story  3. ${thirdPage}
 
-PAGE 1 — HOME
-The home page is the campaign/landing page. It introduces the vision and mission of the brand. It should feel like a statement — not a product catalog. Include the hero headline, a short brand purpose statement, and a clear call to action.
+HOME LAYOUT (top → bottom — place each piece EXACTLY where listed)
+${layoutLines}
 
-PAGE 2 — BRAND STORY
-This is the "About us" page. It tells the origin story: why the founder started this brand, what they believe, and what makes it different. Use the brand story above as the copy source.
-
-PAGE 3 — ${thirdPage.toUpperCase()}
-${thirdPageDescription}
-
-SECTIONS ON THE HOME PAGE (render these in this order, top to bottom):
-${blockLines || "  Hero → About → CTA → Footer (default if no blocks placed)"}
+Notes on the layout:
+- "ROW" lines hold small pieces that sit side by side. "left / center / right" is where each piece sits in that row (e.g. logo left, notification bell right).
+- "full width" pieces span the whole page and stack in order.
 
 VISUAL DIRECTION
-- Use the brand's tone and feeling words to drive every design decision.
-- Real-sounding placeholder copy in the brand's voice — no Lorem ipsum, no generic filler.
-- Imagery that matches a ${kind} brand (real or placeholder, not stock clichés).
-- Mobile-first. Looks great on a phone, scales cleanly to desktop.
-- Clean and uncluttered — white space matters as much as content.
+- Use the brand's tone + feeling words to drive every design choice.
+- Real-sounding placeholder copy in the brand's voice — no Lorem ipsum.
+- Imagery that matches a ${kind} brand. Mobile-first, clean, uncluttered.
 
 DO NOT
-- No Lorem ipsum or generic placeholder text
-- No colors from outside the palette above
-- No generic SaaS hero with floating screenshots (unless it's an app brand)
-- No multiple competing CTAs in one section
-- No fake reviews or invented contact info
+- No Lorem ipsum or generic filler. No colors outside the palette.
+- Don't move pieces out of the positions listed above.
 
 GOAL
-First-pass prototype I can take into Google Stitch and iterate on. Match the brand exactly, build all 3 pages with correct navigation, use the listed colors as the actual palette.`;
+A first-pass prototype I can iterate on in Stitch. Match the brand, build all 3 pages, follow the layout and positions exactly, use the listed colors.`;
 }

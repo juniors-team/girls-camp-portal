@@ -25,6 +25,7 @@ const wireframeBlockSchema = z.object({
       title: z.string().trim().max(60).optional(),
     })
     .default({}),
+  align: z.enum(["left", "center", "right"]).optional(),
 });
 
 const siteStructureSchema = z.object({
@@ -54,6 +55,7 @@ export async function saveSiteStructureAction(
       id: b.id,
       type: b.type as SiteStructure["blocks"][number]["type"],
       props: { title: b.props?.title ?? "" },
+      ...(b.align ? { align: b.align } : {}),
     })),
   };
   const json = structure as unknown as Prisma.InputJsonValue;
