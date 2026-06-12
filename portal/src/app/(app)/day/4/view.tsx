@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Celebration } from "@/components/celebration/Celebration";
+import { BrandMemory } from "@/components/brand-memory/BrandMemory";
 import { useRayda } from "@/components/rayda-context";
 import { fileToJpegDataUrl } from "@/lib/photo";
 import type { ColorPalette } from "@/lib/day-2-types";
@@ -90,7 +91,8 @@ export function Day4View({
   const urlValid = isValidSiteUrl(siteUrl);
 
   // ── Step flow ──
-  const [step, setStep] = useState<number>(isLocked ? 3 : 0);
+  const lastStep = DAY4_STEP_TITLES.length - 1;
+  const [step, setStep] = useState<number>(isLocked ? lastStep : 0);
   function goNext() {
     setError(null);
     setStep((s) => Math.min(DAY4_STEP_TITLES.length - 1, s + 1));
@@ -404,11 +406,36 @@ export function Day4View({
         </section>
       )}
 
-      {/* ── STEP 4 — publish + capture ── */}
+      {/* ── STEP 4 — while it builds: brand memory game ── */}
       {step === 3 && (
         <section className="d4-block">
           <header className="d4-block-head">
             <span className="d4-block-n">4</span>
+            <h2 className="d4-block-title">While it builds…</h2>
+          </header>
+          <div className="d4-block-body">
+            <p className="d4-helper">
+              Replit Agent is building your site right now — that takes a few
+              minutes. <strong>Leave it working</strong> in its tab. While you
+              wait, play with your brand: tap two cards, find the matching
+              pairs. When your site&apos;s ready, hit <strong>Next</strong>.
+            </p>
+            <BrandMemory
+              brandName={brandName}
+              logoUrl={logo2DUrl}
+              vibeUrl={vibeImageUrl}
+              colors={colors}
+              words={tone}
+            />
+          </div>
+        </section>
+      )}
+
+      {/* ── STEP 5 — publish + capture ── */}
+      {step === 4 && (
+        <section className="d4-block">
+          <header className="d4-block-head">
+            <span className="d4-block-n">5</span>
             <h2 className="d4-block-title">Publish your live link</h2>
           </header>
           <div className="d4-block-body">
@@ -507,7 +534,7 @@ export function Day4View({
       )}
 
       {/* ── Submit (last step) ── */}
-      {step === 3 && !isLocked && (
+      {step === 4 && !isLocked && (
         <div className="d4-continue">
           <button
             type="button"

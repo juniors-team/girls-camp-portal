@@ -8,7 +8,7 @@ import { getStageStatus } from "@/lib/stages";
 import { buildPromptContext } from "@/lib/prompt-builder/build-context";
 import { deriveBrandName, type ColorPalette } from "@/lib/day-2-types";
 
-export const metadata = { title: "Day 4 — Go Live · Girls Camp" };
+export const metadata = { title: "Day 4 — The Content · Girls Camp" };
 export const dynamic = "force-dynamic";
 
 function asObject(v: unknown): Record<string, unknown> | null {
@@ -82,7 +82,7 @@ export default async function Day4Page() {
           ← Back to Journey
         </Link>
         <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--pink-berry)]">
-          Stage 3 · Day 4 · Go Live
+          Stage 3 · Day 4 · The Content
         </p>
         <h1 className="mt-1 font-display text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-[var(--charcoal)]">
           Day 4 —{" "}

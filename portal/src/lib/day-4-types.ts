@@ -23,6 +23,7 @@ export const DAY4_STEP_TITLES = [
   "Grab your code",
   "Open Replit",
   "Paste + give it context",
+  "While it builds",
   "Publish your live link",
 ] as const;
 
