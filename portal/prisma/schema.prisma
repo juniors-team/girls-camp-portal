@@ -132,6 +132,9 @@ model Brand {
   siteObservations Json?   // { tappedFirst, gotStuck, surprise, observedAt } — Day 5
   oneFix          String?  // Day 5 — the one thing she'll change after observation
   worldDump       Json?    // { problem, audience, whyDifferent, extraDetail, ideaCount } — Day 1
+  adIdea          Json?    // { audience, feeling, message, action, decidedAt } — Day 6 (the ad's marketing concepts)
+  adPlan          String?  // Day 6 — raw ChatGPT plan paste (source of truth / parser fallback)
+  adStoryboard    Json?    // { keyframes: [{id,title,imagePrompt}], scenes: [{id,caption,motion}] } — Day 6 keyframe chain
 
   updatedAt       DateTime @updatedAt
 }

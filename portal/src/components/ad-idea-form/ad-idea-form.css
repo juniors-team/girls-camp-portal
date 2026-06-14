@@ -1,0 +1,144 @@
+/* AdIdeaForm — V3 soft style (mirrors d5-*). */
+
+.aif {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.aif-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aif-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--charcoal);
+}
+
+.aif-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--pink-coral), var(--pink-cherry));
+  color: white;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 2px 6px rgba(229, 74, 98, 0.28);
+}
+
+.aif-help {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 13.5px;
+  color: var(--brown);
+  line-height: 1.45;
+}
+
+.aif-input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1.5px solid rgba(229, 74, 98, 0.2);
+  border-radius: 14px;
+  background: white;
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--charcoal);
+  transition: border-color 0.15s ease;
+}
+.aif-input:focus {
+  outline: none;
+  border-color: var(--pink-cherry);
+}
+.aif-input:disabled {
+  background: var(--cream);
+  opacity: 0.85;
+}
+
+.aif-count {
+  align-self: flex-end;
+  font-family: var(--font-body);
+  font-size: 11px;
+  color: var(--brown);
+}
+
+.aif-optional {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--brown);
+}
+
+/* Optional written ad-idea box */
+.aif-concept-field {
+  padding: 14px;
+  border: 1.5px dashed rgba(229, 74, 98, 0.3);
+  border-radius: 16px;
+  background: linear-gradient(165deg, var(--cream) 0%, #fff 70%);
+}
+
+.aif-textarea {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1.5px solid rgba(229, 74, 98, 0.2);
+  border-radius: 14px;
+  background: white;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--charcoal);
+  resize: vertical;
+  transition: border-color 0.15s ease;
+}
+.aif-textarea:focus {
+  outline: none;
+  border-color: var(--pink-cherry);
+}
+.aif-textarea:disabled {
+  background: var(--cream);
+  opacity: 0.85;
+}
+
+/* Chip pickers */
+.aif-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.aif-chip {
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(229, 74, 98, 0.25);
+  background: white;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--charcoal);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.aif-chip:hover:not(:disabled) {
+  border-color: rgba(229, 74, 98, 0.5);
+}
+.aif-chip.is-active {
+  background: linear-gradient(180deg, rgba(229, 74, 98, 0.14), white);
+  border-color: var(--pink-cherry);
+  color: var(--pink-cherry);
+}
+.aif-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
