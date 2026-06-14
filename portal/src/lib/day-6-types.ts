@@ -345,9 +345,9 @@ export function buildAdPlanPrompt(
 
   const L: string[] = [];
   L.push(
-    `Help me plan a 15-second video ad for my brand. I'm a young founder${
+    `Help me plan a 15-second video ad. I'm a young founder${
       age ? ` (I'm ${age})` : ""
-    }. Keep everything simple and concrete — write it FOR me to use.`
+    } — keep it simple and concrete, written for me to use.`
   );
   L.push("");
   L.push("MY BRAND");
@@ -377,10 +377,8 @@ export function buildAdPlanPrompt(
   L.push("");
   L.push("HOW THE AD IS BUILT");
   L.push(
-    `The ad is made of PICTURES and SCENES. There are ${n} pictures and ${scenes} scenes. ` +
-      `Each scene is the movement from one picture to the next. The LAST picture of a scene ` +
-      `is the FIRST picture of the next scene — so the pictures form one connected chain and ` +
-      `the ad flows with no cuts.`
+    `The ad = ${n} pictures + ${scenes} scenes. Each scene is the movement between two pictures, ` +
+      `and the last picture of a scene is the first of the next — one connected chain, no cuts.`
   );
   L.push("");
   L.push("GIVE IT BACK IN EXACTLY THIS FORMAT (one line each, keep the | bars):");
@@ -397,11 +395,11 @@ export function buildAdPlanPrompt(
   }
   L.push("");
   L.push("RULES");
-  L.push(`- Every picture uses my brand colors. No text inside the pictures (I add words later).`);
-  L.push(`- Each picture must look like it continues from the one before it.`);
+  L.push(`- Brand colors in every picture; no text inside them (I add words later).`);
+  L.push(`- Each picture continues from the one before.`);
   L.push(`- Keep the feeling "${idea.feeling.trim()}" the whole way through.`);
-  L.push(`- Captions are 8 words or fewer. The last caption should be my action: "${idea.action.trim()}".`);
-  L.push(`- Use my real brand details above — don't invent new ones.`);
+  L.push(`- Captions 8 words or fewer; the last is my action: "${idea.action.trim()}".`);
+  L.push(`- Use my real details above; don't invent new ones.`);
 
   return L.join("\n");
 }

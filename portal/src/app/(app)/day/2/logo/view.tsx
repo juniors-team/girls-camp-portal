@@ -101,7 +101,7 @@ LOGO STRUCTURE
 ${imageLine ? `- ${imageLine}\n` : ""}${textLine ? `- ${textLine}\n` : ""}- Typography style: ${cfg.fontStyle}
 
 STYLE
-Clean, modern, premium-cute. Suitable for the brand of an 8–13 year old founder. Single iconic mark — high contrast, simple shapes, recognizable at small sizes. Flat vector style — crisp shapes, solid color fills, NO gradients, NO drop shadows, NO photorealism, NO clutter.
+Clean, modern, premium-cute — for a young founder's brand. Single iconic mark: high contrast, simple shapes, readable small. Flat vector — solid fills, NO gradients, shadows, photorealism, or clutter.
 
 MOOD
 The brand feels ${feelings.join(", ")}.
@@ -112,13 +112,13 @@ COLOR PALETTE
 Use the primary color most prominently.
 
 COMPOSITION
-Square format. Logo centered on a clean white or transparent background with generous padding (roughly 20% breathing room on all sides). High contrast between logo and background.
+Square. Centered on a clean white/transparent background, ~20% padding. High contrast with the background.
 
 DO NOT INCLUDE
-No background scenery. No decorative borders or frames. No extra text beyond the logo itself. No mockups (don't show the logo on a shirt or a sign — just the logo). No photorealistic rendering.
+No scenery, borders, frames, extra text, mockups, or photorealism — just the logo.
 
 GOAL
-Produce a single iconic, scalable, FLAT logo mark that captures the brand's feeling and reads clearly at any size. This is the brand's actual logo — it'll live on her brand kit, social posts, business cards.`;
+A single iconic, flat, scalable logo that captures the brand's feeling and reads at any size. This is the real logo.`;
 }
 
 /**
@@ -144,39 +144,31 @@ function build3DRenderPrompt({
   return `Generate an image with these instructions:
 
 SUBJECT
-Take the logo image I'm uploading (the 2D logo for a brand called "${brandName}") and re-render it as a SIMPLE, SOLID 3D object made entirely of plain white material — designed to be easily 3D-printable. Same overall silhouette and recognizable shapes as my uploaded logo, but simplified into a chunky, sculptable form.
+Take the logo image I'm uploading (the 2D logo for "${brandName}") and re-render it as a SIMPLE, SOLID 3D object in plain white material, designed to 3D-print easily. Keep my logo's silhouette, but simplify it into a chunky, sculptable form.
 
 MATERIAL — PURE WHITE ONLY
-- Entirely plain matte white, like an unpainted 3D-printed model or white plaster sculpture
-- NO colors, NO gradients, NO patterns, NO surface decoration of any kind
-- Smooth, slightly soft surface finish — like sanded PLA or clean ceramic
-- Single uniform material across the whole object
+- Plain matte white, like unpainted PLA or white plaster. One uniform material.
+- NO colors, gradients, patterns, or surface decoration.
 
-FORM — DESIGNED FOR EASY 3D PRINTING
-- Simple, chunky, low-detail geometry — think a child-friendly toy or a desk paperweight
-- Thick, rounded edges everywhere — no sharp corners, no knife-edge details
-- No thin pieces, no spindly arms, no fragile overhangs (anything thin would snap when printed)
-- No floating or disconnected parts — everything fused into one continuous solid mass
-- Flat or gently rounded bottom so it sits stable on a table
-- Simplify any fine details from the 2D logo into bigger chunky shapes — keep the silhouette, lose the tiny details
-- If the logo has text or letters, render them as chunky raised 3D letters fused to the body, thick enough to print
+FORM — FOR EASY 3D PRINTING
+- Simple, chunky, low-detail — like a child-friendly toy or paperweight.
+- Thick rounded edges; no sharp corners, thin pieces, spindly arms, or fragile overhangs.
+- One continuous solid mass — no floating/disconnected parts. Flat-ish bottom so it stands.
+- Simplify fine details into bigger shapes; render any letters as chunky raised 3D letters.
 
 MOOD
-The brand feels ${feelings.join(", ")}. Let that vibe come through in the proportions and gesture of the form — but keep the geometry simple.
+The brand feels ${feelings.join(", ")} — let that show in the proportions, but keep the geometry simple.
 
-COMPOSITION — CRITICAL FOR MESHY CONVERSION
-- Square format
-- Single subject, perfectly centered, photographed FRONT-ON (not isometric, not three-quarter, not from above)
-- Pure white or very light neutral grey background — solid, no texture, no gradient
-- Generous padding around the object (roughly 25% breathing room on all sides)
-- Soft, even studio lighting from the front so the white form reads clearly — gentle shading on curves, no harsh shadows, no rim lights, no dramatic spotlights
-- The object should be the ONLY thing in the frame
+COMPOSITION — CRITICAL FOR MESHY
+- Square. Single subject, centered, photographed FRONT-ON (not isometric or angled).
+- Solid pure-white or light-grey background — no texture or gradient. ~25% padding.
+- Soft, even front lighting; gentle shading, no harsh shadows or spotlights. Object only.
 
 DO NOT INCLUDE
-No colors of any kind (the object must be pure white). No painted details, no decals, no text patterns on the surface. No background scenery, no environment, no surface or ground beneath the object (a tight contact shadow directly under the object is fine). No mockups, no props, no decorative elements. No multiple instances. No bokeh, no lens flares, no watermarks. No thin/fragile geometry.
+No color, painted details, decals, or surface text. No scenery, ground, mockups, props, extra copies, bokeh, flares, or watermarks. No thin/fragile geometry.
 
 GOAL
-Output a clean, simple, all-white 3D form that reads as a printable sculpture of my uploaded logo — easy for Meshy.ai to convert into a 3D model and easy for a 3D printer to make in one piece. Simple solid geometry, pure white material, even front-on lighting, neutral background — those four things matter more than anything else.`;
+A clean, all-white 3D form that reads as a printable sculpture of my logo. Simple solid geometry, pure white, even front-on light, neutral background — those four matter most.`;
 }
 
 /**
