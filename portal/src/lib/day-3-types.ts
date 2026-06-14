@@ -316,7 +316,7 @@ export function buildStitchPrompt(ctx: PromptContext, structure: SiteStructure):
         .join("\n")
     : "  (no components placed yet)";
 
-  return `Build a 3-page website for a brand in Google Stitch using these instructions:
+  return `Build a 3-page website in Google Stitch from these instructions:
 
 BRAND
 - Name: ${name}${tagline ? `\n- Tagline: ${tagline}` : ""}
@@ -340,19 +340,17 @@ Build a 3-page site with a top nav: 1. Home  2. Brand Story  3. ${thirdPage}
 HOME LAYOUT (top → bottom — place each piece EXACTLY where listed)
 ${layoutLines}
 
-Notes on the layout:
-- "ROW" lines hold small pieces that sit side by side. "left / center / right" is where each piece sits in that row (e.g. logo left, notification bell right).
-- "full width" pieces span the whole page and stack in order.
+Notes: "ROW" lines hold pieces side by side (left/center/right = where each sits). "full width" pieces span the page and stack in order.
 
 VISUAL DIRECTION
-- Use the brand's tone + feeling words to drive every design choice.
-- Real-sounding placeholder copy in the brand's voice — no Lorem ipsum.
-- Imagery that matches a ${kind} brand. Mobile-first, clean, uncluttered.
+- Let the brand's tone + feeling words drive every choice.
+- Real copy in the brand's voice — no Lorem ipsum.
+- Imagery for a ${kind} brand. Mobile-first, clean, uncluttered.
 
 DO NOT
 - No Lorem ipsum or generic filler. No colors outside the palette.
 - Don't move pieces out of the positions listed above.
 
 GOAL
-A first-pass prototype I can iterate on in Stitch. Match the brand, build all 3 pages, follow the layout and positions exactly, use the listed colors.`;
+A first-pass prototype: all 3 pages, exact layout and positions, listed colors only.`;
 }

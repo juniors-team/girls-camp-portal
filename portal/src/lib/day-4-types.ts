@@ -65,7 +65,7 @@ export function buildReplitContext(
 
   const lines: string[] = [];
   lines.push(
-    `Hi! I'm building the website for my brand. After this message I'll paste my exported design code. Please keep my design and styling, and turn it into a real, working website I can publish — don't redesign it.`
+    `Hi! I'm building my brand's website. I'll paste my exported design code next — turn it into a real, working website I can publish. Keep my design and styling; don't redesign it.`
   );
   lines.push("");
   lines.push(`Brand name: ${name}`);
@@ -75,7 +75,7 @@ export function buildReplitContext(
   lines.push(`My pages: Home, Brand Story, ${thirdPage}`);
   lines.push("");
   lines.push(
-    `Make it run as a multi-page site, keep my colors and layout, and give me a link I can share. Here is my code:`
+    `Make it a multi-page site, keep my colors and layout, and give me a shareable link. Here's my code:`
   );
 
   return lines.join("\n");

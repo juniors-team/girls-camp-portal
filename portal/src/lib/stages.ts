@@ -48,7 +48,8 @@ export type StageColor =
   | "yellow"
   | "sky"
   | "coral"
-  | "mint";
+  | "mint"
+  | "lavender";
 
 export const STAGE_COLORS: Record<number, StageColor> = {
   0: "cream-deep",
@@ -57,7 +58,7 @@ export const STAGE_COLORS: Record<number, StageColor> = {
   3: "sky",
   4: "coral",
   5: "mint",
-  6: "coral",
+  6: "lavender", // Demo finale — soft lavender, distinct from Stage 4's coral
 };
 
 /**
@@ -199,6 +200,7 @@ export function stageColorVar(stage: number): string {
     sky: "var(--sky)",
     coral: "var(--coral)",
     mint: "var(--mint)",
+    lavender: "var(--lavender)",
   };
   return tokenMap[STAGE_COLORS[stage] ?? "cream-deep"];
 }

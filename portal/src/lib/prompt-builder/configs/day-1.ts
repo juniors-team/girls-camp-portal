@@ -55,27 +55,20 @@ function buildDay1Prompt(
     .filter(Boolean)
     .join("\n");
 
-  return `I'm ${ageLine} founder-in-training at a 9-day camp in Kuwait building my first brand. Today is Day 1 — I'm finding my brand idea.
+  return `I'm ${ageLine} building my first brand at a kids' camp in Kuwait. Day 1: finding my idea.
 
-Here's me:
-• A problem I want to solve: ${problem}
-• Who it's affecting: ${audience}${optionalLines ? "\n" + optionalLines : ""}
+• Problem I want to solve: ${problem}
+• Who it's for: ${audience}${optionalLines ? "\n" + optionalLines : ""}
 
 Be my brainstorm partner — back and forth, not a vending machine.
 
-Step 1: Give me ${count} short brand ideas (one sentence each). Each idea must:
-- Solve the problem above
-- Be SPECIFIC (not "an app for kids" — say WHAT the app does and WHO uses it)
-- Be makeable by an 8-13yo at a camp (no rocket science, no money required)
+Step 1: Give me ${count} brand ideas, one sentence each. Each must solve the problem, be SPECIFIC (say WHAT it does and WHO it's for), and be makeable by an 8–13 year old at camp (no money, no rocket science).
 
-Step 2: WAIT for me to pick one, or to tell you "make them better."
+Step 2: Wait for me to pick one (or say "make them better").
 
-Step 3: After I pick one, expand it into:
-- A clear TARGET AUDIENCE (who, age, where they hang out)
-- A 2-sentence BRAND STORY (the why behind it)
-- 3 starter content ideas (posts, ads, jokes — whatever fits the brand)
+Step 3: Once I pick, expand it into: a TARGET AUDIENCE (who, age, where they hang out), a 2-sentence BRAND STORY (the why), and 3 starter content ideas.
 
-If anything I said is unclear, ask me a clarifying question BEFORE generating ideas.`;
+If anything's unclear, ask me one question first.`;
 }
 
 export const day1Config: PromptBuilderConfig = {

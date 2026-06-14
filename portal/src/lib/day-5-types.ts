@@ -139,9 +139,9 @@ export function buildPitchHelperPrompt(ctx: PromptContext): string {
 
   const lines: string[] = [];
   lines.push(
-    `Help me write a 90-second pitch for my brand. I'm a young founder${
+    `Help me write a 90-second pitch I'll say OUT LOUD to a room. I'm a young founder${
       age ? ` (I'm ${age})` : ""
-    } and I'll be saying this OUT LOUD to a room.`
+    }.`
   );
   lines.push("");
   lines.push("MY BRAND");
@@ -155,20 +155,19 @@ export function buildPitchHelperPrompt(ctx: PromptContext): string {
   lines.push("");
   lines.push("WHAT I NEED");
   lines.push(
-    "Give me my pitch as exactly 5 SHORT BULLETS — not a script, not paragraphs. Each bullet is one line I can remember, then say in my own words. The 5 bullets, in order:"
+    "Exactly 5 SHORT bullets I can remember and say in my own words — not a script. In order:"
   );
-  lines.push("1. The hook — one line that makes people lean in");
+  lines.push("1. Hook — makes people lean in");
   lines.push("2. What it is — what my brand makes or does");
   lines.push("3. Who it's for — my one person");
   lines.push("4. Why it matters — what makes mine different");
-  lines.push("5. The ask — what I want them to do next");
+  lines.push("5. The ask — what they should do next");
   lines.push("");
-  lines.push("Then give me ONE tagline — 6 words or fewer.");
+  lines.push("Then ONE tagline — 6 words or fewer.");
   lines.push("");
   lines.push("RULES");
-  lines.push("- Bullets, never a script. Short. Sound like a real kid, not a brochure.");
-  lines.push("- No fancy business words I wouldn't say out loud.");
-  lines.push("- Use my brand's real details above — don't make up new ones.");
+  lines.push("- Short bullets, never a script. Sound like a real kid, not a brochure.");
+  lines.push("- Use my real details above; don't invent new ones.");
 
   return lines.join("\n");
 }

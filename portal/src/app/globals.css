@@ -47,6 +47,8 @@
   --color-mint-deep: #4ac86b;
   --color-yellow: #fced9a;         /* cream-yellow */
   --color-yellow-deep: #d9b633;
+  --color-lavender: #c9b6ff;       /* soft lavender — Stage 6 (Demo finale) */
+  --color-lavender-deep: #7c5cd6;
 }
 
 :root {
@@ -80,6 +82,8 @@
   --mint-deep: #4ac86b;
   --yellow: #fced9a;
   --yellow-deep: #d9b633;
+  --lavender: #c9b6ff;
+  --lavender-deep: #7c5cd6;
   --white: #ffffff;
 
   /* === Soft bubble shadows (new) ===

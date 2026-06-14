@@ -499,7 +499,7 @@ function buildVibePrompt({
   return `Generate an image with these instructions:
 
 SUBJECT
-${subjectLine} Show an abstract visual representation of what this brand FEELS like — not the product itself, the VIBE.
+${subjectLine} Show what this brand FEELS like — the vibe, not the product.
 
 BRAND CONTEXT
 ${desc}
@@ -507,22 +507,22 @@ Made for: ${audPhrase}.
 Where they hang out: ${audience.spendsTimeAt}.
 
 MOOD
-The brand feels ${feelings.join(", ")}. The energy is ${tone.join(", ")}.
+Feels ${feelings.join(", ")}. Energy is ${tone.join(", ")}.
 
-COLOR PALETTE (use these prominently as the dominant colors)
+COLOR PALETTE (use these as the dominant colors)
 - Main: ${colors.main}
 - Accent: ${colors.accent1}
 - Accent: ${colors.accent2}
 
 STYLE
-Editorial magazine cover. Warm and premium-cute. Soft, intentional composition. Risograph or watercolor textures welcome. Modern, not retro-kitsch.
+Editorial magazine cover, warm and premium-cute. Soft composition; risograph/watercolor textures welcome. Modern, not retro.
 
 COMPOSITION
-Square format. One centered focal element with breathing room around it. Soft natural light. Slight grain for a tactile, hand-made feeling.
+Square. One centered focal element with breathing room. Soft light, slight grain.
 
 DO NOT INCLUDE
-No text. No words. No letters. No numbers. No logos. No captions. No watermarks. No signatures. No brand names rendered visually.
+No text, words, letters, numbers, logos, captions, or watermarks.
 
 GOAL
-Generate the FEELING of the brand, not a literal product shot.`;
+The FEELING of the brand, not a literal product shot.`;
 }

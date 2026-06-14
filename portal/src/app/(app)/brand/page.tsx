@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { InlineEdit } from "./InlineEdit";
 import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
+import { ArtifactGallery } from "@/components/artifact-gallery/ArtifactGallery";
+import { buildDisplayGroups } from "@/lib/artifact-display";
 
 export const metadata = { title: "Your brand kit — Girls Camp" };
 export const dynamic = "force-dynamic";
@@ -44,24 +46,49 @@ export default async function BrandPage() {
   const brand = girl.brand;
   const feelings = asStringArray(brand?.feelingWords);
   const colors = asObject<BrandColors>(brand?.brandColors);
+  const tone = asStringArray(brand?.tone);
   const voiceUses = asStringArray(brand?.brandVoiceUses);
   const voiceNever = asStringArray(brand?.brandVoiceNever);
   const pitch = asStringArray(brand?.pitchBullets);
+  // The official link is locked on Day 5; before that, fall back to the
+  // Day 4 draft so her live site is always reachable here.
+  const siteLink = brand?.siteUrl ?? brand?.siteUrlDraft ?? null;
 
   const artifacts = await prisma.artifact.findMany({
     where: { girlId: girl.id },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ day: "asc" }, { createdAt: "asc" }],
   });
+  const artifactGroups = buildDisplayGroups(artifacts);
+
+  // Her logo, once she's made one (Day 2), replaces the initials avatar.
+  const logoUrl =
+    artifacts.find((a) => a.type === "logo-2d")?.url ??
+    artifacts.find((a) => a.type === "logo-3d-render")?.url ??
+    null;
+
+  // Feature the ad video up top next to the brand identity. The rest of the
+  // videos (if any) stay in the gallery below.
+  const adVideo =
+    artifactGroups.videos.find((v) => v.type === "ad-video") ??
+    artifactGroups.videos[0] ??
+    null;
+  const galleryGroups = {
+    ...artifactGroups,
+    videos: artifactGroups.videos.filter((v) => v.id !== adVideo?.id),
+  };
 
   return (
-    <div className="relative space-y-6">
+    <div className="relative">
       <StickerDeco variant="journey" />
-      <header className="relative z-10">
+      {/* Everything sits above the decorative stickers (z-10) so the
+          shapes peek from behind, never over the words. */}
+      <div className="relative z-10 space-y-4">
+      <header>
         <Link
-          href="/dashboard"
+          href="/journey"
           className="text-xs font-semibold text-[var(--brown)] hover:text-[var(--charcoal)] underline underline-offset-4"
         >
-          ← Back to welcome
+          ← Back to journey
         </Link>
         <h2 className="mt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--pink-berry)]">
           Your brand kit · so far
@@ -76,19 +103,32 @@ export default async function BrandPage() {
         </p>
       </header>
 
+      {/* Top row — brand + vibe + pitch stacked (left) · portrait ad video (right) */}
+      <div className={adVideo ? "grid lg:grid-cols-[1fr_300px] gap-4 items-start" : ""}>
+      {/* Left column — brand identity, the vibe, the pitch — stacked */}
+      <div className="flex flex-col gap-4">
       {/* Poster top — brand name + tagline + initials avatar */}
-      <section className="bg-[var(--pink-soft)] border border-[rgba(229,74,98,0.18)] rounded-[22px] p-6 sm:p-8 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)] flex items-center gap-5 sm:gap-7">
+      <section className="bg-[var(--pink-soft)] border border-[rgba(229,74,98,0.18)] rounded-[20px] p-5 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)] flex items-center gap-4">
         <div
           aria-hidden
-          className="size-[96px] sm:size-[112px] shrink-0 rounded-2xl bg-[var(--cream)] border border-[rgba(229,74,98,0.18)] flex items-center justify-center font-display italic text-[40px] sm:text-[48px] text-[var(--pink-deep)]"
+          className="size-[64px] sm:size-[80px] shrink-0 overflow-hidden rounded-2xl bg-[var(--cream)] border border-[rgba(229,74,98,0.18)] flex items-center justify-center font-display italic text-[28px] sm:text-[34px] text-[var(--pink-deep)]"
         >
-          {initials(brand?.name)}
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoUrl}
+              alt="Your logo"
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            initials(brand?.name)
+          )}
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--pink-deep)]">
             Your brand
           </p>
-          <h1 className="mt-1 font-display text-3xl sm:text-5xl font-medium leading-tight text-[var(--charcoal)] break-words">
+          <h1 className="mt-1 font-display text-2xl sm:text-4xl font-medium leading-tight text-[var(--charcoal)] break-words">
             <InlineEdit
               field="name"
               initial={brand?.name ?? ""}
@@ -112,27 +152,64 @@ export default async function BrandPage() {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <PosterCard title="The vibe" unlockDay={brand?.description || feelings.length ? null : 1}>
-          {brand?.description ? (
-            <p className="text-sm text-[var(--charcoal)] leading-relaxed">
-              {brand.description}
-            </p>
-          ) : null}
-          {feelings.length > 0 ? (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {feelings.map((f) => (
-                <span
-                  key={f}
-                  className="inline-flex items-center bg-[var(--yellow)] border border-[rgba(229,74,98,0.18)] rounded-[100px] px-2.5 py-0.5 text-xs font-semibold text-[var(--charcoal)]"
-                >
-                  {f}
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </PosterCard>
+      {/* The vibe — stacked under the brand */}
+      <PosterCard
+        title="The vibe"
+        unlockDay={brand?.description || feelings.length ? null : 1}
+      >
+        {brand?.description ? (
+          <p className="text-sm text-[var(--charcoal)] leading-relaxed">
+            {brand.description}
+          </p>
+        ) : null}
+        {feelings.length > 0 ? (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {feelings.map((f) => (
+              <span
+                key={f}
+                className="inline-flex items-center bg-[var(--yellow)] border border-[rgba(229,74,98,0.18)] rounded-[100px] px-2.5 py-0.5 text-xs font-semibold text-[var(--charcoal)]"
+              >
+                {f}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </PosterCard>
 
+      {/* The pitch — sits under the vibe to fill the column */}
+      <PosterCard title="The pitch" unlockDay={pitch.length ? null : 8}>
+        {pitch.length > 0 ? (
+          <ol className="space-y-1 text-sm text-[var(--charcoal)] list-decimal list-inside">
+            {pitch.map((p, i) => (
+              <li key={i}>{p}</li>
+            ))}
+          </ol>
+        ) : null}
+      </PosterCard>
+      </div>{/* close left column */}
+
+      {adVideo && (
+        <section className="bg-white border border-[rgba(229,74,98,0.18)] rounded-[20px] p-3 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)] flex flex-col">
+          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--brown)] px-1">
+            Your ad
+          </p>
+          <video
+            src={adVideo.url}
+            controls
+            playsInline
+            className="mt-2 w-full aspect-[9/16] rounded-2xl bg-[var(--charcoal)] border border-[rgba(229,74,98,0.12)] object-contain"
+          />
+          <p className="mt-2 px-1 font-display text-[15px] text-[var(--charcoal)] leading-tight">
+            {adVideo.caption}
+            <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--pink-berry)]">
+              Day {adVideo.day}
+            </span>
+          </p>
+        </section>
+      )}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <PosterCard title="Colors" unlockDay={colors ? null : 2}>
           {colors ? (
             <div className="flex gap-3">
@@ -158,8 +235,25 @@ export default async function BrandPage() {
 
         <PosterCard
           title="Voice"
-          unlockDay={voiceUses.length || voiceNever.length ? null : 2}
+          unlockDay={tone.length || voiceUses.length || voiceNever.length ? null : 2}
         >
+          {tone.length > 0 && (
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--pink-deep)]">
+                How it sounds
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {tone.map((t) => (
+                  <span
+                    key={t}
+                    className="inline-flex items-center bg-[var(--mint)] border border-[rgba(229,74,98,0.18)] rounded-[100px] px-2.5 py-0.5 text-xs font-semibold text-[var(--charcoal)]"
+                  >
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           {voiceUses.length > 0 && (
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--mint-deep)]">
@@ -186,85 +280,46 @@ export default async function BrandPage() {
           )}
         </PosterCard>
 
-        <PosterCard title="The pitch" unlockDay={pitch.length ? null : 8}>
-          {pitch.length > 0 ? (
-            <ol className="space-y-1 text-sm text-[var(--charcoal)] list-decimal list-inside">
-              {pitch.map((p, i) => (
-                <li key={i}>{p}</li>
-              ))}
-            </ol>
-          ) : null}
-        </PosterCard>
       </div>
 
       {/* Site */}
-      {(brand?.siteUrl || brand?.siteFormat) && (
+      {(siteLink || brand?.siteFormat) && (
         <section className="bg-[var(--sky)] border border-[rgba(229,74,98,0.18)] rounded-[22px] p-5 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]">
           <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--charcoal)]">
             Site
           </p>
-          {brand.siteFormat && (
+          {brand?.siteFormat && (
             <p className="mt-1 text-xs text-[var(--charcoal)]/70 capitalize">
               {brand.siteFormat}
             </p>
           )}
-          {brand.siteUrl && (
+          {siteLink ? (
             <a
-              href={brand.siteUrl}
+              href={siteLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-1 inline-block font-display text-xl underline underline-offset-4 text-[var(--charcoal)]"
+              className="mt-1 inline-block text-sm font-semibold underline underline-offset-4 text-[var(--pink-cherry)] break-all"
             >
-              {brand.siteUrl} ↗
+              {siteLink} ↗
             </a>
+          ) : (
+            <p className="mt-1 text-xs text-[var(--charcoal)]/50 italic" style={{ fontFamily: "var(--font-hand)" }}>
+              Your live link locks in on Day 5.
+            </p>
           )}
         </section>
       )}
 
-      {/* Artifacts */}
+      {/* Artifacts — everything she made, shown as media */}
       <section>
         <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--brown)]">
-          Artifacts ({artifacts.length})
+          Everything you made ({artifacts.length})
         </p>
-        {artifacts.length === 0 ? (
-          <p
-            className="mt-1.5 text-sm text-[var(--charcoal)]/50 italic"
-            style={{ fontFamily: "var(--font-hand)" }}
-          >
-            Things you make — logo, storyboard, ad — show up here.
-          </p>
-        ) : (
-          <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {artifacts.map((a) => (
-              <div
-                key={a.id}
-                className="bg-white border border-[rgba(229,74,98,0.18)] rounded-2xl p-3 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]"
-              >
-                <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--charcoal)]/60">
-                  Day {a.day} · {a.type}
-                </p>
-                {a.url.startsWith("data:image") || a.url.match(/\.(png|jpe?g|webp|gif)$/i) ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={a.url}
-                    alt={`${a.type} artifact`}
-                    className="mt-2 w-full aspect-square object-cover rounded-xl border border-[rgba(229,74,98,0.18)]"
-                  />
-                ) : (
-                  <a
-                    href={a.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2 inline-block text-xs underline underline-offset-4"
-                  >
-                    Open ↗
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+        <div className="mt-3">
+          <ArtifactGallery groups={galleryGroups} />
+        </div>
       </section>
+      </div>
     </div>
   );
 }
@@ -273,13 +328,15 @@ function PosterCard({
   title,
   unlockDay,
   children,
+  className = "",
 }: {
   title: string;
   unlockDay: number | null;
   children?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="bg-white border border-[rgba(229,74,98,0.18)] rounded-[22px] p-5 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)]">
+    <section className={`bg-white border border-[rgba(229,74,98,0.18)] rounded-[22px] p-5 shadow-[0_8px_20px_-4px_rgba(229,74,98,0.22),0_2px_6px_rgba(229,74,98,0.10)] ${className}`}>
       <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--brown)]">
         {title}
       </p>
