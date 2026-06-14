@@ -103,7 +103,15 @@ BRIEF = the "what and why." BUILD = the "how." TIMELINE = the "when." RAYDA_VOIC
 ## Core design principles
 
 - Users are girls 8–13. Visual vibe is **modern Gen-Alpha aesthetic** — editorial structure + playful color + premium-cute. Never babyish, never generic-SaaS.
-- **Visual direction v2 (May 14):** saturated layered color blocks (cream + coral + pink + sky blue + mint + yellow), chunky cards with 2px charcoal borders and offset shadows (`box-shadow: 4px 4px 0 var(--charcoal)`), Fraunces serif for headings (with italic accents), Inter for body. Reference inspo: Rayo / Fika / Candles / Monsters-Art-Studio (Pinterest mood). NOT the muted Anthropic-style minimalism — go louder, more layered, more sticker energy. See `content/DESIGN.md` for full tokens and `mockup-v2.html` at project root for the visual reference (open in browser).
+- **Visual direction v2 (May 14):** saturated layered color blocks (cream + coral + pink + sky blue + mint + yellow), Fraunces serif for headings (with italic accents), Inter for body. Reference inspo: Rayo / Fika / Candles / Monsters-Art-Studio (Pinterest mood). NOT the muted Anthropic-style minimalism — go louder, more layered, more sticker energy. See `content/DESIGN.md` for full tokens.
+- **⭐ UI STYLE RULE — V3 "soft" (LOCKED, supersedes v2's chunky borders). Every new page/component MUST match the existing day pages (`day3.css` / `day5.css`). This is a hard rule for Girls Camp:**
+  - **Soft borders only:** `1.5px solid rgba(229, 74, 98, 0.12–0.18)` (pink-cherry, low opacity). **NEVER** `2px solid var(--charcoal)` or any heavy/black border.
+  - **Soft shadows only:** `var(--shadow-bubble)` / `var(--shadow-bubble-sm)`. **NEVER** hard offset shadows like `4px 4px 0 var(--charcoal)`.
+  - **Rounded:** card radius 18–22px, inner elements 12–14px, chips/pills 999px. No tight 0.5rem corners.
+  - **Block header:** a 28px gradient circle number badge (`linear-gradient(180deg, var(--pink-coral), var(--pink-cherry))`, white text) + a Fraunces title in `var(--charcoal)`. **NEVER** a solid color header bar with white text.
+  - **Backgrounds:** white or `var(--cream)` / soft cream→white gradients. Dividers: `1.5px dashed rgba(229, 74, 98, 0.18)`.
+  - **Inputs:** soft pink border, focus = `border-color: var(--pink-cherry)` (no offset shadow). Selected chips = soft pink/mint gradient fill, not a flat saturated block.
+  - Net: **soft, rounded, pink, premium-cute — never bulky, never hard-edged.** When styling anything new, open `day5.css` and mirror its tokens.
 - **Rayda** is one named character across all 9 days. Warm older-sister voice (18-22 yrs to a 10-yr-old). Reference `content/RAYDA_VOICE.md` before writing any bot copy.
 - **Manual paste AI flow** — portal builds the perfect prompt, girl pastes into Gemini/Pollinations/Higgsfield, uploads result back.
 - **Reusable Prompt Builder pattern** powers Days 1, 2, 4, 6, 7. Build once, configure per day.
