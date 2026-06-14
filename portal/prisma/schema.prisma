@@ -122,8 +122,9 @@ model Brand {
   extraPrintChoice String? // "sticker" | "card" | "bookmark" | "pin" | "poster" | "tote" — Day 2
   brandVoiceUses  Json?    // string[] — Day 4
   brandVoiceNever Json?    // string[] — Day 4
-  pitchBullets    Json?    // string[5] — Day 8
-  tagline         String?  // Day 8
+  pitchBullets    Json?    // string[5] — Day 5 (the pitch, first pass)
+  tagline         String?  // Day 5
+  demoChecklist   Json?    // string[] of checked prep-item keys — Day 8 (demo-day readiness)
   siteUrl         String?  // Day 5 (final, official URL)
   siteUrlDraft    String?  // Day 4 (first publish, may differ from final)
   siteFormat      String?  // "landing" | "multipage" | "app" | "social" — Day 3
