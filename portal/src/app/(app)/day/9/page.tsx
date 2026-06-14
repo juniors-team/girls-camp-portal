@@ -47,12 +47,12 @@ export default async function Day9Page() {
         >
           ← Back to Journey
         </Link>
-        <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--lavender-deep)]">
+        <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--pink-berry)]">
           Stage 6 · Day 9 · Demo
         </p>
         <h1 className="mt-1 font-display text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-[var(--charcoal)]">
           Day 9 —{" "}
-          <span className="italic text-[var(--lavender-deep)]">launch day</span>
+          <span className="italic text-[var(--pink-cherry)]">launch day</span>
         </h1>
       </div>
 
