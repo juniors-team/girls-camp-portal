@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { createSession, destroySession } from "@/lib/session";
 import { redirect } from "next/navigation";
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { SQUAD_DISPLAY_AR } from "@/lib/types";
 import { getActivePeriod, getPeriodStatus } from "@/lib/periods";
@@ -135,6 +136,82 @@ export async function loginAdmin(
     role: admin.role,
   });
   redirect("/admin");
+}
+
+export type ResetResult = { error: string } | { ok: true; message: string };
+
+const adminResetSchema = z
+  .object({
+    email: z.string().email().transform((s) => s.trim().toLowerCase()),
+    recoveryCode: z.string().min(1),
+    newPassword: z.string().min(8, "New password must be at least 8 characters."),
+    confirmPassword: z.string().min(1),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    message: "New password and confirmation don't match.",
+    path: ["confirmPassword"],
+  });
+
+// Constant-time string compare so a wrong recovery code can't be guessed by
+// timing the response.
+function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ab.length !== bb.length) return false;
+  return timingSafeEqual(ab, bb);
+}
+
+/**
+ * Self-service admin password reset for a locked-out admin. Identity is proven
+ * with a secret ADMIN_RECOVERY_CODE kept in the server env (.env) — there is no
+ * email step. On a correct code we bcrypt-hash the new password and overwrite
+ * Admin.passwordHash.
+ *
+ * Errors are intentionally generic (no "wrong code" vs "no such email") to
+ * avoid leaking which part failed.
+ */
+export async function resetAdminPasswordWithCode(
+  _prev: ResetResult | null,
+  formData: FormData
+): Promise<ResetResult> {
+  const configuredCode = process.env.ADMIN_RECOVERY_CODE;
+  if (!configuredCode || configuredCode.trim().length < 8) {
+    return {
+      error:
+        "Password reset isn't configured. Set ADMIN_RECOVERY_CODE (8+ chars) in the server .env.",
+    };
+  }
+
+  const parsed = adminResetSchema.safeParse({
+    email: formData.get("email"),
+    recoveryCode: formData.get("recoveryCode"),
+    newPassword: formData.get("newPassword"),
+    confirmPassword: formData.get("confirmPassword"),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
+  }
+
+  const codeOk = safeEqual(parsed.data.recoveryCode, configuredCode);
+  const admin = await prisma.admin.findUnique({
+    where: { email: parsed.data.email },
+  });
+
+  // Generic failure for both a wrong code and an unknown email.
+  if (!codeOk || !admin) {
+    return { error: "Email or recovery code is incorrect." };
+  }
+
+  const newHash = await bcrypt.hash(parsed.data.newPassword, 10);
+  await prisma.admin.update({
+    where: { id: admin.id },
+    data: { passwordHash: newHash },
+  });
+
+  return {
+    ok: true,
+    message: "Password reset. You can now sign in with your new password.",
+  };
 }
 
 export async function logout() {

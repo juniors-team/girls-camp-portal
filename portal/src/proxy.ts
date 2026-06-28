@@ -7,9 +7,13 @@ const secret = new TextEncoder().encode(
 const COOKIE_NAME = "gcp-session";
 
 // Public paths — never gated
-const PUBLIC_PATHS = ["/", "/login", "/admin/login", "/_next", "/favicon.ico", "/api/health"];
+const PUBLIC_PATHS = ["/", "/login", "/admin/login", "/admin/forgot", "/_next", "/favicon.ico", "/api/health"];
+
+// Static assets in /public are inherently public — serve them without a session.
+const STATIC_FILE = /\.(png|jpe?g|svg|gif|webp|avif|ico|css|js|mjs|woff2?|ttf|map|txt|webmanifest)$/i;
 
 function isPublic(path: string) {
+  if (STATIC_FILE.test(path)) return true;
   return PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/"));
 }
 

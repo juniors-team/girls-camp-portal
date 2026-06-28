@@ -54,6 +54,15 @@ export default function AdminLogin() {
           >
             {pending ? "Signing in..." : "Sign in"}
           </button>
+
+          <p className="text-right">
+            <a
+              href="/admin/forgot"
+              className="text-xs text-stone-500 underline hover:text-stone-800"
+            >
+              Forgot password?
+            </a>
+          </p>
         </form>
 
         <p className="text-xs text-stone-400 mt-6 text-center">

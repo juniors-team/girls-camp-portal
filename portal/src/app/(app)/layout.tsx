@@ -41,11 +41,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-dvh flex flex-col">
       <CursorSparkles />
-      {/* Soft pink-bubblegum header — no heavy coral bar, no chunky charcoal border */}
+      {/* Soft white→cream header so the pink logo reads clearly */}
       <header
         style={{
           background:
-            "linear-gradient(180deg, var(--pink-bubblegum) 0%, var(--pink-cotton) 100%)",
+            "linear-gradient(180deg, #ffffff 0%, var(--cream) 100%)",
           borderBottom: "1.5px solid rgba(229, 74, 98, 0.18)",
         }}
       >
