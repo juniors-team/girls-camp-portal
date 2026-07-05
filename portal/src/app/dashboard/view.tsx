@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
 import { CursorSparkles } from "@/components/cursor-sparkles/CursorSparkles";
+import { FounderPhotoEditor } from "./founder-photo-editor";
 
 type Props = {
   founderName: string;
@@ -123,24 +124,11 @@ export function DashboardView({
                 aria-hidden
                 className="absolute -bottom-2 -left-3 size-[228px] sm:size-[260px] rounded-full bg-[var(--pink-hot)] border border-[rgba(229,74,98,0.18)]"
               />
-              {/* The photo itself */}
-              <div className="relative size-[228px] sm:size-[260px] rounded-full bg-[var(--cream)] border border-[rgba(229,74,98,0.18)] overflow-hidden flex items-center justify-center">
-                {photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={photoUrl}
-                    alt={`${founderName} — founder photo`}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span
-                    className="text-[var(--brown)] text-base px-4 text-center"
-                    style={{ fontFamily: "var(--font-hand)" }}
-                  >
-                    Your founder photo
-                  </span>
-                )}
-              </div>
+              {/* The photo itself — with a Change photo affordance */}
+              <FounderPhotoEditor
+                founderName={founderName}
+                initialPhotoUrl={photoUrl}
+              />
 
               {/* Handwritten name tag */}
               <span

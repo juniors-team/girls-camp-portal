@@ -63,6 +63,106 @@ export async function renameGirlAction(
   return { ok: true, message: "Name updated." };
 }
 
+const movePayloadSchema = z.object({
+  girlId: z.string().min(1),
+  targetSquadId: z.string().min(1),
+});
+
+export type MoveGirlResult = { error: string } | { ok: true; message: string };
+
+/**
+ * Move a girl to a different squad within her own period. She gets a fresh
+ * slot in the target squad (next open position + a matching memberCode), and
+ * her old slot is removed if no other girl (any period) still holds it. Her
+ * displayId — the thing she logs in with — never changes; only her squad and
+ * printed slot code do.
+ *
+ * The target squad must already be part of her period (have a PeriodSquad row).
+ */
+export async function moveGirlToSquadAction(
+  _prev: MoveGirlResult | null,
+  formData: FormData
+): Promise<MoveGirlResult> {
+  const session = await getSession();
+  if (!session || session.userType !== "admin") {
+    return { error: "Not authorized." };
+  }
+
+  let parsed: z.infer<typeof movePayloadSchema>;
+  try {
+    parsed = movePayloadSchema.parse({
+      girlId: formData.get("girlId"),
+      targetSquadId: formData.get("targetSquadId"),
+    });
+  } catch {
+    return { error: "Pick a squad to move her to." };
+  }
+
+  const girl = await prisma.girl.findUnique({
+    where: { id: parsed.girlId },
+    include: { slot: { include: { squad: true } } },
+  });
+  if (!girl) return { error: "Girl not found." };
+
+  if (girl.slot.squadId === parsed.targetSquadId) {
+    return { error: "She's already in that squad." };
+  }
+
+  // Target squad must be part of her period.
+  const targetPeriodSquad = await prisma.periodSquad.findUnique({
+    where: {
+      periodId_squadId: {
+        periodId: girl.periodId,
+        squadId: parsed.targetSquadId,
+      },
+    },
+    include: { squad: true },
+  });
+  if (!targetPeriodSquad) {
+    return { error: "That squad isn't part of this period." };
+  }
+
+  const oldSlotId = girl.slotId;
+  const targetSquad = targetPeriodSquad.squad;
+
+  await prisma.$transaction(async (tx) => {
+    const lastSlot = await tx.slot.findFirst({
+      where: { squadId: targetSquad.id },
+      orderBy: { position: "desc" },
+      select: { position: true },
+    });
+    const nextPosition = (lastSlot?.position ?? 0) + 1;
+    const memberCode = `${targetSquad.name.toUpperCase()}-${String(
+      nextPosition
+    ).padStart(2, "0")}`;
+
+    const newSlot = await tx.slot.create({
+      data: {
+        squadId: targetSquad.id,
+        position: nextPosition,
+        memberCode,
+      },
+    });
+
+    await tx.girl.update({
+      where: { id: girl.id },
+      data: { slotId: newSlot.id },
+    });
+
+    // Drop the old slot only if no other girl (any period) still holds it.
+    const remaining = await tx.girl.count({ where: { slotId: oldSlotId } });
+    if (remaining === 0) {
+      await tx.slot.delete({ where: { id: oldSlotId } });
+    }
+  });
+
+  revalidatePath(`/admin/girls/${girl.id}`);
+  return {
+    ok: true,
+    message: `Moved to ${targetSquad.name}.`,
+  };
+}
+
 /**
  * Permanently delete a girl and everything that hangs off her: brand,
  * artifacts, day progress, prompt history. If her slot has no other girls
