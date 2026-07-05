@@ -6,6 +6,7 @@ import { LogoutButton } from "@/components/logout-button";
 import { getPeriodStatus, PERIOD_STATUS_LABEL } from "@/lib/periods";
 import { getDayTitle } from "@/components/day-nav";
 import { STAGE_NAMES } from "@/lib/stages";
+import { GirlAdminControls } from "./girl-admin-controls";
 
 export const metadata = { title: "Girl detail — Girls Camp Admin" };
 
@@ -182,6 +183,14 @@ export default async function GirlDetailPage({
             </dl>
           </div>
         </section>
+
+        {/* Manage — edit name / delete */}
+        <GirlAdminControls
+          girlId={girl.id}
+          firstName={girl.firstName}
+          lastName={girl.lastName}
+          fullName={`${girl.firstName}${girl.lastName ? ` ${girl.lastName}` : ""}`}
+        />
 
         {/* Brand */}
         <section className="bg-white rounded-lg border border-stone-200 p-6">

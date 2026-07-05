@@ -1,0 +1,125 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { pathFromPublicUrl, deletePhoto } from "@/lib/supabase";
+
+const renamePayloadSchema = z.object({
+  girlId: z.string().min(1),
+  firstName: z.string().trim().min(1, "First name is required.").max(60),
+  // Empty last name is allowed — stored as null.
+  lastName: z
+    .string()
+    .trim()
+    .max(60)
+    .transform((v) => (v.length === 0 ? null : v))
+    .nullable(),
+});
+
+export type RenameGirlResult = { error: string } | { ok: true; message: string };
+
+/**
+ * Update a girl's first/last name. Identity only — slot, squad, period,
+ * displayId and all her work are untouched.
+ */
+export async function renameGirlAction(
+  _prev: RenameGirlResult | null,
+  formData: FormData
+): Promise<RenameGirlResult> {
+  const session = await getSession();
+  if (!session || session.userType !== "admin") {
+    return { error: "Not authorized." };
+  }
+
+  let parsed: z.infer<typeof renamePayloadSchema>;
+  try {
+    parsed = renamePayloadSchema.parse({
+      girlId: formData.get("girlId"),
+      firstName: formData.get("firstName"),
+      lastName: formData.get("lastName") ?? "",
+    });
+  } catch (e) {
+    if (e instanceof z.ZodError) {
+      return { error: e.issues[0]?.message ?? "Invalid name." };
+    }
+    return { error: "Invalid form data." };
+  }
+
+  const girl = await prisma.girl.findUnique({
+    where: { id: parsed.girlId },
+    select: { id: true },
+  });
+  if (!girl) return { error: "Girl not found." };
+
+  await prisma.girl.update({
+    where: { id: parsed.girlId },
+    data: { firstName: parsed.firstName, lastName: parsed.lastName },
+  });
+
+  revalidatePath(`/admin/girls/${parsed.girlId}`);
+  return { ok: true, message: "Name updated." };
+}
+
+/**
+ * Permanently delete a girl and everything that hangs off her: brand,
+ * artifacts, day progress, prompt history. If her slot has no other girls
+ * across any period, the (now empty) slot is removed too so its memberCode
+ * frees up. Best-effort cleanup of her founder photo + artifact photos from
+ * Supabase Storage.
+ *
+ * Redirects back to her period's roster on success.
+ */
+export async function deleteGirlAction(formData: FormData): Promise<void> {
+  const session = await getSession();
+  if (!session || session.userType !== "admin") {
+    redirect("/admin/login");
+  }
+
+  const girlId = formData.get("girlId");
+  if (typeof girlId !== "string" || girlId.length === 0) {
+    redirect("/admin");
+  }
+
+  const girl = await prisma.girl.findUnique({
+    where: { id: girlId as string },
+    select: {
+      id: true,
+      slotId: true,
+      periodId: true,
+      photoUrl: true,
+      artifacts: { select: { url: true } },
+    },
+  });
+  if (!girl) redirect("/admin");
+
+  // Collect Supabase-hosted photo paths to clean up after the DB delete.
+  const photoUrls = [
+    girl.photoUrl,
+    ...girl.artifacts.map((a) => a.url),
+  ].filter((u): u is string => typeof u === "string" && u.length > 0);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.promptHistory.deleteMany({ where: { girlId: girl.id } });
+    await tx.dayProgress.deleteMany({ where: { girlId: girl.id } });
+    await tx.artifact.deleteMany({ where: { girlId: girl.id } });
+    await tx.brand.deleteMany({ where: { girlId: girl.id } });
+    await tx.girl.delete({ where: { id: girl.id } });
+
+    // Drop the slot only if no other girl (any period) still holds it.
+    const remaining = await tx.girl.count({ where: { slotId: girl.slotId } });
+    if (remaining === 0) {
+      await tx.slot.delete({ where: { id: girl.slotId } });
+    }
+  });
+
+  // Best-effort storage cleanup — never block the redirect on it.
+  for (const url of photoUrls) {
+    const path = pathFromPublicUrl(url.split("?")[0]);
+    if (path) await deletePhoto(path);
+  }
+
+  redirect(`/admin/periods/${girl.periodId}/girls`);
+}
