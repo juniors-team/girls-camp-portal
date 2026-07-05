@@ -6,18 +6,9 @@ import { LogoutButton } from "@/components/logout-button";
 import { getPeriodStatus, PERIOD_STATUS_LABEL } from "@/lib/periods";
 import { getDayTitle } from "@/components/day-nav";
 import { STAGE_NAMES } from "@/lib/stages";
+import { GirlAdminControls } from "./girl-admin-controls";
 
 export const metadata = { title: "Girl detail — Girls Camp Admin" };
-
-const DAY_LABEL: Record<string, string> = {
-  SUN: "Sun",
-  MON: "Mon",
-  TUE: "Tue",
-  WED: "Wed",
-  THU: "Thu",
-  FRI: "Fri",
-  SAT: "Sat",
-};
 
 function formatDate(d: Date | null | undefined): string {
   if (!d) return "—";
@@ -66,6 +57,17 @@ export default async function GirlDetailPage({
       },
     },
   });
+
+  // All squads in this period — the set she can be moved between.
+  const periodSquads = await prisma.periodSquad.findMany({
+    where: { periodId: girl.periodId },
+    include: { squad: true },
+    orderBy: { squad: { name: "asc" } },
+  });
+  const squadOptions = periodSquads.map((ps) => ({
+    id: ps.squad.id,
+    name: ps.squad.name,
+  }));
 
   const periodStatus = getPeriodStatus(girl.period);
 
@@ -182,6 +184,17 @@ export default async function GirlDetailPage({
             </dl>
           </div>
         </section>
+
+        {/* Manage — edit name / delete */}
+        <GirlAdminControls
+          girlId={girl.id}
+          firstName={girl.firstName}
+          lastName={girl.lastName}
+          fullName={`${girl.firstName}${girl.lastName ? ` ${girl.lastName}` : ""}`}
+          currentSquadId={girl.slot.squadId}
+          currentSquadName={girl.slot.squad.name}
+          squadOptions={squadOptions}
+        />
 
         {/* Brand */}
         <section className="bg-white rounded-lg border border-stone-200 p-6">
