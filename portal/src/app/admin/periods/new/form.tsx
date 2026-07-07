@@ -33,8 +33,30 @@ const DAY_LABELS: Record<(typeof DAY_CODES)[number], string> = {
   SAT: "Sat",
 };
 
-type Squad = (typeof PALETTE)[number];
+// A squad name is either one of the preset palette names or a custom one the
+// admin types. Login uses the squad name as a keyword, so it must be letters
+// (Latin or Arabic), spaces, or hyphens — matches the login validation.
+type Squad = string;
 type SquadConfig = { roster: string; leadName: string };
+
+const SQUAD_NAME_RE = /^[a-zA-Z؀-ۿ][a-zA-Z؀-ۿ\s-]*$/;
+
+function validateSquadName(
+  raw: string,
+  taken: Iterable<string>
+): { ok: true; name: string } | { ok: false; error: string } {
+  const name = raw.trim();
+  if (name.length < 2) return { ok: false, error: "At least 2 letters." };
+  if (name.length > 40) return { ok: false, error: "Keep it under 40 characters." };
+  if (!SQUAD_NAME_RE.test(name))
+    return { ok: false, error: "Letters, spaces, and hyphens only." };
+  const lower = name.toLowerCase();
+  for (const t of taken) {
+    if (t.toLowerCase() === lower)
+      return { ok: false, error: `"${name}" is already added.` };
+  }
+  return { ok: true, name };
+}
 
 export function NewPeriodForm() {
   const [state, formAction, pending] = useActionState<
@@ -59,6 +81,26 @@ export function NewPeriodForm() {
   const [squadConfigs, setSquadConfigs] = useState<
     Partial<Record<Squad, SquadConfig>>
   >({});
+  // Custom squad name entry
+  const [customName, setCustomName] = useState("");
+  const [customError, setCustomError] = useState<string | null>(null);
+
+  function addCustomSquad() {
+    const result = validateSquadName(customName, selectedSquads);
+    if (!result.ok) {
+      setCustomError(result.error);
+      return;
+    }
+    setSelectedSquads((prev) => new Set(prev).add(result.name));
+    setCustomName("");
+    setCustomError(null);
+  }
+
+  // Selected squads that aren't in the preset palette — rendered as their own
+  // removable chips so custom names stay visible.
+  const customSelected = Array.from(selectedSquads).filter(
+    (s) => !PALETTE.includes(s as (typeof PALETTE)[number])
+  );
 
   function toggleDay(code: (typeof DAY_CODES)[number]) {
     const next = new Set(activeDays);
@@ -243,7 +285,7 @@ export function NewPeriodForm() {
             2. Squads
           </h2>
           <p className="mt-0.5 text-sm text-[var(--brown)]">
-            Pick the squad names for this period. Up to 15 girls per squad.
+            Pick preset squad names or add your own. Up to 15 girls per squad.
           </p>
         </div>
 
@@ -266,6 +308,57 @@ export function NewPeriodForm() {
               </button>
             );
           })}
+          {customSelected.map((s) => (
+            <button
+              type="button"
+              key={s}
+              onClick={() => toggleSquad(s)}
+              className="rounded-[100px] border-2 border-[var(--charcoal)] px-4 py-2 text-sm font-semibold bg-[var(--coral)] text-white shadow-[2px_2px_0_var(--charcoal)] transition-all"
+            >
+              {s} <span aria-hidden className="ml-1 opacity-80">×</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Custom squad name */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-[0.1em] text-[var(--brown)] mb-1">
+            Add a custom squad
+          </label>
+          <div className="flex flex-wrap items-start gap-2">
+            <input
+              type="text"
+              value={customName}
+              onChange={(e) => {
+                setCustomName(e.target.value);
+                if (customError) setCustomError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustomSquad();
+                }
+              }}
+              placeholder="e.g. Yasmin"
+              maxLength={40}
+              className="flex-1 min-w-[12rem] border-2 border-[var(--charcoal)] rounded-lg px-3 py-2 text-base bg-[var(--cream)]"
+            />
+            <button
+              type="button"
+              onClick={addCustomSquad}
+              className="rounded-[100px] border-2 border-[var(--charcoal)] bg-[var(--charcoal)] text-white px-4 py-2 text-sm font-semibold shadow-[2px_2px_0_var(--coral)] hover:opacity-90 transition"
+            >
+              + Add squad
+            </button>
+          </div>
+          {customError ? (
+            <p className="mt-1 text-xs text-[var(--coral-dark)]">{customError}</p>
+          ) : (
+            <p className="mt-1 text-xs text-[var(--brown)]">
+              Girls type this name to log in — letters, spaces, and hyphens only.
+              Give each concurrent period distinct squad names.
+            </p>
+          )}
         </div>
       </section>
 

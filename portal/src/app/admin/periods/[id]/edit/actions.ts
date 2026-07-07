@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { checkPeriodOverlap } from "@/lib/periods";
 import { isValidPhotoDataUrl } from "@/lib/photo";
 import {
   uploadPhotoFromDataUrl,
@@ -95,18 +94,7 @@ export async function updatePeriodAction(
     return { error: "Start time must be before end time." };
   }
 
-  // Block overlap with other periods (excluding self)
-  const overlap = await checkPeriodOverlap(
-    prisma,
-    new Date(`${parsed.startDate}T00:00:00Z`),
-    new Date(`${parsed.endDate}T00:00:00Z`),
-    parsed.periodId
-  );
-  if (overlap.overlaps) {
-    return {
-      error: `Dates overlap with "${overlap.conflictingName}". Pick a range that doesn't collide.`,
-    };
-  }
+  // Overlapping periods are allowed — concurrent cohorts are supported.
 
   await prisma.$transaction(async (tx) => {
     // Update the period itself (no isActive — status is date-derived)

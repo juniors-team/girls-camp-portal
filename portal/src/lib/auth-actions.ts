@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { SQUAD_DISPLAY_AR } from "@/lib/types";
-import { getActivePeriod, getPeriodStatus } from "@/lib/periods";
+import { getActivePeriods, getPeriodStatus } from "@/lib/periods";
 
 const squadSubmitSchema = z.object({
   squadName: z
@@ -59,15 +59,17 @@ export async function submitSquadName(
   });
   if (!match) return { error: "Squad not found. Check the spelling." };
 
-  const activePeriod = await getActivePeriod(prisma);
-  if (!activePeriod) {
+  // Multiple periods can run concurrently. A squad name is unique to one of
+  // them, so we check the squad against EVERY active period.
+  const activePeriods = await getActivePeriods(prisma);
+  if (activePeriods.length === 0) {
     return { error: "No camp is running today. Check back when camp starts." };
   }
 
   const girlCount = await prisma.girl.count({
     where: {
       slot: { squadId: match.id },
-      periodId: activePeriod.id,
+      periodId: { in: activePeriods.map((p) => p.id) },
     },
   });
   if (girlCount === 0) {

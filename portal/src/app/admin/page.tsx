@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
 import {
-  getActivePeriod,
+  getActivePeriods,
   getPeriodStatus,
   PERIOD_STATUS_LABEL,
   type PeriodStatus,
@@ -45,9 +45,9 @@ export default async function AdminDashboard() {
   const session = await getSession();
   if (!session || session.userType !== "admin") redirect("/admin/login");
 
-  const [activePeriod, allPeriods, girlCount, slotCount, squadCount, completedCount] =
+  const [activePeriods, allPeriods, girlCount, slotCount, squadCount, completedCount] =
     await Promise.all([
-      getActivePeriod(prisma),
+      getActivePeriods(prisma),
       prisma.campPeriod.findMany({
         orderBy: { startDate: "desc" },
         include: {
@@ -69,8 +69,8 @@ export default async function AdminDashboard() {
               Girls Camp — Admin
             </h1>
             <p className="text-xs text-stone-500">
-              {activePeriod
-                ? `Active today: ${activePeriod.name}`
+              {activePeriods.length > 0
+                ? `Active today: ${activePeriods.map((p) => p.name).join(" · ")}`
                 : "No period is running today."}
             </p>
           </div>
@@ -95,16 +95,17 @@ export default async function AdminDashboard() {
           <Stat label="Days completed" value={completedCount} />
         </section>
 
-        {/* Active period detail */}
-        {activePeriod ? (
-          <section className="bg-white rounded-lg border border-stone-200 p-6">
+        {/* Active period detail — one card per concurrent live period */}
+        {activePeriods.length > 0 ? (
+          activePeriods.map((ap) => (
+          <section key={ap.id} className="bg-white rounded-lg border border-stone-200 p-6">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700">
                   Active period
                 </p>
                 <h2 className="font-display text-2xl font-semibold mt-1">
-                  {activePeriod.name}
+                  {ap.name}
                 </h2>
               </div>
               <span
@@ -122,7 +123,7 @@ export default async function AdminDashboard() {
                   Dates
                 </dt>
                 <dd className="mt-0.5 font-medium">
-                  {formatDate(activePeriod.startDate)} → {formatDate(activePeriod.endDate)}
+                  {formatDate(ap.startDate)} → {formatDate(ap.endDate)}
                 </dd>
               </div>
               <div>
@@ -130,7 +131,7 @@ export default async function AdminDashboard() {
                   Active days
                 </dt>
                 <dd className="mt-0.5 font-medium">
-                  {formatActiveDays(activePeriod.activeDays)}
+                  {formatActiveDays(ap.activeDays)}
                 </dd>
               </div>
               <div>
@@ -138,7 +139,7 @@ export default async function AdminDashboard() {
                   Daily window
                 </dt>
                 <dd className="mt-0.5 font-medium">
-                  {activePeriod.startTime} – {activePeriod.endTime}
+                  {ap.startTime} – {ap.endTime}
                 </dd>
               </div>
               <div>
@@ -146,17 +147,26 @@ export default async function AdminDashboard() {
                   Created
                 </dt>
                 <dd className="mt-0.5 font-medium">
-                  {formatDate(activePeriod.createdAt)}
+                  {formatDate(ap.createdAt)}
                 </dd>
               </div>
             </dl>
-            <Link
-              href={`/admin/periods/${activePeriod.id}/edit`}
-              className="inline-block mt-4 text-xs font-semibold text-stone-700 underline underline-offset-2 hover:text-stone-900"
-            >
-              Edit active period →
-            </Link>
+            <div className="mt-4 flex items-center gap-4">
+              <Link
+                href={`/admin/periods/${ap.id}/edit`}
+                className="text-xs font-semibold text-stone-700 underline underline-offset-2 hover:text-stone-900"
+              >
+                Edit period →
+              </Link>
+              <Link
+                href={`/admin/periods/${ap.id}/girls`}
+                className="text-xs font-semibold text-stone-700 underline underline-offset-2 hover:text-stone-900"
+              >
+                Browse girls →
+              </Link>
+            </div>
           </section>
+          ))
         ) : (
           <section className="bg-amber-50 border border-amber-300 rounded-lg p-6">
             <h2 className="font-display text-lg font-semibold text-amber-900">
@@ -233,23 +243,6 @@ export default async function AdminDashboard() {
             </ul>
           )}
         </section>
-
-        {/* Quick link to per-girl admin view */}
-        {activePeriod ? (
-          <section className="bg-white rounded-lg border border-stone-200 p-6">
-            <h2 className="font-display text-lg font-semibold">Girl directory</h2>
-            <p className="mt-1 text-sm text-stone-600">
-              Open a girl&apos;s record to see her brand, artifacts, day
-              progress, and prompts.
-            </p>
-            <Link
-              href={`/admin/periods/${activePeriod.id}/girls`}
-              className="inline-block mt-3 text-sm font-semibold text-stone-900 underline underline-offset-2"
-            >
-              Browse girls in this period →
-            </Link>
-          </section>
-        ) : null}
 
         {/* Build status — kept as reference */}
         <section className="bg-white rounded-lg border border-stone-200 p-6">

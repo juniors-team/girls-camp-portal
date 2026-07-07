@@ -223,3 +223,75 @@ export async function deleteGirlAction(formData: FormData): Promise<void> {
 
   redirect(`/admin/periods/${girl.periodId}/girls`);
 }
+
+/**
+ * Permanently delete several girls at once from the period roster. Same
+ * cascade + slot/photo cleanup as {@link deleteGirlAction}, applied to each
+ * selected girl. Redirects back to the period roster the request came from.
+ */
+export async function deleteGirlsBulkAction(formData: FormData): Promise<void> {
+  const session = await getSession();
+  if (!session || session.userType !== "admin") {
+    redirect("/admin/login");
+  }
+
+  const periodId = formData.get("periodId");
+  const rawIds = formData.get("girlIds");
+  const backTo =
+    typeof periodId === "string" && periodId.length > 0
+      ? `/admin/periods/${periodId}/girls`
+      : "/admin";
+
+  if (typeof rawIds !== "string" || rawIds.length === 0) {
+    redirect(backTo);
+  }
+
+  // Comma-separated cuids from the client (hidden field).
+  const girlIds = (rawIds as string)
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  if (girlIds.length === 0) redirect(backTo);
+
+  const girls = await prisma.girl.findMany({
+    where: { id: { in: girlIds } },
+    select: {
+      id: true,
+      slotId: true,
+      photoUrl: true,
+      artifacts: { select: { url: true } },
+    },
+  });
+  if (girls.length === 0) redirect(backTo);
+
+  const photoUrls = girls
+    .flatMap((g) => [g.photoUrl, ...g.artifacts.map((a) => a.url)])
+    .filter((u): u is string => typeof u === "string" && u.length > 0);
+
+  const ids = girls.map((g) => g.id);
+  const slotIds = [...new Set(girls.map((g) => g.slotId))];
+
+  await prisma.$transaction(async (tx) => {
+    await tx.promptHistory.deleteMany({ where: { girlId: { in: ids } } });
+    await tx.dayProgress.deleteMany({ where: { girlId: { in: ids } } });
+    await tx.artifact.deleteMany({ where: { girlId: { in: ids } } });
+    await tx.brand.deleteMany({ where: { girlId: { in: ids } } });
+    await tx.girl.deleteMany({ where: { id: { in: ids } } });
+
+    // Drop each freed slot only if no other girl (any period) still holds it.
+    for (const slotId of slotIds) {
+      const remaining = await tx.girl.count({ where: { slotId } });
+      if (remaining === 0) {
+        await tx.slot.delete({ where: { id: slotId } });
+      }
+    }
+  });
+
+  // Best-effort storage cleanup — never block the redirect on it.
+  for (const url of photoUrls) {
+    const path = pathFromPublicUrl(url.split("?")[0]);
+    if (path) await deletePhoto(path);
+  }
+
+  redirect(backTo);
+}

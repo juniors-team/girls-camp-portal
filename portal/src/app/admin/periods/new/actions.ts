@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { checkPeriodOverlap } from "@/lib/periods";
 
 const DAY_CODES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as const;
 
@@ -81,18 +80,9 @@ export async function createPeriodAction(
     return { error: "Start time must be before end time." };
   }
 
-  // Reject overlap with any existing period — two camps can't be running on
-  // the same calendar day, by design.
-  const overlap = await checkPeriodOverlap(
-    prisma,
-    new Date(`${parsed.startDate}T00:00:00Z`),
-    new Date(`${parsed.endDate}T00:00:00Z`)
-  );
-  if (overlap.overlaps) {
-    return {
-      error: `Dates overlap with "${overlap.conflictingName}". Pick a range that doesn't collide.`,
-    };
-  }
+  // Overlapping periods are allowed — two cohorts can run concurrently, each
+  // with its own (distinctly named) squads. Login resolves a girl to whichever
+  // active period holds her squad.
 
   let createdPeriodId: string | null = null;
 
