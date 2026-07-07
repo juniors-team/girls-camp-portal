@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
+import { Roster, type RosterSquad } from "./roster";
 
 export const metadata = { title: "Girls — Girls Camp Admin" };
 
@@ -34,12 +35,25 @@ export default async function PeriodGirlsPage({
     orderBy: { displayId: "asc" },
   });
 
-  const girlsBySquad = new Map<string, typeof girls>();
+  const girlsBySquad = new Map<string, RosterSquad>();
   for (const g of girls) {
     const key = g.slot.squad.name;
-    if (!girlsBySquad.has(key)) girlsBySquad.set(key, []);
-    girlsBySquad.get(key)!.push(g);
+    if (!girlsBySquad.has(key)) {
+      girlsBySquad.set(key, { squadName: key, girls: [] });
+    }
+    girlsBySquad.get(key)!.girls.push({
+      id: g.id,
+      displayId: g.displayId,
+      firstName: g.firstName,
+      lastName: g.lastName,
+      memberCode: g.slot.memberCode,
+      age: g.age,
+      daysCompleted: g.dayProgress.filter((p) => p.status === "COMPLETED")
+        .length,
+      artifacts: g._count.artifacts,
+    });
   }
+  const squads: RosterSquad[] = Array.from(girlsBySquad.values());
 
   return (
     <main className="min-h-dvh bg-stone-100">
@@ -56,7 +70,8 @@ export default async function PeriodGirlsPage({
               Girls in {period.name}
             </h1>
             <p className="text-xs text-stone-500">
-              {girls.length} total · click a girl to see her brand, artifacts, day progress, and prompts.
+              {girls.length} total · click a girl to see her work, or{" "}
+              <b>Select</b> to remove several at once.
             </p>
           </div>
           <LogoutButton variant="dark" />
@@ -76,52 +91,7 @@ export default async function PeriodGirlsPage({
             .
           </p>
         ) : (
-          Array.from(girlsBySquad.entries()).map(([squadName, squadGirls]) => (
-            <section
-              key={squadName}
-              className="bg-white rounded-lg border border-stone-200 p-6"
-            >
-              <h2 className="font-display text-lg font-semibold mb-3">
-                {squadName} ·{" "}
-                <span className="text-sm text-stone-500 font-normal">
-                  {squadGirls.length} girl{squadGirls.length === 1 ? "" : "s"}
-                </span>
-              </h2>
-              <ul className="divide-y divide-stone-100">
-                {squadGirls.map((g) => {
-                  const days = g.dayProgress.filter(
-                    (p) => p.status === "COMPLETED"
-                  ).length;
-                  return (
-                    <li key={g.id}>
-                      <Link
-                        href={`/admin/girls/${g.id}`}
-                        className="flex items-center justify-between gap-3 py-2.5 hover:bg-stone-50 rounded px-2 -mx-2 transition"
-                      >
-                        <div className="flex items-baseline gap-3 min-w-0">
-                          <span className="font-mono text-xs text-stone-500 shrink-0">
-                            {String(g.displayId).padStart(3, "0")}
-                          </span>
-                          <span className="text-sm font-semibold truncate">
-                            {g.firstName}
-                            {g.lastName ? ` ${g.lastName}` : ""}
-                          </span>
-                          <span className="text-xs text-stone-500 hidden sm:inline">
-                            · {g.slot.memberCode} · age {g.age}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3 text-xs text-stone-500 shrink-0">
-                          <span>{days}/10 days</span>
-                          <span>{g._count.artifacts} artifacts</span>
-                          <span className="text-stone-400">→</span>
-                        </div>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))
+          <Roster periodId={period.id} squads={squads} />
         )}
       </div>
     </main>

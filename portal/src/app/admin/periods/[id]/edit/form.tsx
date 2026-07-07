@@ -34,6 +34,27 @@ const DAY_LABELS: Record<(typeof DAY_CODES)[number], string> = {
   SAT: "Sat",
 };
 
+// Login uses the squad name as a keyword, so custom names must be letters
+// (Latin or Arabic), spaces, or hyphens — matches the login validation.
+const SQUAD_NAME_RE = /^[a-zA-Z؀-ۿ][a-zA-Z؀-ۿ\s-]*$/;
+
+function validateSquadName(
+  raw: string,
+  taken: Iterable<string>
+): { ok: true; name: string } | { ok: false; error: string } {
+  const name = raw.trim();
+  if (name.length < 2) return { ok: false, error: "At least 2 letters." };
+  if (name.length > 40) return { ok: false, error: "Keep it under 40 characters." };
+  if (!SQUAD_NAME_RE.test(name))
+    return { ok: false, error: "Letters, spaces, and hyphens only." };
+  const lower = name.toLowerCase();
+  for (const t of taken) {
+    if (t.toLowerCase() === lower)
+      return { ok: false, error: `"${name}" is already in this period.` };
+  }
+  return { ok: true, name };
+}
+
 type GirlSnap = {
   id: string;
   displayId: number;
@@ -110,6 +131,9 @@ export function EditPeriodForm({
   type NewSquad = { id: number; name: string; leadName: string; roster: string };
   const [newSquads, setNewSquads] = useState<NewSquad[]>([]);
   const [nextNewId, setNextNewId] = useState(1);
+  // Custom squad name entry
+  const [customName, setCustomName] = useState("");
+  const [customError, setCustomError] = useState<string | null>(null);
 
   function addNewSquad(name: string) {
     if (!name) return;
@@ -123,6 +147,21 @@ export function EditPeriodForm({
       { id: nextNewId, name, leadName: "", roster: "" },
     ]);
     setNextNewId((n) => n + 1);
+  }
+
+  function addCustomSquad() {
+    const taken = [
+      ...existingSquads.map((s) => s.squadName),
+      ...newSquads.map((s) => s.name),
+    ];
+    const result = validateSquadName(customName, taken);
+    if (!result.ok) {
+      setCustomError(result.error);
+      return;
+    }
+    addNewSquad(result.name);
+    setCustomName("");
+    setCustomError(null);
   }
 
   function updateNewSquad(id: number, patch: Partial<Omit<NewSquad, "id">>) {
@@ -449,14 +488,15 @@ export function EditPeriodForm({
             3. Add a new squad
           </h2>
           <p className="mt-0.5 text-sm text-[var(--brown)]">
-            Pick from the palette — only names not already in this period are
-            listed.
+            Pick from the palette or add a custom name — only names not already
+            in this period are listed.
           </p>
         </div>
 
         {availablePalette.length === 0 ? (
           <p className="text-sm italic text-[var(--brown)]">
-            Every palette squad is already in this period.
+            Every palette squad is already in this period — add a custom one
+            below.
           </p>
         ) : (
           <div className="flex flex-wrap gap-2">
@@ -472,6 +512,46 @@ export function EditPeriodForm({
             ))}
           </div>
         )}
+
+        {/* Custom squad name */}
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-[0.1em] text-[var(--brown)] mb-1">
+            Add a custom squad
+          </label>
+          <div className="flex flex-wrap items-start gap-2">
+            <input
+              type="text"
+              value={customName}
+              onChange={(e) => {
+                setCustomName(e.target.value);
+                if (customError) setCustomError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustomSquad();
+                }
+              }}
+              placeholder="e.g. Yasmin"
+              maxLength={40}
+              className="flex-1 min-w-[12rem] border-2 border-[var(--charcoal)] rounded-lg px-3 py-2 text-base bg-[var(--cream)]"
+            />
+            <button
+              type="button"
+              onClick={addCustomSquad}
+              className="rounded-[100px] border-2 border-[var(--charcoal)] bg-[var(--charcoal)] text-white px-4 py-2 text-sm font-semibold shadow-[2px_2px_0_var(--coral)] hover:opacity-90 transition"
+            >
+              + Add squad
+            </button>
+          </div>
+          {customError ? (
+            <p className="mt-1 text-xs text-[var(--coral-dark)]">{customError}</p>
+          ) : (
+            <p className="mt-1 text-xs text-[var(--brown)]">
+              Girls type this name to log in — letters, spaces, and hyphens only.
+            </p>
+          )}
+        </div>
 
         {newSquads.length > 0 && (
           <div className="space-y-4">

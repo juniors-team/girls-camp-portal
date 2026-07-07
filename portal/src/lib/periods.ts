@@ -39,24 +39,40 @@ export const PERIOD_STATUS_LABEL: Record<PeriodStatus, string> = {
 };
 
 /**
- * Find the period currently in date range, if any. Returns null if today
- * falls outside every period — admin should be warned to create one.
+ * Find EVERY period currently in date range. Two (or more) camps can run on
+ * the same calendar days — concurrent cohorts, each with its own squads.
+ * Returns [] if today falls outside every period.
  *
  * `prisma` is typed as a thin slice so this helper works against both
  * the real client and a $transaction context.
  */
-export async function getActivePeriod(
+export async function getActivePeriods(
   prisma: Pick<PrismaClient, "campPeriod">,
   now: Date = new Date()
-): Promise<CampPeriod | null> {
+): Promise<CampPeriod[]> {
   const today = startOfDayUTC(now);
-  const candidates = await prisma.campPeriod.findMany({
+  return prisma.campPeriod.findMany({
     where: {
       startDate: { lte: today },
       endDate: { gte: today },
     },
     orderBy: { startDate: "desc" },
   });
+}
+
+/**
+ * Find the period currently in date range, if any. Returns null if today
+ * falls outside every period — admin should be warned to create one.
+ *
+ * When multiple periods run concurrently this returns the latest-starting
+ * one. Prefer {@link getActivePeriods} anywhere that must see all of them
+ * (login roster resolution, admin dashboard).
+ */
+export async function getActivePeriod(
+  prisma: Pick<PrismaClient, "campPeriod">,
+  now: Date = new Date()
+): Promise<CampPeriod | null> {
+  const candidates = await getActivePeriods(prisma, now);
   return candidates[0] ?? null;
 }
 

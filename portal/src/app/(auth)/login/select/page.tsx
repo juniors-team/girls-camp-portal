@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { GirlPicker } from "./picker";
-import { getActivePeriod } from "@/lib/periods";
+import { getActivePeriods } from "@/lib/periods";
 
 type SP = Promise<{ squad?: string }>;
 
@@ -16,13 +16,15 @@ export default async function SelectGirl({ searchParams }: { searchParams: SP })
   const squad = allSquads.find((s) => s.name.toLowerCase() === rawSquad.toLowerCase());
   if (!squad) redirect("/login");
 
-  const activePeriod = await getActivePeriod(prisma);
-  if (!activePeriod) redirect("/login");
+  // Concurrent periods: a squad belongs to one active period, so pull her
+  // roster from whichever active period holds this squad.
+  const activePeriods = await getActivePeriods(prisma);
+  if (activePeriods.length === 0) redirect("/login");
 
   const girls = await prisma.girl.findMany({
     where: {
       slot: { squadId: squad.id },
-      periodId: activePeriod.id,
+      periodId: { in: activePeriods.map((p) => p.id) },
     },
     orderBy: [{ displayId: "asc" }],
     select: {
