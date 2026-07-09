@@ -7,6 +7,7 @@ import { getPeriodStatus, PERIOD_STATUS_LABEL } from "@/lib/periods";
 import { getDayTitle } from "@/components/day-nav";
 import { STAGE_NAMES } from "@/lib/stages";
 import { GirlAdminControls } from "./girl-admin-controls";
+import { normalizeHex } from "@/lib/day-2-types";
 
 export const metadata = { title: "Girl detail — Girls Camp Admin" };
 
@@ -223,7 +224,7 @@ export default async function GirlDetailPage({
                       <div key={k} className="flex items-center gap-2 text-xs">
                         <span
                           className="inline-block size-5 rounded border border-stone-300"
-                          style={{ background: typeof v === "string" ? v : undefined }}
+                          style={{ background: normalizeHex(v) || undefined }}
                         />
                         <span className="font-mono">
                           {k}: {String(v)}

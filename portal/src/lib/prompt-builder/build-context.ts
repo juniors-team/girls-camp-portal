@@ -8,6 +8,7 @@
 
 import type { Girl, Brand, Artifact } from "@prisma/client";
 import type { PromptContext } from "./types";
+import { normalizeHex } from "@/lib/day-2-types";
 
 type GirlWithBrandAndArtifacts = Girl & {
   brand: Brand | null;
@@ -88,9 +89,9 @@ export function buildPromptContext(
         : null,
       brandColors: colorsRaw
         ? {
-            main: pickStr(colorsRaw, "main"),
-            accent1: pickStr(colorsRaw, "accent1"),
-            accent2: pickStr(colorsRaw, "accent2"),
+            main: normalizeHex(pickStr(colorsRaw, "main")),
+            accent1: normalizeHex(pickStr(colorsRaw, "accent1")),
+            accent2: normalizeHex(pickStr(colorsRaw, "accent2")),
           }
         : null,
       logoConfig: logoRaw

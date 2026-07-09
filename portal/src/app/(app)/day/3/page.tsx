@@ -6,7 +6,7 @@ import { Day3View } from "./view";
 import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 import { getStageStatus } from "@/lib/stages";
 import { buildPromptContext } from "@/lib/prompt-builder/build-context";
-import { deriveBrandName, type ColorPalette } from "@/lib/day-2-types";
+import { deriveBrandName, readColorPalette } from "@/lib/day-2-types";
 import {
   normalizeBrandKind,
   normalizeSiteStructure,
@@ -46,12 +46,7 @@ export default async function Day3Page() {
   if (!day2Done) redirect("/day/2");
 
   // ── Recap data from Days 1+2 ──
-  const colorsRaw = asObject(girl.brand?.brandColors);
-  const colors: ColorPalette = {
-    main: typeof colorsRaw?.main === "string" ? colorsRaw.main : "#000000",
-    accent1: typeof colorsRaw?.accent1 === "string" ? colorsRaw.accent1 : "#000000",
-    accent2: typeof colorsRaw?.accent2 === "string" ? colorsRaw.accent2 : "#000000",
-  };
+  const colors = readColorPalette(girl.brand?.brandColors);
   const tone = (Array.isArray(girl.brand?.tone) ? (girl.brand.tone as unknown[]) : [])
     .filter((x): x is string => typeof x === "string")
     .slice(0, 3);

@@ -81,6 +81,30 @@ export const EXTRA_PRINT_MAX_LEN = 140;
 
 export const HEX_RE = /^#[0-9A-F]{6}$/;
 
+/**
+ * Coerce any stored/typed hex value into a valid CSS color string.
+ * coolors.co copies hex WITHOUT a leading "#" (e.g. "FF8494"), which is
+ * invalid CSS and renders as transparent. This adds the "#", uppercases,
+ * and returns "" for anything that isn't a 6-char hex.
+ */
+export function normalizeHex(v: unknown): string {
+  if (typeof v !== "string") return "";
+  const t = v.trim().replace(/^#/, "").toUpperCase();
+  return /^[0-9A-F]{6}$/.test(t) ? `#${t}` : "";
+}
+
+/**
+ * Read a stored brandColors JSON blob into a display-ready ColorPalette,
+ * normalizing each value to a valid CSS hex. Empty/invalid slots fall back
+ * to `fallback` (pass "" for editors that should keep empty inputs blank).
+ * Central heal for legacy rows saved without a leading "#".
+ */
+export function readColorPalette(raw: unknown, fallback = "#000000"): ColorPalette {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+  const pick = (k: "main" | "accent1" | "accent2") => normalizeHex(o?.[k]) || fallback;
+  return { main: pick("main"), accent1: pick("accent1"), accent2: pick("accent2") };
+}
+
 /** Derive a brand name from raw Brand fields. Prefers Brand.name; falls
  *  back to the lead-name in Brand.description (before the first
  *  em-dash / en-dash / hyphen / colon). Returns null if neither yields

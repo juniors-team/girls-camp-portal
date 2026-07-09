@@ -6,17 +6,11 @@ import { Day5View } from "./view";
 import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 import { getStageStatus } from "@/lib/stages";
 import { buildPromptContext } from "@/lib/prompt-builder/build-context";
-import { deriveBrandName, type ColorPalette } from "@/lib/day-2-types";
+import { deriveBrandName, readColorPalette } from "@/lib/day-2-types";
 import { hydratePitchBullets } from "@/lib/day-5-types";
 
 export const metadata = { title: "Day 5 — The Pitch · Girls Camp" };
 export const dynamic = "force-dynamic";
-
-function asObject(v: unknown): Record<string, unknown> | null {
-  return v && typeof v === "object" && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : null;
-}
 
 function asStrings(v: unknown, max: number): string[] {
   return (Array.isArray(v) ? v : [])
@@ -54,12 +48,7 @@ export default async function Day5Page() {
   );
 
   // ── Highlight-reel data: the whole brand on one card ──
-  const colorsRaw = asObject(girl.brand?.brandColors);
-  const colors: ColorPalette = {
-    main: typeof colorsRaw?.main === "string" ? colorsRaw.main : "#000000",
-    accent1: typeof colorsRaw?.accent1 === "string" ? colorsRaw.accent1 : "#000000",
-    accent2: typeof colorsRaw?.accent2 === "string" ? colorsRaw.accent2 : "#000000",
-  };
+  const colors = readColorPalette(girl.brand?.brandColors);
   const tone = asStrings(girl.brand?.tone, 3);
   const feelingWords = asStrings(girl.brand?.feelingWords, 3);
 

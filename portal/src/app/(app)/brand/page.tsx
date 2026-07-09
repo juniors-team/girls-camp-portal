@@ -6,6 +6,7 @@ import { InlineEdit } from "./InlineEdit";
 import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 import { ArtifactGallery } from "@/components/artifact-gallery/ArtifactGallery";
 import { buildDisplayGroups } from "@/lib/artifact-display";
+import { normalizeHex } from "@/lib/day-2-types";
 
 export const metadata = { title: "Your brand kit — Girls Camp" };
 export const dynamic = "force-dynamic";
@@ -214,7 +215,7 @@ export default async function BrandPage() {
           {colors ? (
             <div className="flex gap-3">
               {(["main", "accent1", "accent2"] as const).map((k) => {
-                const c = colors[k];
+                const c = normalizeHex(colors[k]);
                 if (!c) return null;
                 return (
                   <div key={k} className="flex flex-col items-center gap-1">
