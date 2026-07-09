@@ -43,23 +43,27 @@ import {
 import {
   groupedPalette,
   makeBlock,
+  makePage,
   paletteItemFor,
   sizeOf,
   toRows,
+  MAX_PAGES,
+  PAGE_NAME_MAX,
   type BlockAlign,
   type BrandKind,
   type PaletteItem,
   type WireframeBlock,
   type WireframeBlockType,
+  type WireframePage,
 } from "@/lib/day-3-types";
 import "./WireframeBuilder.css";
 
 type Props = {
-  blocks: WireframeBlock[];
+  pages: WireframePage[];
   brandKind: BrandKind | null;
   brandColor?: string;
   disabled?: boolean;
-  onChange: (next: WireframeBlock[]) => void;
+  onChange: (next: WireframePage[]) => void;
 };
 
 type Frame = "web" | "phone";
@@ -70,11 +74,18 @@ type ActiveDrag =
   | { kind: "stack"; id: string }
   | null;
 
-export function WireframeBuilder({ blocks, brandKind, brandColor, disabled, onChange }: Props) {
+export function WireframeBuilder({ pages, brandKind, brandColor, disabled, onChange }: Props) {
   const groups = groupedPalette(brandKind);
   const [frame, setFrame] = useState<Frame>("web");
   const [active, setActive] = useState<ActiveDrag>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  const [activePageId, setActivePageId] = useState<string>(pages[0]?.id ?? "");
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+
+  // Resolve the active page, clamping to a valid one if the id went stale
+  // (e.g. after a delete or an external re-seed). This is the source of truth.
+  const activePage = pages.find((p) => p.id === activePageId) ?? pages[0] ?? null;
+  const blocks = activePage?.blocks ?? [];
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -83,6 +94,38 @@ export function WireframeBuilder({ blocks, brandKind, brandColor, disabled, onCh
   );
 
   const draggingPalette = active?.kind === "palette";
+
+  // ── Page-scoped writes: replace the active page's blocks, keep the rest ──
+  function setActiveBlocks(next: WireframeBlock[]) {
+    if (!activePage) return;
+    onChange(pages.map((p) => (p.id === activePage.id ? { ...p, blocks: next } : p)));
+  }
+
+  // ── Page CRUD ──
+  function addPage() {
+    if (disabled || pages.length >= MAX_PAGES) return;
+    const page = makePage(`Page ${pages.length + 1}`, []);
+    onChange([...pages, page]);
+    setActivePageId(page.id);
+    setRenamingId(page.id);
+  }
+  function deletePage(id: string) {
+    if (disabled || pages.length <= 1) return;
+    const idx = pages.findIndex((p) => p.id === id);
+    const next = pages.filter((p) => p.id !== id);
+    onChange(next);
+    const fallback = next[Math.max(0, idx - 1)];
+    if (fallback) setActivePageId(fallback.id);
+  }
+  function renamePage(id: string, name: string) {
+    onChange(pages.map((p) => (p.id === id ? { ...p, name: name.slice(0, PAGE_NAME_MAX) } : p)));
+  }
+  function movePage(id: string, dir: -1 | 1) {
+    const idx = pages.findIndex((p) => p.id === id);
+    const j = idx + dir;
+    if (idx < 0 || j < 0 || j >= pages.length) return;
+    onChange(arrayMove(pages, idx, j));
+  }
 
   function handleDragStart(e: DragStartEvent) {
     const data = e.active.data.current as { kind?: string; type?: string } | undefined;
@@ -96,7 +139,7 @@ export function WireframeBuilder({ blocks, brandKind, brandColor, disabled, onCh
     const { active: a, over } = e;
     const data = a.data.current as { kind?: string; type?: string } | undefined;
     if (data?.kind === "palette" && data.type) {
-      if (!disabled) {
+      if (!disabled && activePage) {
         const oid = over ? String(over.id) : null;
         let index = blocks.length;
         if (oid && oid !== CANVAS_ID) {
@@ -105,12 +148,12 @@ export function WireframeBuilder({ blocks, brandKind, brandColor, disabled, onCh
         }
         const next = [...blocks];
         next.splice(index, 0, makeBlock(data.type));
-        onChange(next);
+        setActiveBlocks(next);
       }
     } else if (over && a.id !== over.id && over.id !== CANVAS_ID) {
       const oldIndex = blocks.findIndex((b) => b.id === a.id);
       const newIndex = blocks.findIndex((b) => b.id === over.id);
-      if (oldIndex >= 0 && newIndex >= 0) onChange(arrayMove(blocks, oldIndex, newIndex));
+      if (oldIndex >= 0 && newIndex >= 0) setActiveBlocks(arrayMove(blocks, oldIndex, newIndex));
     }
     setActive(null);
     setOverId(null);
@@ -121,18 +164,18 @@ export function WireframeBuilder({ blocks, brandKind, brandColor, disabled, onCh
   }
 
   function addBlock(type: WireframeBlockType) {
-    if (disabled) return;
-    onChange([...blocks, makeBlock(type)]);
+    if (disabled || !activePage) return;
+    setActiveBlocks([...blocks, makeBlock(type)]);
   }
   function removeBlock(id: string) {
     if (disabled) return;
-    onChange(blocks.filter((b) => b.id !== id));
+    setActiveBlocks(blocks.filter((b) => b.id !== id));
   }
   function renameBlock(id: string, title: string) {
-    onChange(blocks.map((b) => (b.id === id ? { ...b, props: { ...b.props, title } } : b)));
+    setActiveBlocks(blocks.map((b) => (b.id === id ? { ...b, props: { ...b.props, title } } : b)));
   }
   function alignBlock(id: string, align: BlockAlign) {
-    onChange(blocks.map((b) => (b.id === id ? { ...b, align } : b)));
+    setActiveBlocks(blocks.map((b) => (b.id === id ? { ...b, align } : b)));
   }
 
   const rows = toRows(blocks);
@@ -166,8 +209,67 @@ export function WireframeBuilder({ blocks, brandKind, brandColor, disabled, onCh
 
         {/* ── Canvas ── */}
         <div className="wfb-canvas-col">
+          {/* Page tabs — switch, add, rename, reorder, delete */}
+          <div className="wfb-pagebar" role="tablist" aria-label="Pages">
+            {pages.map((p, i) => {
+              const isActive = activePage?.id === p.id;
+              const isRenaming = renamingId === p.id;
+              return (
+                <div key={p.id} className={`wfb-page-tab${isActive ? " is-active" : ""}`}>
+                  {isRenaming ? (
+                    <input
+                      className="wfb-page-rename"
+                      value={p.name}
+                      maxLength={PAGE_NAME_MAX}
+                      autoFocus
+                      onChange={(e) => renamePage(p.id, e.target.value)}
+                      onBlur={() => setRenamingId(null)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); setRenamingId(null); }
+                      }}
+                      disabled={disabled}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      className="wfb-page-btn"
+                      onClick={() => setActivePageId(p.id)}
+                      onDoubleClick={() => { if (!disabled) setRenamingId(p.id); }}
+                      title={disabled ? p.name : "Click to open · double-click to rename"}
+                    >
+                      <span className="wfb-page-name">{p.name.trim() || `Page ${i + 1}`}</span>
+                      <span className="wfb-page-count">{p.blocks.length}</span>
+                    </button>
+                  )}
+                  {isActive && !disabled && !isRenaming && (
+                    <span className="wfb-page-tools">
+                      <button type="button" className="wfb-page-tool" onClick={() => movePage(p.id, -1)} disabled={i === 0} aria-label="Move page left">‹</button>
+                      <button type="button" className="wfb-page-tool" onClick={() => setRenamingId(p.id)} aria-label="Rename page">✎</button>
+                      <button type="button" className="wfb-page-tool" onClick={() => movePage(p.id, 1)} disabled={i === pages.length - 1} aria-label="Move page right">›</button>
+                      {pages.length > 1 && (
+                        <button
+                          type="button"
+                          className="wfb-page-tool is-danger"
+                          onClick={() => { if (window.confirm(`Delete the "${p.name.trim() || "Untitled"}" page?`)) deletePage(p.id); }}
+                          aria-label="Delete page"
+                        >✕</button>
+                      )}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+            {!disabled && pages.length < MAX_PAGES && (
+              <button type="button" className="wfb-page-add" onClick={addPage}>+ New page</button>
+            )}
+          </div>
+
           <div className="wfb-toolbar">
-            <p className="wfb-canvas-label">Your page — drag pieces in</p>
+            <p className="wfb-canvas-label">
+              {activePage ? <><b>{activePage.name.trim() || "Untitled"}</b> — drag pieces in</> : "Your page — drag pieces in"}
+            </p>
             <div className="wfb-frame-toggle" role="group" aria-label="Preview frame">
               <button type="button" className={`wfb-frame-btn${frame === "web" ? " is-on" : ""}`} onClick={() => setFrame("web")} aria-pressed={frame === "web"}>🖥 Desktop</button>
               <button type="button" className={`wfb-frame-btn${frame === "phone" ? " is-on" : ""}`} onClick={() => setFrame("phone")} aria-pressed={frame === "phone"}>📱 Phone</button>
