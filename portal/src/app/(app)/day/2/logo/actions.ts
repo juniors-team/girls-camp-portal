@@ -22,15 +22,14 @@ type UrlResult = { error: string } | { url: string };
  * so the journey map shows a checkpoint even if she never submits.
  */
 async function checkpointDay2(girlId: string) {
-  const existing = await prisma.dayProgress.findUnique({
+  // Idempotent + race-safe: two concurrent saves (autosave + button) used to
+  // both find no row and both create → unique-constraint (girlId_day) throw.
+  // upsert with an empty update never downgrades COMPLETED and can't collide.
+  await prisma.dayProgress.upsert({
     where: { girlId_day: { girlId, day: 2 } },
+    update: {},
+    create: { girlId, day: 2, status: "IN_PROGRESS" },
   });
-  // Only touch it if it doesn't exist yet — never downgrade COMPLETED
-  if (!existing) {
-    await prisma.dayProgress.create({
-      data: { girlId, day: 2, status: "IN_PROGRESS" },
-    });
-  }
 }
 
 const MAX_3D_BYTES = 128 * 1024 * 1024; // 128 MB — Meshy outputs can run large w/ baked textures
@@ -39,10 +38,20 @@ const ALLOWED_3D = new Set(["glb", "obj", "stl", "fbx"]);
 const logoConfigSchema = z.object({
   shape: z.enum(["circle", "square", "badge", "abstract", "none"]),
   includesImage: z.boolean(),
-  imageDescription: z.string().trim().max(140).optional().default(""),
+  // Clamp overlong text instead of rejecting — a save should never hard-fail
+  // just because a description/name ran past the limit.
+  imageDescription: z
+    .string()
+    .optional()
+    .default("")
+    .transform((s) => s.trim().slice(0, 140)),
   fontStyle: z.enum(["serif", "sans", "script", "mono", "hand-drawn"]),
   contentType: z.enum(["initial", "word", "image", "combo"]),
-  logoText: z.string().trim().max(40).optional().default(""),
+  logoText: z
+    .string()
+    .optional()
+    .default("")
+    .transform((s) => s.trim().slice(0, 40)),
 });
 
 /** Save the logo config block. */

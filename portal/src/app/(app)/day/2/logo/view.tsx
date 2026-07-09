@@ -291,25 +291,27 @@ export function Day2LogoView({
 
   async function saveAndOpenGemini() {
     setError(null);
+    // Open Gemini synchronously inside the click so the popup blocker doesn't
+    // eat it (a tab opened after an awaited save gets silently blocked).
+    window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
+    try {
+      await navigator.clipboard.writeText(logoPrompt);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 3500);
+    } catch {
+      /* fallthrough */
+    }
+    // Persist config best-effort — the prompt is already built client-side and
+    // autosave has been running, so a save hiccup must never strand her.
     startSaveCfg(async () => {
-      const result = await saveLogoConfigAction(cfg);
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(logoPrompt);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 3500);
-      } catch {
-        /* fallthrough */
-      }
-      window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
+      await saveLogoConfigAction(cfg);
     });
   }
 
   async function copyRenderAndOpenGemini() {
     setError(null);
+    // Open first (sync) so the popup blocker doesn't eat the tab.
+    window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
     try {
       await navigator.clipboard.writeText(renderPrompt);
       setRenderCopied(true);
@@ -317,7 +319,6 @@ export function Day2LogoView({
     } catch {
       /* fallthrough */
     }
-    window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
   }
 
   async function handle3DRenderUpload(
@@ -433,21 +434,18 @@ export function Day2LogoView({
       setError("Describe what you want printed first.");
       return;
     }
-    // Save the description on this same click so it's persisted before she leaves
+    // Open first (sync) so the popup blocker doesn't eat the tab.
+    window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
+    try {
+      await navigator.clipboard.writeText(extraPrompt);
+      setExtraPromptCopied(true);
+      window.setTimeout(() => setExtraPromptCopied(false), 3500);
+    } catch {
+      /* fallthrough */
+    }
+    // Persist the description best-effort so a save hiccup never strands her.
     startSaveExtraDesc(async () => {
-      const result = await saveExtraPrintAction(trimmed);
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(extraPrompt);
-        setExtraPromptCopied(true);
-        window.setTimeout(() => setExtraPromptCopied(false), 3500);
-      } catch {
-        /* fallthrough */
-      }
-      window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
+      await saveExtraPrintAction(trimmed);
     });
   }
 
