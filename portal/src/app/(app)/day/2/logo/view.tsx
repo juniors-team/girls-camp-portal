@@ -17,13 +17,15 @@ import {
   clearLogo2DAction,
   clearLogo3DAction,
   clearLogo3DRenderAction,
+  createExtraPrint3DUploadUrlAction,
+  createLogo3DUploadUrlAction,
   editDay2Action,
+  recordExtraPrint3DAction,
+  recordLogo3DAction,
   redoDay2Action,
-  saveExtraPrint3DAction,
   saveExtraPrint3DRenderAction,
   saveExtraPrintAction,
   saveLogo2DAction,
-  saveLogo3DAction,
   saveLogo3DRenderAction,
   saveLogoConfigAction,
   submitDay2Action,
@@ -50,6 +52,27 @@ type Props = {
 
 const GEMINI_URL = "https://gemini.google.com/app";
 const MESHY_URL = "https://www.meshy.ai/discover";
+
+// Browser-side 3D upload input: single 3D files + Meshy's zipped bundle.
+const THREE_D_ACCEPT = ".glb,.obj,.stl,.fbx,.zip";
+
+/**
+ * PUT a file straight to Supabase via a signed upload URL. Bypasses the
+ * Vercel serverless request-body cap (~4.5MB) that blocked large 3D files.
+ */
+async function putToSignedUrl(uploadUrl: string, file: File): Promise<void> {
+  const res = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: {
+      "content-type": file.type || "application/octet-stream",
+      "x-upsert": "true",
+    },
+    body: file,
+  });
+  if (!res.ok) {
+    throw new Error(`Upload failed (${res.status}). Try again.`);
+  }
+}
 
 const RAYDA_INTRO =
   "Brand identity locked. Now the logo. We'll build a prompt, you make it in Gemini, then turn it 3D in Meshy.";
@@ -389,10 +412,19 @@ export function Day2LogoView({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const fd = new FormData();
-    fd.append("file", file);
     startSave3D(async () => {
-      const result = await saveLogo3DAction(fd);
+      const signed = await createLogo3DUploadUrlAction(file.name, file.size);
+      if ("error" in signed) {
+        setError(signed.error);
+        return;
+      }
+      try {
+        await putToSignedUrl(signed.uploadUrl, file);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Upload failed.");
+        return;
+      }
+      const result = await recordLogo3DAction(signed.path, signed.ext);
       if ("error" in result) {
         setError(result.error);
         return;
@@ -489,10 +521,22 @@ export function Day2LogoView({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const fd = new FormData();
-    fd.append("file", file);
     startSaveExtra3D(async () => {
-      const result = await saveExtraPrint3DAction(fd);
+      const signed = await createExtraPrint3DUploadUrlAction(
+        file.name,
+        file.size
+      );
+      if ("error" in signed) {
+        setError(signed.error);
+        return;
+      }
+      try {
+        await putToSignedUrl(signed.uploadUrl, file);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Upload failed.");
+        return;
+      }
+      const result = await recordExtraPrint3DAction(signed.path, signed.ext);
       if ("error" in result) {
         setError(result.error);
         return;
@@ -550,13 +594,12 @@ export function Day2LogoView({
     });
   }
 
-  // Required: vibe (page-level gate), 2D logo, 3D render, 3D model, extra print description.
-  // Required: 2D logo + 3D logo render + 3D logo model.
-  // Block 5 (extra print) and blocks 6+7 are fully optional.
+  // Required to finish Day 2: 2D logo + 3D-render image (both from Gemini).
+  // The Meshy 3D model (logo3DUrl) is OPTIONAL — Meshy can be flaky, so she
+  // can submit without it. Extra print (blocks 5-7) is optional too.
   const submitReady =
     Boolean(logo2DUrl) &&
-    Boolean(logo3DRenderUrl) &&
-    Boolean(logo3DUrl);
+    Boolean(logo3DRenderUrl);
 
   return (
     <div className="d2-shell">
@@ -735,13 +778,16 @@ export function Day2LogoView({
           <header className="d2-block-head">
             <span className="d2-block-n">4</span>
             <h2 className="d2-block-title">Turn it into a real 3D model</h2>
+            <span className="d2-optional-badge">Optional</span>
           </header>
           <div className="d2-block-body">
             <p className="d2-helper">
-              Open Meshy. Use <i>Image to 3D</i>. Upload the <b>3D-render
+              This step is a bonus — if Meshy won&apos;t cooperate, you can skip
+              it and still finish Day 2. Open Meshy. Use <i>Image to 3D</i>. Upload the <b>3D-render
               image</b> from the previous step (the one that looks like a
-              sculpted object). Generate the 3D model. Download the{" "}
-              <i>.glb</i> (or .obj / .stl / .fbx) file and bring it back here.
+              sculpted object). Generate the 3D model, then download it — a{" "}
+              <i>.glb / .obj / .stl / .fbx</i> file, or the whole{" "}
+              <i>.zip</i> bundle — and bring it back here.
             </p>
             <a
               href={MESHY_URL}
@@ -779,13 +825,13 @@ export function Day2LogoView({
               <label className="d2-upload-cta">
                 <input
                   type="file"
-                  accept=".glb,.obj,.stl,.fbx"
+                  accept={THREE_D_ACCEPT}
                   onChange={handle3DUpload}
                   hidden
                   disabled={saving3D || isLocked}
                 />
                 <span className="v3-glossy" style={{ pointerEvents: "none" }}>
-                  {saving3D ? "Uploading…" : "Upload 3D file (.glb / .obj)"}
+                  {saving3D ? "Uploading…" : "Upload 3D file (.glb / .stl / .zip)"}
                 </span>
               </label>
             )}
@@ -914,7 +960,8 @@ export function Day2LogoView({
           <div className="d2-block-body">
             <p className="d2-helper">
               Drop your extra-print 3D-render image into Meshy.ai Image-to-3D,
-              download the .glb (or .obj / .stl / .fbx), and upload it here.
+              download the model (.glb / .obj / .stl / .fbx, or the .zip
+              bundle), and upload it here.
             </p>
             <a
               href={MESHY_URL}
@@ -952,7 +999,7 @@ export function Day2LogoView({
               <label className="d2-upload-cta">
                 <input
                   type="file"
-                  accept=".glb,.obj,.stl,.fbx"
+                  accept={THREE_D_ACCEPT}
                   onChange={handleExtra3DUpload}
                   hidden
                   disabled={savingExtra3D || isLocked}
@@ -960,7 +1007,7 @@ export function Day2LogoView({
                 <span className="v3-glossy" style={{ pointerEvents: "none" }}>
                   {savingExtra3D
                     ? "Uploading…"
-                    : "Upload 3D file (.glb / .obj)"}
+                    : "Upload 3D file (.glb / .stl / .zip)"}
                 </span>
               </label>
             )}
@@ -968,8 +1015,10 @@ export function Day2LogoView({
         </section>
       )}
 
-      {/* SUBMIT — shown once required work is done. Block 5+6+7 are all optional. */}
-      {logo3DUrl && !isLocked && (
+      {/* SUBMIT — shown once the required Gemini work is done (2D logo +
+          3D-render image). The Meshy 3D model (block 4) and the extra-print
+          blocks (5-7) are all optional. */}
+      {logo3DRenderUrl && !isLocked && (
         <div className="d2-continue">
           <button
             type="button"
@@ -979,9 +1028,10 @@ export function Day2LogoView({
           >
             {submitting ? "Saving…" : "Submit Day 2 →"}
           </button>
-          {(!extraPrintDesc.trim() || !extraPrint3DRenderUrl || !extraPrint3DUrl) && (
+          {!logo3DUrl && (
             <p className="d2-continue-hint">
-              The extra print section is optional — skip it if you want.
+              No Meshy 3D model yet? That&apos;s okay — it&apos;s optional. You
+              can submit now and add it later.
             </p>
           )}
         </div>

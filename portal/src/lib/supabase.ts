@@ -86,6 +86,39 @@ export function pathFromPublicUrl(url: string): string | null {
 }
 
 /**
+ * Mint a short-lived signed upload URL so the BROWSER can PUT a file
+ * straight to Supabase Storage — bypassing the Vercel serverless request
+ * body cap (~4.5MB) that would otherwise reject large 3D model files.
+ *
+ * Returns a full absolute URL the client can `fetch(url, { method: 'PUT' })`
+ * with the raw file as the body. `upsert: true` lets a re-upload overwrite.
+ */
+export async function createSignedUpload(
+  path: string
+): Promise<{ uploadUrl: string } | { error: string }> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase.storage
+    .from(STORAGE_BUCKET)
+    .createSignedUploadUrl(path, { upsert: true });
+  if (error || !data) {
+    return { error: error?.message ?? "Couldn't create upload URL." };
+  }
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  // data.signedUrl is a path like /storage/v1/object/upload/sign/<bucket>/<path>?token=...
+  const uploadUrl = data.signedUrl.startsWith("http")
+    ? data.signedUrl
+    : `${base}${data.signedUrl}`;
+  return { uploadUrl };
+}
+
+/** Public URL for a storage path (no upload — just resolves the URL). */
+export function publicUrlForPath(path: string): string {
+  const supabase = getSupabaseAdmin();
+  const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
+
+/**
  * Upload a generic binary (any contentType) to the photos bucket.
  * Used for 3D model files (.glb/.obj/.stl/.fbx) that aren't image data
  * URLs. Returns the public URL on success.

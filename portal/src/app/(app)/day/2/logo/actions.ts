@@ -5,7 +5,8 @@ import { getSession } from "@/lib/session";
 import { z } from "zod";
 import {
   uploadPhotoFromDataUrl,
-  uploadBinary,
+  createSignedUpload,
+  publicUrlForPath,
   pathFromPublicUrl,
   deletePhoto,
 } from "@/lib/supabase";
@@ -34,7 +35,113 @@ async function checkpointDay2(girlId: string) {
 }
 
 const MAX_3D_BYTES = 128 * 1024 * 1024; // 128 MB — Meshy outputs can run large w/ baked textures
-const ALLOWED_3D = new Set(["glb", "obj", "stl", "fbx"]);
+// .zip covers Meshy's "download bundle" (model + textures zipped together).
+const ALLOWED_3D = new Set(["glb", "obj", "stl", "fbx", "zip"]);
+
+function extOf(fileName: string): string {
+  return (fileName.split(".").pop() ?? "").toLowerCase();
+}
+
+/**
+ * Mint a signed upload URL for a Day-2 3D file so the browser can PUT it
+ * directly to Supabase — skipping the Vercel serverless body cap (~4.5MB).
+ * `kind` selects the artifact type + storage filename.
+ */
+async function createDay23DUploadUrl(
+  kind: "logo-3d" | "extra-print-3d",
+  fileName: string,
+  fileSize: number
+): Promise<{ uploadUrl: string; path: string; ext: string } | { error: string }> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  const ext = extOf(fileName);
+  if (!ALLOWED_3D.has(ext)) {
+    return { error: "Use .glb, .obj, .stl, .fbx, or a .zip from Meshy." };
+  }
+  if (typeof fileSize === "number" && fileSize > MAX_3D_BYTES) {
+    return { error: "File too big. Max 128MB." };
+  }
+  const path = `artifacts/${session.userId}/day-2/${kind}.${ext}`;
+  const signed = await createSignedUpload(path);
+  if ("error" in signed) {
+    return { error: `Couldn't start upload: ${signed.error}` };
+  }
+  return { uploadUrl: signed.uploadUrl, path, ext };
+}
+
+/**
+ * Record a Day-2 3D file after the browser has uploaded it directly to
+ * Supabase. Writes the artifact row and returns the public URL.
+ */
+async function recordDay23DUpload(
+  kind: "logo-3d" | "extra-print-3d",
+  path: string,
+  ext: string
+): Promise<UrlResult> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  if (!ALLOWED_3D.has(ext)) {
+    return { error: "Unsupported file type." };
+  }
+  // Only accept a path inside this girl's own Day-2 folder.
+  const expectedPrefix = `artifacts/${session.userId}/day-2/${kind}.`;
+  if (!path.startsWith(expectedPrefix)) {
+    return { error: "Bad upload path." };
+  }
+  const url = `${publicUrlForPath(path)}?v=${Date.now()}`;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.artifact.deleteMany({
+      where: { girlId: session.userId, day: 2, type: kind },
+    });
+    await tx.artifact.create({
+      data: {
+        girlId: session.userId,
+        day: 2,
+        type: kind,
+        url,
+        metadata: { ext } as unknown as object,
+      },
+    });
+  });
+  return { url };
+}
+
+/** Mint a signed upload URL for the logo 3D model. */
+export async function createLogo3DUploadUrlAction(
+  fileName: string,
+  fileSize: number
+) {
+  return createDay23DUploadUrl("logo-3d", fileName, fileSize);
+}
+
+/** Record the logo 3D model after a direct browser upload. */
+export async function recordLogo3DAction(
+  path: string,
+  ext: string
+): Promise<UrlResult> {
+  return recordDay23DUpload("logo-3d", path, ext);
+}
+
+/** Mint a signed upload URL for the extra-print 3D model. */
+export async function createExtraPrint3DUploadUrlAction(
+  fileName: string,
+  fileSize: number
+) {
+  return createDay23DUploadUrl("extra-print-3d", fileName, fileSize);
+}
+
+/** Record the extra-print 3D model after a direct browser upload. */
+export async function recordExtraPrint3DAction(
+  path: string,
+  ext: string
+): Promise<UrlResult> {
+  return recordDay23DUpload("extra-print-3d", path, ext);
+}
 
 const logoConfigSchema = z.object({
   shape: z.enum(["circle", "square", "badge", "abstract", "none"]),
@@ -167,59 +274,6 @@ export async function saveLogo2DAction(dataUrl: string): Promise<UrlResult> {
 }
 
 /**
- * Upload the 3D logo (from Meshy) as raw binary.
- * Accepts: .glb, .obj, .stl, .fbx. Capped at 128MB.
- * Saved as Artifact(type='logo-3d') with the extension in metadata.
- */
-export async function saveLogo3DAction(
-  formData: FormData
-): Promise<UrlResult> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  const file = formData.get("file");
-  if (!(file instanceof File)) {
-    return { error: "No file picked." };
-  }
-  const ext = (file.name.split(".").pop() ?? "").toLowerCase();
-  if (!ALLOWED_3D.has(ext)) {
-    return { error: "Use .glb, .obj, .stl, or .fbx." };
-  }
-  if (file.size > MAX_3D_BYTES) {
-    return { error: `File too big. Max 128MB.` };
-  }
-
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const path = `artifacts/${session.userId}/day-2/logo-3d.${ext}`;
-  const upload = await uploadBinary(
-    buffer,
-    path,
-    file.type || "application/octet-stream"
-  );
-  if ("error" in upload) {
-    return { error: `Upload failed: ${upload.error}` };
-  }
-  const url = `${upload.url}?v=${Date.now()}`;
-
-  await prisma.$transaction(async (tx) => {
-    await tx.artifact.deleteMany({
-      where: { girlId: session.userId, day: 2, type: "logo-3d" },
-    });
-    await tx.artifact.create({
-      data: {
-        girlId: session.userId,
-        day: 2,
-        type: "logo-3d",
-        url,
-        metadata: { ext } as unknown as object,
-      },
-    });
-  });
-  return { url };
-}
-
-/**
  * Save the extra-print description (free text — anything brand-related she
  * wants printed: stars, a charm, a shape, a tiny figurine, etc.).
  * Column reused: Brand.extraPrintChoice (String?).
@@ -307,59 +361,6 @@ export async function clearExtraPrint3DRenderAction(): Promise<Result> {
   return { ok: true };
 }
 
-/**
- * Upload the EXTRA-print 3D model (from Meshy) as raw binary.
- * Accepts: .glb, .obj, .stl, .fbx. Capped at 128MB.
- * Saved as Artifact(type='extra-print-3d') with the extension in metadata.
- */
-export async function saveExtraPrint3DAction(
-  formData: FormData
-): Promise<UrlResult> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  const file = formData.get("file");
-  if (!(file instanceof File)) {
-    return { error: "No file picked." };
-  }
-  const ext = (file.name.split(".").pop() ?? "").toLowerCase();
-  if (!ALLOWED_3D.has(ext)) {
-    return { error: "Use .glb, .obj, .stl, or .fbx." };
-  }
-  if (file.size > MAX_3D_BYTES) {
-    return { error: `File too big. Max 128MB.` };
-  }
-
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const path = `artifacts/${session.userId}/day-2/extra-print-3d.${ext}`;
-  const upload = await uploadBinary(
-    buffer,
-    path,
-    file.type || "application/octet-stream"
-  );
-  if ("error" in upload) {
-    return { error: `Upload failed: ${upload.error}` };
-  }
-  const url = `${upload.url}?v=${Date.now()}`;
-
-  await prisma.$transaction(async (tx) => {
-    await tx.artifact.deleteMany({
-      where: { girlId: session.userId, day: 2, type: "extra-print-3d" },
-    });
-    await tx.artifact.create({
-      data: {
-        girlId: session.userId,
-        day: 2,
-        type: "extra-print-3d",
-        url,
-        metadata: { ext } as unknown as object,
-      },
-    });
-  });
-  return { url };
-}
-
 /** Clear the extra-print 3D model so she can re-upload. */
 export async function clearExtraPrint3DAction(): Promise<Result> {
   const session = await getSession();
@@ -390,7 +391,10 @@ export async function submitDay2Action(): Promise<Result> {
   });
   if (!girl) return { error: "Girl not found." };
   if (!girl.brand?.logoConfig) return { error: "Logo config missing." };
-  // Extra print (block 5+) is optional — no check needed.
+  // Required: vibe image + 2D logo + 3D-render image (all doable in Gemini).
+  // The Meshy 3D model (logo-3d) is OPTIONAL — Meshy is a flaky external
+  // step, so a girl can finish the day without it. Extra print (blocks 5-7)
+  // is optional too.
   const hasVibe = girl.artifacts.some(
     (a) => a.day === 2 && a.type === "vibe-image"
   );
@@ -400,14 +404,9 @@ export async function submitDay2Action(): Promise<Result> {
   const has3DRender = girl.artifacts.some(
     (a) => a.day === 2 && a.type === "logo-3d-render"
   );
-  const has3D = girl.artifacts.some(
-    (a) => a.day === 2 && a.type === "logo-3d"
-  );
-  // Extra-print 3D render + model (blocks 6 & 7) are optional.
   if (!hasVibe) return { error: "Vibe image not uploaded yet." };
   if (!has2D) return { error: "2D logo not uploaded yet." };
   if (!has3DRender) return { error: "3D-render image not uploaded yet." };
-  if (!has3D) return { error: "3D model file not uploaded yet." };
 
   const now = new Date();
   await prisma.dayProgress.upsert({
