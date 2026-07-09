@@ -6,7 +6,7 @@ import { Day6View } from "./view";
 import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 import { getStageStatus } from "@/lib/stages";
 import { buildPromptContext } from "@/lib/prompt-builder/build-context";
-import { deriveBrandName, type ColorPalette } from "@/lib/day-2-types";
+import { deriveBrandName, readColorPalette } from "@/lib/day-2-types";
 import {
   hydrateAdIdea,
   hydrateStoryboard,
@@ -71,12 +71,7 @@ export default async function Day6Page() {
     deriveBrandName({ name: girl.brand?.name, description: girl.brand?.description }) ??
     "your brand";
 
-  const colorsRaw = asObject(girl.brand?.brandColors);
-  const colors: ColorPalette = {
-    main: typeof colorsRaw?.main === "string" ? colorsRaw.main : "#1a1a1a",
-    accent1: typeof colorsRaw?.accent1 === "string" ? colorsRaw.accent1 : "#1a1a1a",
-    accent2: typeof colorsRaw?.accent2 === "string" ? colorsRaw.accent2 : "#1a1a1a",
-  };
+  const colors = readColorPalette(girl.brand?.brandColors, "#1a1a1a");
   const tone = asStrings(girl.brand?.tone, 3);
   const feelingWords = asStrings(girl.brand?.feelingWords, 3);
 

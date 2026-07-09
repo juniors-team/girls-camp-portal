@@ -38,7 +38,11 @@ const SLOTS: Array<{ key: keyof Palette; label: string; placeholder: string }> =
  */
 export function HexPaletteInput({ value, onChange, disabled = false }: Props) {
   function update(key: keyof Palette, raw: string) {
-    onChange({ ...value, [key]: raw.toUpperCase() });
+    // Keep a leading "#" on any non-empty value so the stored hex is valid
+    // CSS. coolors.co copies hex without "#"; without this the saved value
+    // (e.g. "FF8494") renders as transparent everywhere it's used.
+    const digits = raw.replace(/^#/, "").toUpperCase();
+    onChange({ ...value, [key]: digits ? `#${digits}` : "" });
   }
 
   return (

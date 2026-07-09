@@ -6,11 +6,8 @@ import { Day2BrandIdentityView } from "./view";
 import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 import { getStageStatus } from "@/lib/stages";
 import { buildPromptContext } from "@/lib/prompt-builder/build-context";
-import type {
-  AudienceDetail,
-  ColorPalette,
-  CustomChips,
-} from "@/lib/day-2-types";
+import { readColorPalette } from "@/lib/day-2-types";
+import type { AudienceDetail, CustomChips } from "@/lib/day-2-types";
 
 export const metadata = { title: "Day 2 — Brand Identity · Girls Camp" };
 export const dynamic = "force-dynamic";
@@ -69,14 +66,7 @@ export default async function Day2Page() {
   const initialTone = asStringArray(girl.brand?.tone).slice(0, 3);
   const initialFeelings = asStringArray(girl.brand?.feelingWords).slice(0, 3);
 
-  const colorsRaw = asObject(girl.brand?.brandColors);
-  const initialColors: ColorPalette = {
-    main: typeof colorsRaw?.main === "string" ? colorsRaw.main : "",
-    accent1:
-      typeof colorsRaw?.accent1 === "string" ? colorsRaw.accent1 : "",
-    accent2:
-      typeof colorsRaw?.accent2 === "string" ? colorsRaw.accent2 : "",
-  };
+  const initialColors = readColorPalette(girl.brand?.brandColors, "");
 
   const customRaw = asObject(girl.brand?.customChips) as
     | Partial<CustomChips>

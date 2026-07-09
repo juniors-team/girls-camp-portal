@@ -7,7 +7,7 @@ import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 import { getStageStatus } from "@/lib/stages";
 import {
   deriveBrandName,
-  type ColorPalette,
+  readColorPalette,
   type LogoConfig,
 } from "@/lib/day-2-types";
 
@@ -55,14 +55,7 @@ export default async function Day2LogoPage() {
   );
   if (!vibeArtifact) redirect("/day/2");
 
-  const colorsRaw = asObject(girl.brand?.brandColors);
-  const colors: ColorPalette = {
-    main: typeof colorsRaw?.main === "string" ? colorsRaw.main : "#000000",
-    accent1:
-      typeof colorsRaw?.accent1 === "string" ? colorsRaw.accent1 : "#000000",
-    accent2:
-      typeof colorsRaw?.accent2 === "string" ? colorsRaw.accent2 : "#000000",
-  };
+  const colors = readColorPalette(girl.brand?.brandColors);
 
   const tone = asStringArray(girl.brand?.tone).slice(0, 3);
   const feelings = asStringArray(girl.brand?.feelingWords).slice(0, 3);
