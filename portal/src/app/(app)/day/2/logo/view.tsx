@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { LogoConfigBuilder } from "@/components/logo-config/LogoConfigBuilder";
 import { Celebration } from "@/components/celebration/Celebration";
 import { fileToJpegDataUrl } from "@/lib/photo";
+import { copyThenOpen } from "@/lib/clipboard";
 import { useRayda } from "@/components/rayda-context";
 import {
   EXTRA_PRINT_MAX_LEN,
@@ -289,35 +290,28 @@ export function Day2LogoView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cfg]);
 
-  async function saveAndOpenGemini() {
+  function saveAndOpenGemini() {
     setError(null);
+    // Copy (while focused) then open Gemini (in-gesture) — see copyThenOpen.
+    copyThenOpen(logoPrompt, GEMINI_URL).then((ok) => {
+      if (!ok) return;
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 3500);
+    });
+    // Persist config best-effort — the prompt is already built client-side and
+    // autosave has been running, so a save hiccup must never strand her.
     startSaveCfg(async () => {
-      const result = await saveLogoConfigAction(cfg);
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(logoPrompt);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 3500);
-      } catch {
-        /* fallthrough */
-      }
-      window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
+      await saveLogoConfigAction(cfg);
     });
   }
 
-  async function copyRenderAndOpenGemini() {
+  function copyRenderAndOpenGemini() {
     setError(null);
-    try {
-      await navigator.clipboard.writeText(renderPrompt);
+    copyThenOpen(renderPrompt, GEMINI_URL).then((ok) => {
+      if (!ok) return;
       setRenderCopied(true);
       window.setTimeout(() => setRenderCopied(false), 3500);
-    } catch {
-      /* fallthrough */
-    }
-    window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
+    });
   }
 
   async function handle3DRenderUpload(
@@ -441,28 +435,21 @@ export function Day2LogoView({
     });
   }
 
-  async function copyExtraPromptAndOpenGemini() {
+  function copyExtraPromptAndOpenGemini() {
     setError(null);
     const trimmed = extraPrintDesc.trim();
     if (trimmed.length < 2) {
       setError("Describe what you want printed first.");
       return;
     }
-    // Save the description on this same click so it's persisted before she leaves
+    copyThenOpen(extraPrompt, GEMINI_URL).then((ok) => {
+      if (!ok) return;
+      setExtraPromptCopied(true);
+      window.setTimeout(() => setExtraPromptCopied(false), 3500);
+    });
+    // Persist the description best-effort so a save hiccup never strands her.
     startSaveExtraDesc(async () => {
-      const result = await saveExtraPrintAction(trimmed);
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(extraPrompt);
-        setExtraPromptCopied(true);
-        window.setTimeout(() => setExtraPromptCopied(false), 3500);
-      } catch {
-        /* fallthrough */
-      }
-      window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
+      await saveExtraPrintAction(trimmed);
     });
   }
 
