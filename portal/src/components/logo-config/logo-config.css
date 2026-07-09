@@ -51,6 +51,13 @@
 }
 .lc-chip:disabled { opacity: 0.55; cursor: not-allowed; }
 
+/* Font-style chips preview their own typeface */
+.lc-chip--font-serif      { font-family: var(--wire-serif); }
+.lc-chip--font-sans       { font-family: var(--wire-body); }
+.lc-chip--font-script     { font-family: var(--wire-script); font-size: 16px; }
+.lc-chip--font-mono       { font-family: var(--wire-mono); }
+.lc-chip--font-hand-drawn { font-family: var(--wire-hand); font-size: 15px; }
+
 .lc-text-input {
   width: 100%;
   font-family: var(--font-body);
