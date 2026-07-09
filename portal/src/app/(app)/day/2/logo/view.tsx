@@ -410,6 +410,21 @@ export function Day2LogoView({
     });
   }
 
+  // Auto-save the extra-print description (debounced) so a reload while
+  // the textarea has focus doesn't lose it — onBlur alone isn't enough.
+  useEffect(() => {
+    if (isLocked) return;
+    const trimmed = extraPrintDesc.trim();
+    if (trimmed.length < 2) return;
+    const t = window.setTimeout(() => {
+      startSaveExtraDesc(async () => {
+        await saveExtraPrintAction(trimmed);
+      });
+    }, 700);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [extraPrintDesc]);
+
   function saveExtraDesc() {
     if (isLocked) return;
     const trimmed = extraPrintDesc.trim();

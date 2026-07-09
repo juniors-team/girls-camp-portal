@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type {
   PromptContext,
@@ -9,6 +9,7 @@ import type {
 import { getPromptBuilderConfig } from "@/lib/prompt-builder/registry";
 import { Celebration } from "@/components/celebration/Celebration";
 import { useRayda } from "@/components/rayda-context";
+import { SaveStatus, type SaveState } from "@/components/save-status";
 import "./prompt-builder.css";
 
 type SaveDraftResult = { error: string } | { ok: true };
@@ -32,6 +33,16 @@ type Props = {
   onSaveDraft: (data: {
     inputs: Record<string, string>;
     builtPrompt: string;
+  }) => Promise<SaveDraftResult>;
+  /**
+   * Optional lenient autosave. Fires on a debounce whenever she edits the
+   * inputs OR the post-ChatGPT outputs, so a page refresh never loses
+   * in-progress work. Unlike onSaveDraft it must accept partial data and
+   * must NOT log PromptHistory.
+   */
+  onAutosave?: (data: {
+    inputs: Record<string, string>;
+    outputs: Record<string, string>;
   }) => Promise<SaveDraftResult>;
   /**
    * Final submit: writes the picked-idea outputs to Brand columns and
@@ -68,6 +79,7 @@ export function PromptBuilder({
   initialOutputs = {},
   isLocked = false,
   onSaveDraft,
+  onAutosave,
   onSubmit,
   onEdit,
   onRedo,
@@ -116,6 +128,7 @@ export function PromptBuilder({
   );
   const [submitted, setSubmitted] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
 
   // Hand the day's intro copy to Rayda's bubble — it lives in her
   // dialogue instead of a separate card on the page. Clears on unmount.
@@ -123,6 +136,28 @@ export function PromptBuilder({
     setPageDefault(config.intro);
     return () => setPageDefault(null);
   }, [config.intro, setPageDefault]);
+
+  // ── Debounced autosave — persists partial inputs + outputs so a refresh
+  // mid-typing never loses her work. Skips the first run (initial state
+  // already matches the server) and never runs once locked/submitted. ──
+  const hasMounted = useRef(false);
+  useEffect(() => {
+    if (!onAutosave) return;
+    if (!hasMounted.current) {
+      hasMounted.current = true;
+      return;
+    }
+    if (isLocked || submitted) return;
+    setSaveState("saving");
+    const t = window.setTimeout(() => {
+      void (async () => {
+        const result = await onAutosave({ inputs, outputs });
+        setSaveState("error" in result ? "error" : "saved");
+      })();
+    }, 800);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inputs, outputs]);
 
   // Live-built prompt — recomputes on every keystroke.
   const builtPrompt = useMemo(
@@ -285,6 +320,18 @@ export function PromptBuilder({
           </li>
         ))}
       </ol>
+
+      {onAutosave && !readOnly && (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            marginTop: -4,
+          }}
+        >
+          <SaveStatus state={saveState} />
+        </div>
+      )}
 
       {/* Form ◀▶ live preview */}
       <div className="pb-grid">

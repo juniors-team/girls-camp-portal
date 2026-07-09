@@ -35,6 +35,102 @@ const submitOutputsSchema = z.object({
 export type ActionResult = { error: string } | { ok: true };
 
 /**
+ * Lenient autosave draft — fires on a debounce while she types (inputs
+ * AND the post-ChatGPT outputs). Unlike saveDay1DraftAction it:
+ *   - accepts partial / empty fields (never rejects a half-typed draft)
+ *   - does NOT log PromptHistory (that's reserved for the copy action)
+ * so a page refresh mid-typing restores exactly what she had.
+ */
+const autosaveInputsSchema = z
+  .object({
+    problem: z.string().max(300).optional().default(""),
+    audience: z.string().max(200).optional().default(""),
+    brandKind: brandKindSchema,
+    whyDifferent: z.string().max(300).optional().default(""),
+    extraDetail: z.string().max(300).optional().default(""),
+    ideaCount: z.string().or(z.number()).optional().default("3"),
+  })
+  .partial();
+
+const autosaveOutputsSchema = z
+  .object({
+    brandName: z.string().max(80).optional().default(""),
+    idea: z.string().max(600).optional().default(""),
+    targetAudience: z.string().max(400).optional().default(""),
+    brandStory: z.string().max(800).optional().default(""),
+  })
+  .partial();
+
+const autosaveDay1Schema = z.object({
+  inputs: autosaveInputsSchema.optional(),
+  outputs: autosaveOutputsSchema.optional(),
+});
+
+export async function autosaveDay1Action(payload: {
+  inputs?: Record<string, string>;
+  outputs?: Record<string, string>;
+}): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+
+  const parsed = autosaveDay1Schema.safeParse(payload);
+  if (!parsed.success) {
+    return { error: "Couldn't autosave." };
+  }
+  const inputs = parsed.data.inputs ?? {};
+  const outputs = parsed.data.outputs ?? {};
+
+  const countResult = ideaCountSchema.safeParse(inputs.ideaCount ?? "3");
+  const ideaCount = countResult.success ? countResult.data : 3;
+
+  const worldDump: Day1WorldDump = {
+    problem: inputs.problem ?? "",
+    audience: inputs.audience ?? "",
+    brandKind: inputs.brandKind || "",
+    whyDifferent: inputs.whyDifferent || undefined,
+    extraDetail: inputs.extraDetail || undefined,
+    ideaCount,
+  };
+
+  // Draft outputs land in the real Brand columns — same place submit
+  // writes them, so hydration on the next load "just works". The day
+  // stays editable until submitDay1Action flips DayProgress to COMPLETED.
+  await prisma.$transaction(async (tx) => {
+    await tx.brand.upsert({
+      where: { girlId: session.userId },
+      update: {
+        worldDump: worldDump as unknown as object,
+        name: outputs.brandName ?? undefined,
+        description: outputs.idea ?? undefined,
+        targetAudience: outputs.targetAudience ?? undefined,
+        brandStory: outputs.brandStory ?? undefined,
+      },
+      create: {
+        girlId: session.userId,
+        worldDump: worldDump as unknown as object,
+        name: outputs.brandName || null,
+        description: outputs.idea || null,
+        targetAudience: outputs.targetAudience || null,
+        brandStory: outputs.brandStory || null,
+      },
+    });
+    await tx.dayProgress.upsert({
+      where: { girlId_day: { girlId: session.userId, day: 1 } },
+      update: {},
+      create: {
+        girlId: session.userId,
+        day: 1,
+        status: "IN_PROGRESS",
+      },
+    });
+  });
+
+  return { ok: true };
+}
+
+/**
  * Save Day 1 input draft to Brand.worldDump + log the assembled prompt
  * to PromptHistory. Fires when she clicks "Copy prompt & open ChatGPT".
  * Idempotent — replaces the draft on each save.
