@@ -122,7 +122,7 @@ export function LogoConfigBuilder({ value, onChange, disabled = false }: Props) 
               role="radio"
               aria-checked={value.fontStyle === f.value}
               disabled={disabled}
-              className={`lc-chip${value.fontStyle === f.value ? " is-picked" : ""}`}
+              className={`lc-chip lc-chip--font-${f.value}${value.fontStyle === f.value ? " is-picked" : ""}`}
               onClick={() => update("fontStyle", f.value)}
             >
               {f.label}
