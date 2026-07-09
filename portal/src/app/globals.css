@@ -266,3 +266,49 @@ body {
   box-shadow: var(--shadow-bubble) !important;
   border: var(--wire-border) !important;
 }
+
+/* ============================================================
+   Autosave status chip — the little "your work is safe" section
+   that sits by any autosaving form. Soft V3 language.
+   ============================================================ */
+.save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: var(--font-hand, inherit);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  border: 1.5px solid rgba(229, 74, 98, 0.16);
+  background: var(--cream, #fff);
+  color: var(--brown, #7a5c4f);
+  box-shadow: var(--shadow-bubble-sm);
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.save-status-dot {
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 800;
+}
+.save-status--saving {
+  color: var(--pink-cherry, #e54a62);
+  border-color: rgba(229, 74, 98, 0.22);
+}
+.save-status--saving .save-status-dot {
+  animation: save-status-spin 0.9s linear infinite;
+}
+.save-status--saved {
+  color: var(--mint-deep, #4ac86b);
+  background: linear-gradient(180deg, rgba(160, 241, 167, 0.18), rgba(255, 255, 255, 0.6));
+  border-color: rgba(74, 200, 107, 0.3);
+}
+.save-status--error {
+  color: #c0392b;
+  border-color: rgba(192, 57, 43, 0.35);
+  background: #fff5f4;
+}
+@keyframes save-status-spin {
+  to { transform: rotate(360deg); }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Day1RecapCard } from "@/components/day-recap/Day1RecapCard";
@@ -20,10 +20,12 @@ import {
 import { useRayda } from "@/components/rayda-context";
 import {
   addCustomChipAction,
+  autosaveBrandIdentityAction,
   clearVibeImageAction,
   saveBrandIdentityAction,
   saveVibeImageAction,
 } from "./actions";
+import { SaveStatus, type SaveState } from "@/components/save-status";
 import "./day2.css";
 
 // Subset of PromptContext.brand used on Day 2 Page A. Comes from the
@@ -92,6 +94,31 @@ export function Day2BrandIdentityView({
   const [savingDraft, startDraftSave] = useTransition();
   const [draftError, setDraftError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  // ── Autosave (debounced) — persists partial work so a refresh never
+  // loses anything. Skips the first run (initial state already matches
+  // the server) and never fights the strict copy-to-Gemini save. ──
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const hasMounted = useRef(false);
+  useEffect(() => {
+    if (!hasMounted.current) {
+      hasMounted.current = true;
+      return;
+    }
+    setSaveState("saving");
+    const t = window.setTimeout(() => {
+      void (async () => {
+        const result = await autosaveBrandIdentityAction({
+          audienceDetail: audience,
+          tone,
+          brandColors: colors,
+          feelingWords: feelings,
+        });
+        setSaveState("error" in result ? "error" : "saved");
+      })();
+    }, 700);
+    return () => window.clearTimeout(t);
+  }, [audience, tone, colors, feelings]);
 
   // Live-built vibe-image prompt — updates as fields fill.
   const vibePrompt = useMemo(
@@ -228,6 +255,19 @@ export function Day2BrandIdentityView({
           )}
         </div>
       )}
+
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          position: "sticky",
+          top: 8,
+          zIndex: 20,
+          pointerEvents: "none",
+        }}
+      >
+        <SaveStatus state={saveState} />
+      </div>
 
       {/* AUDIENCE */}
       <Block n={1} title="Audience deep-dive">

@@ -124,6 +124,22 @@ export function Day4View({
     });
   }
 
+  // ── Auto-save the live link (debounced) — onBlur alone loses it if the
+  // page reloads while the input still has focus. ──
+  const urlMounted = useRef(false);
+  useEffect(() => {
+    if (!urlMounted.current) { urlMounted.current = true; return; }
+    if (isLocked) return;
+    const t = window.setTimeout(() => {
+      startSaveUrl(async () => {
+        const result = await saveSiteUrlDraftAction(siteUrl);
+        if ("error" in result) setError(result.error);
+      });
+    }, 700);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siteUrl]);
+
   async function handleFile(file: File) {
     setError(null);
     let dataUrl: string;

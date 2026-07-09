@@ -108,6 +108,19 @@ export function Day3View({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [brandKind, blocks]);
 
+  // ── Auto-save the pasted Stitch code (debounced) — onBlur alone loses
+  // the paste if the page reloads while the textarea still has focus. ──
+  const stitchMounted = useRef(false);
+  useEffect(() => {
+    if (!stitchMounted.current) { stitchMounted.current = true; return; }
+    if (isLocked) return;
+    const t = window.setTimeout(() => {
+      void saveStitchCodeAction(stitchCode);
+    }, 700);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stitchCode]);
+
   // ── Confirm brand kind (from picker or from Day 1) ──
   function confirmBrandKind(k: BrandKind) {
     if (isLocked) return;

@@ -84,6 +84,79 @@ export async function saveBrandIdentityAction(
 }
 
 /**
+ * Lenient autosave for Day 2's four input blocks. Fires on a debounce
+ * while she edits — accepts partial / in-progress values (half-typed
+ * hex, only 1 tone chip, etc.) so a refresh restores exactly what she
+ * had. saveBrandIdentityAction stays the strict "all 4 valid" gate used
+ * by the copy-to-Gemini button.
+ */
+const looseStr = (max: number) => z.string().max(max).optional();
+const autosaveBrandIdentitySchema = z.object({
+  audienceDetail: z
+    .object({
+      ageRange: looseStr(60),
+      caresAbout: looseStr(200),
+      spendsTimeAt: looseStr(150),
+    })
+    .partial()
+    .optional(),
+  tone: z.array(z.string().max(30)).max(3).optional(),
+  brandColors: z
+    .object({
+      main: looseStr(9),
+      accent1: looseStr(9),
+      accent2: looseStr(9),
+    })
+    .partial()
+    .optional(),
+  feelingWords: z.array(z.string().max(30)).max(3).optional(),
+});
+
+export async function autosaveBrandIdentityAction(
+  payload: unknown
+): Promise<Result> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  const parsed = autosaveBrandIdentitySchema.safeParse(payload);
+  if (!parsed.success) {
+    return { error: "Couldn't autosave." };
+  }
+  const { audienceDetail, tone, brandColors, feelingWords } = parsed.data;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.brand.upsert({
+      where: { girlId: session.userId },
+      update: {
+        audienceDetail: (audienceDetail ?? {}) as unknown as object,
+        tone: (tone ?? []) as unknown as object,
+        brandColors: (brandColors ?? {}) as unknown as object,
+        feelingWords: (feelingWords ?? []) as unknown as object,
+      },
+      create: {
+        girlId: session.userId,
+        audienceDetail: (audienceDetail ?? {}) as unknown as object,
+        tone: (tone ?? []) as unknown as object,
+        brandColors: (brandColors ?? {}) as unknown as object,
+        feelingWords: (feelingWords ?? []) as unknown as object,
+      },
+    });
+    await tx.dayProgress.upsert({
+      where: { girlId_day: { girlId: session.userId, day: 2 } },
+      update: {},
+      create: {
+        girlId: session.userId,
+        day: 2,
+        status: "IN_PROGRESS",
+      },
+    });
+  });
+
+  return { ok: true };
+}
+
+/**
  * Add a per-girl custom chip to Brand.customChips so it shows up again
  * on her future renders. Scope: 'tone' | 'feelingWords'.
  */

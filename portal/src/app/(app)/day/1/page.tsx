@@ -7,6 +7,7 @@ import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 import { buildPromptContext } from "@/lib/prompt-builder/build-context";
 import type { Day1WorldDump } from "@/lib/prompt-builder/types";
 import {
+  autosaveDay1Action,
   editDay1Action,
   redoDay1Action,
   saveDay1DraftAction,
@@ -105,6 +106,7 @@ export default async function Day1Page() {
         initialOutputs={initialOutputs}
         isLocked={isLocked}
         onSaveDraft={saveDay1DraftAction}
+        onAutosave={autosaveDay1Action}
         onSubmit={submitDay1Action}
         onEdit={editDay1Action}
         onRedo={redoDay1Action}
