@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { LogoConfigBuilder } from "@/components/logo-config/LogoConfigBuilder";
 import { Celebration } from "@/components/celebration/Celebration";
 import { fileToJpegDataUrl } from "@/lib/photo";
+import { copyThenOpen } from "@/lib/clipboard";
 import { useRayda } from "@/components/rayda-context";
 import {
   EXTRA_PRINT_MAX_LEN,
@@ -289,18 +290,14 @@ export function Day2LogoView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cfg]);
 
-  async function saveAndOpenGemini() {
+  function saveAndOpenGemini() {
     setError(null);
-    // Open Gemini synchronously inside the click so the popup blocker doesn't
-    // eat it (a tab opened after an awaited save gets silently blocked).
-    window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
-    try {
-      await navigator.clipboard.writeText(logoPrompt);
+    // Copy (while focused) then open Gemini (in-gesture) — see copyThenOpen.
+    copyThenOpen(logoPrompt, GEMINI_URL).then((ok) => {
+      if (!ok) return;
       setCopied(true);
       window.setTimeout(() => setCopied(false), 3500);
-    } catch {
-      /* fallthrough */
-    }
+    });
     // Persist config best-effort — the prompt is already built client-side and
     // autosave has been running, so a save hiccup must never strand her.
     startSaveCfg(async () => {
@@ -308,17 +305,13 @@ export function Day2LogoView({
     });
   }
 
-  async function copyRenderAndOpenGemini() {
+  function copyRenderAndOpenGemini() {
     setError(null);
-    // Open first (sync) so the popup blocker doesn't eat the tab.
-    window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
-    try {
-      await navigator.clipboard.writeText(renderPrompt);
+    copyThenOpen(renderPrompt, GEMINI_URL).then((ok) => {
+      if (!ok) return;
       setRenderCopied(true);
       window.setTimeout(() => setRenderCopied(false), 3500);
-    } catch {
-      /* fallthrough */
-    }
+    });
   }
 
   async function handle3DRenderUpload(
@@ -427,22 +420,18 @@ export function Day2LogoView({
     });
   }
 
-  async function copyExtraPromptAndOpenGemini() {
+  function copyExtraPromptAndOpenGemini() {
     setError(null);
     const trimmed = extraPrintDesc.trim();
     if (trimmed.length < 2) {
       setError("Describe what you want printed first.");
       return;
     }
-    // Open first (sync) so the popup blocker doesn't eat the tab.
-    window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
-    try {
-      await navigator.clipboard.writeText(extraPrompt);
+    copyThenOpen(extraPrompt, GEMINI_URL).then((ok) => {
+      if (!ok) return;
       setExtraPromptCopied(true);
       window.setTimeout(() => setExtraPromptCopied(false), 3500);
-    } catch {
-      /* fallthrough */
-    }
+    });
     // Persist the description best-effort so a save hiccup never strands her.
     startSaveExtraDesc(async () => {
       await saveExtraPrintAction(trimmed);

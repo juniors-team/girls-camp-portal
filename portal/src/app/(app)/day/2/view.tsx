@@ -10,6 +10,7 @@ import {
   paletteIsComplete,
 } from "@/components/hex-palette/HexPaletteInput";
 import { fileToJpegDataUrl } from "@/lib/photo";
+import { copyThenOpen } from "@/lib/clipboard";
 import {
   TONE_CHIPS_DEFAULT,
   FEELING_CHIPS_DEFAULT,
@@ -109,6 +110,16 @@ export function Day2BrandIdentityView({
   function saveAndCopy() {
     if (!allBlocksValid) return;
     setDraftError(null);
+    // Copy (while focused) then open Gemini (in-gesture) — see copyThenOpen.
+    // Don't gate this on the save: the prompt is built client-side, so she
+    // must always reach Gemini with it copied even if persistence hiccups.
+    copyThenOpen(vibePrompt, GEMINI_URL).then((ok) => {
+      if (!ok) return;
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 3500);
+    });
+    // Persist her identity in the background (Page A has no autosave). Surface
+    // an error if it fails — she'll see it when she comes back to this tab.
     startDraftSave(async () => {
       const result = await saveBrandIdentityAction({
         audienceDetail: audience,
@@ -118,16 +129,7 @@ export function Day2BrandIdentityView({
       });
       if ("error" in result) {
         setDraftError(result.error);
-        return;
       }
-      try {
-        await navigator.clipboard.writeText(vibePrompt);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 3500);
-      } catch {
-        /* fallthrough */
-      }
-      window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
     });
   }
 

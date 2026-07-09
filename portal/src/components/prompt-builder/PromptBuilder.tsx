@@ -7,6 +7,7 @@ import type {
   PromptField,
 } from "@/lib/prompt-builder/types";
 import { getPromptBuilderConfig } from "@/lib/prompt-builder/registry";
+import { copyThenOpen } from "@/lib/clipboard";
 import { Celebration } from "@/components/celebration/Celebration";
 import { useRayda } from "@/components/rayda-context";
 import "./prompt-builder.css";
@@ -172,6 +173,15 @@ export function PromptBuilder({
     if (!validateInputs()) return;
     setGlobalError(null);
 
+    // Copy (while focused) then open the target (in-gesture) synchronously —
+    // see copyThenOpen. Doing this after the awaited save below would lose the
+    // gesture (popup blocked) and the focus (clipboard write rejects).
+    copyThenOpen(effectivePrompt, config.target.url).then((ok) => {
+      if (!ok) return;
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 3500);
+    });
+
     startDraftSave(async () => {
       // Save the EFFECTIVE prompt (her edits if any), so PromptHistory
       // reflects exactly what she sent to ChatGPT.
@@ -180,18 +190,6 @@ export function PromptBuilder({
         setGlobalError(result.error);
         return;
       }
-
-      // Copy first (must run in the user-gesture transition for clipboard
-      // permission). Then open ChatGPT. Then reveal the output stage.
-      try {
-        await navigator.clipboard.writeText(effectivePrompt);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 3500);
-      } catch {
-        // Clipboard can fail in some embedded contexts; fall back to
-        // selecting the preview so she can manually copy.
-      }
-      window.open(config.target.url, "_blank", "noopener,noreferrer");
       setShowOutputs(true);
     });
   }
