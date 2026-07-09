@@ -9,12 +9,12 @@ import {
   BRAND_KINDS,
   FIXED_PAGES,
   buildStitchPrompt,
-  normalizeBrandKind,
-  starterBlocks,
+  starterPages,
   thirdPageName,
+  totalBlocks,
   type BrandKind,
   type SiteStructure,
-  type WireframeBlock,
+  type WireframePage,
 } from "@/lib/day-3-types";
 import type { ColorPalette } from "@/lib/day-2-types";
 import type { PromptContext } from "@/lib/prompt-builder/types";
@@ -70,8 +70,12 @@ export function Day3View({
   const [brandKind, setBrandKind] = useState<BrandKind | null>(
     initialSiteStructure.brandKind
   );
-  const [blocks, setBlocks] = useState<WireframeBlock[]>(
-    initialSiteStructure.blocks
+  // Seed the 3 fixed camp pages when a brand kind is already known (from Day 1)
+  // but nothing has been built yet — so she opens onto a real starting layout.
+  const [pages, setPages] = useState<WireframePage[]>(() =>
+    initialSiteStructure.pages.length === 0 && initialSiteStructure.brandKind
+      ? starterPages(initialSiteStructure.brandKind)
+      : initialSiteStructure.pages
   );
   const [stitchCode, setStitchCode] = useState<string>(initialStitchCode);
 
@@ -99,28 +103,28 @@ export function Day3View({
     if (isLocked) return;
     const t = window.setTimeout(() => {
       startSaveStructure(async () => {
-        const payload: SiteStructure = { brandKind, blocks };
+        const payload: SiteStructure = { brandKind, pages };
         const result = await saveSiteStructureAction(payload);
         if ("error" in result) setError(result.error);
       });
     }, 400);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [brandKind, blocks]);
+  }, [brandKind, pages]);
 
   // ── Confirm brand kind (from picker or from Day 1) ──
   function confirmBrandKind(k: BrandKind) {
     if (isLocked) return;
-    const isFirst = brandKind === null && blocks.length === 0;
+    const isFirst = brandKind === null && pages.length === 0;
     setBrandKind(k);
     setShowKindPicker(false);
-    if (isFirst) setBlocks(starterBlocks(k));
+    if (isFirst) setPages(starterPages(k));
   }
 
   // ── Stitch prompt (live) ──
   const stitchPrompt = useMemo(
-    () => buildStitchPrompt(ctx, { brandKind, blocks }),
-    [ctx, brandKind, blocks]
+    () => buildStitchPrompt(ctx, { brandKind, pages }),
+    [ctx, brandKind, pages]
   );
 
   async function copyStitchAndOpen() {
@@ -168,8 +172,9 @@ export function Day3View({
     });
   }
 
+  const blockCount = totalBlocks(pages);
   const submitReady =
-    Boolean(brandKind) && blocks.length >= 3 && stitchCode.trim().length > 0;
+    Boolean(brandKind) && blockCount >= 3 && stitchCode.trim().length > 0;
   const currentKindMeta = BRAND_KINDS.find((k) => k.value === brandKind);
   const thirdTab = thirdPageName(brandKind);
 
@@ -348,25 +353,27 @@ export function Day3View({
           </header>
           <div className="d3-block-body">
             <p className="d3-helper">
-              Drag pieces from the palette onto your page — <strong>full</strong>{" "}
-              sections stack, <strong>small</strong> pieces take only their space
-              and sit left / center / right (try a notification top-right). Drag
-              the handle to reorder, ✕ to remove. Build your{" "}
-              <strong>Home</strong> page; add <strong>{thirdTab}</strong> pieces too.
+              Each tab up top is a <strong>page</strong> — switch between them,
+              rename, reorder, or hit <strong>+ New page</strong> to add one (like
+              Figma). Drag pieces from the palette onto the open page —{" "}
+              <strong>full</strong> sections stack, <strong>small</strong> pieces
+              take only their space and sit left / center / right. Drag the handle
+              to reorder, ✕ to remove.
             </p>
             <WireframeBuilder
-              blocks={blocks}
+              pages={pages}
               brandKind={brandKind}
               brandColor={colors.main}
               disabled={isLocked}
-              onChange={setBlocks}
+              onChange={setPages}
             />
             <p className="d3-block-meta">
-              {blocks.length} section{blocks.length === 1 ? "" : "s"} placed
+              {pages.length} page{pages.length === 1 ? "" : "s"} ·{" "}
+              {blockCount} section{blockCount === 1 ? "" : "s"} placed
               {savingStructure && " · Saving…"}
-              {blocks.length < 3 && !isLocked && (
+              {blockCount < 3 && !isLocked && (
                 <span className="d3-blocks-needed">
-                  {" "}· need {3 - blocks.length} more to submit
+                  {" "}· need {3 - blockCount} more to submit
                 </span>
               )}
             </p>
@@ -447,8 +454,8 @@ export function Day3View({
             <p className="d3-continue-hint">
               {!brandKind
                 ? "Confirm your brand kind first."
-                : blocks.length < 3
-                ? `Place at least ${3 - blocks.length} more piece${3 - blocks.length === 1 ? "" : "s"}.`
+                : blockCount < 3
+                ? `Place at least ${3 - blockCount} more piece${3 - blockCount === 1 ? "" : "s"}.`
                 : "Paste your Stitch code above to finish."}
             </p>
           )}

@@ -70,12 +70,22 @@ export type WireframeBlock = {
   align?: BlockAlign;
 };
 
-export type SiteStructure = {
-  brandKind: BrandKind | null;
+/** A single page of the site — its own name + its own stack of blocks. */
+export type WireframePage = {
+  id: string;
+  name: string;
   blocks: WireframeBlock[];
 };
 
-export const EMPTY_SITE_STRUCTURE: SiteStructure = { brandKind: null, blocks: [] };
+export type SiteStructure = {
+  brandKind: BrandKind | null;
+  pages: WireframePage[];
+};
+
+export const EMPTY_SITE_STRUCTURE: SiteStructure = { brandKind: null, pages: [] };
+
+export const MAX_PAGES = 8;
+export const PAGE_NAME_MAX = 24;
 
 export type PaletteItem = {
   type: WireframeBlockType;
@@ -247,6 +257,100 @@ export function starterBlocks(brandKind: BrandKind): WireframeBlock[] {
   return byKind[brandKind].map(makeBlock);
 }
 
+export function makePage(name: string, blocks: WireframeBlock[] = []): WireframePage {
+  return { id: uid(), name, blocks };
+}
+
+/**
+ * The 3 fixed camp pages, each seeded with a sensible starter layout for the
+ * brand kind. She can rename / delete / reorder these and add more.
+ */
+export function starterPages(brandKind: BrandKind): WireframePage[] {
+  const story: WireframeBlockType[] = ["logo", "hero", "about", "testimonials", "footer"];
+  const thirdByKind: Record<BrandKind, WireframeBlockType[]> = {
+    product:   ["logo", "hero", "categoryTiles", "productGrid", "reviews", "footer"],
+    service:   ["logo", "hero", "servicesList", "pricingTiers", "howItWorks", "footer"],
+    app:       ["logo", "hero", "featuresGrid", "screenshots", "appHowItWorks", "footer"],
+    community: ["logo", "hero", "eventsList", "photoGallery", "joinButton", "footer"],
+  };
+  return [
+    makePage("Home", starterBlocks(brandKind)),
+    makePage("Brand Story", story.map(makeBlock)),
+    makePage(thirdPageName(brandKind), thirdByKind[brandKind].map(makeBlock)),
+  ];
+}
+
+// ──────────────────────────────────────────────────────────────────
+// Normalization — accepts old (single-page) + new (multi-page) shapes.
+// ──────────────────────────────────────────────────────────────────
+
+function asObj(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null;
+}
+
+function normalizeBlock(raw: unknown): WireframeBlock | null {
+  const bo = asObj(raw);
+  if (!bo) return null;
+  const id = typeof bo.id === "string" ? bo.id : null;
+  const type = typeof bo.type === "string" ? bo.type : null;
+  if (!id || !type) return null;
+  const propsRaw = asObj(bo.props);
+  const title = propsRaw && typeof propsRaw.title === "string" ? propsRaw.title : "";
+  const align =
+    bo.align === "left" || bo.align === "center" || bo.align === "right"
+      ? bo.align
+      : undefined;
+  return { id, type, props: { title }, ...(align ? { align } : {}) };
+}
+
+/**
+ * Migrate any stored shape into the canonical multi-page SiteStructure.
+ *   • new:  { brandKind, pages: [{ id, name, blocks }] }
+ *   • old:  { brandKind, blocks }  →  a single "Home" page
+ */
+export function normalizeSiteStructure(raw: unknown): SiteStructure {
+  const o = asObj(raw);
+  if (!o) return EMPTY_SITE_STRUCTURE;
+  const brandKind = normalizeBrandKind(
+    typeof o.brandKind === "string" ? o.brandKind : null
+  );
+
+  // New shape — a pages array.
+  if (Array.isArray(o.pages)) {
+    const pages: WireframePage[] = o.pages.flatMap((p, i) => {
+      const po = asObj(p);
+      if (!po) return [];
+      const id = typeof po.id === "string" ? po.id : uid();
+      const name =
+        typeof po.name === "string" && po.name.trim()
+          ? po.name.slice(0, PAGE_NAME_MAX)
+          : `Page ${i + 1}`;
+      const blocks = Array.isArray(po.blocks)
+        ? po.blocks.map(normalizeBlock).filter((b): b is WireframeBlock => b !== null)
+        : [];
+      return [{ id, name, blocks }];
+    });
+    return { brandKind, pages };
+  }
+
+  // Old shape — a flat blocks list becomes a single Home page.
+  if (Array.isArray(o.blocks)) {
+    const blocks = o.blocks
+      .map(normalizeBlock)
+      .filter((b): b is WireframeBlock => b !== null);
+    return { brandKind, pages: blocks.length ? [makePage("Home", blocks)] : [] };
+  }
+
+  return { brandKind, pages: [] };
+}
+
+/** Total blocks across every page — used for the "≥ 3 to submit" gate. */
+export function totalBlocks(pages: WireframePage[]): number {
+  return pages.reduce((sum, p) => sum + p.blocks.length, 0);
+}
+
 // ──────────────────────────────────────────────────────────────────
 // Google Stitch prompt — describes the layout BY POSITION.
 // ──────────────────────────────────────────────────────────────────
@@ -281,6 +385,30 @@ function labelFor(b: WireframeBlock): string {
   return title ? `${label} ("${title}")` : label;
 }
 
+/** Render one page's blocks as numbered, top→bottom layout lines. */
+function layoutLinesFor(blocks: WireframeBlock[]): string {
+  const rows = toRows(blocks);
+  if (!rows.length) return "  (no components placed yet)";
+  return rows
+    .map((row, i) => {
+      if (row.kind === "full") {
+        return `  ${i + 1}. ${labelFor(row.block)} — full width`;
+      }
+      const byAlign = (a: BlockAlign) =>
+        row.blocks
+          .filter((b) => (b.align ?? "center") === a)
+          .map(labelFor)
+          .join(", ");
+      const parts: string[] = [];
+      const l = byAlign("left"), c = byAlign("center"), r = byAlign("right");
+      if (l) parts.push(`left: ${l}`);
+      if (c) parts.push(`center: ${c}`);
+      if (r) parts.push(`right: ${r}`);
+      return `  ${i + 1}. ROW — ${parts.join(" · ") || "items"}`;
+    })
+    .join("\n");
+}
+
 export function buildStitchPrompt(ctx: PromptContext, structure: SiteStructure): string {
   const brand = ctx.brand ?? {};
   const name = brand.name?.trim() || "(unnamed brand)";
@@ -292,31 +420,23 @@ export function buildStitchPrompt(ctx: PromptContext, structure: SiteStructure):
   const feelings = (brand.feelingWords ?? []).slice(0, 3).join(", ");
   const colors = brand.brandColors ?? {};
   const kind = structure.brandKind ?? "product";
-  const thirdPage = thirdPageName(structure.brandKind);
+  const pages = structure.pages;
+  const pageCount = pages.length;
 
-  const rows = toRows(structure.blocks);
-  const layoutLines = rows.length
-    ? rows
-        .map((row, i) => {
-          if (row.kind === "full") {
-            return `  ${i + 1}. ${labelFor(row.block)} — full width`;
-          }
-          const byAlign = (a: BlockAlign) =>
-            row.blocks
-              .filter((b) => (b.align ?? "center") === a)
-              .map(labelFor)
-              .join(", ");
-          const parts: string[] = [];
-          const l = byAlign("left"), c = byAlign("center"), r = byAlign("right");
-          if (l) parts.push(`left: ${l}`);
-          if (c) parts.push(`center: ${c}`);
-          if (r) parts.push(`right: ${r}`);
-          return `  ${i + 1}. ROW — ${parts.join(" · ") || "items"}`;
+  const navList = pages.length
+    ? pages.map((p, i) => `${i + 1}. ${p.name.trim() || `Page ${i + 1}`}`).join("  ")
+    : "(no pages yet)";
+
+  const layoutSections = pages.length
+    ? pages
+        .map((p, i) => {
+          const pname = p.name.trim() || `Page ${i + 1}`;
+          return `${pname.toUpperCase()} PAGE (top → bottom — place each piece EXACTLY where listed)\n${layoutLinesFor(p.blocks)}`;
         })
-        .join("\n")
-    : "  (no components placed yet)";
+        .join("\n\n")
+    : "(no pages built yet)";
 
-  return `Build a 3-page website in Google Stitch from these instructions:
+  return `Build a ${pageCount}-page website in Google Stitch from these instructions:
 
 BRAND
 - Name: ${name}${tagline ? `\n- Tagline: ${tagline}` : ""}
@@ -335,10 +455,10 @@ COLOR PALETTE
 Use these AS the actual brand colors everywhere. Don't substitute generic palettes.
 
 PAGES
-Build a 3-page site with a top nav: 1. Home  2. Brand Story  3. ${thirdPage}
+Build a ${pageCount}-page site with a top nav linking every page: ${navList}
 
-HOME LAYOUT (top → bottom — place each piece EXACTLY where listed)
-${layoutLines}
+LAYOUTS
+${layoutSections}
 
 Notes: "ROW" lines hold pieces side by side (left/center/right = where each sits). "full width" pieces span the page and stack in order.
 
@@ -352,5 +472,5 @@ DO NOT
 - Don't move pieces out of the positions listed above.
 
 GOAL
-A first-pass prototype: all 3 pages, exact layout and positions, listed colors only.`;
+A first-pass prototype: all ${pageCount} pages, exact layout and positions, listed colors only.`;
 }

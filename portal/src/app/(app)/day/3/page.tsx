@@ -8,12 +8,10 @@ import { getStageStatus } from "@/lib/stages";
 import { buildPromptContext } from "@/lib/prompt-builder/build-context";
 import { deriveBrandName, type ColorPalette } from "@/lib/day-2-types";
 import {
-  EMPTY_SITE_STRUCTURE,
   normalizeBrandKind,
+  normalizeSiteStructure,
   type SiteStructure,
   type BrandKind,
-  type WireframeBlock,
-  type WireframeBlockType,
 } from "@/lib/day-3-types";
 
 export const metadata = { title: "Day 3 — Build the Foundation · Girls Camp" };
@@ -23,31 +21,6 @@ function asObject(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v)
     ? (v as Record<string, unknown>)
     : null;
-}
-
-function hydrateStructure(raw: unknown): SiteStructure {
-  const o = asObject(raw);
-  if (!o) return EMPTY_SITE_STRUCTURE;
-  const brandKind = normalizeBrandKind(
-    typeof o.brandKind === "string" ? o.brandKind : null
-  );
-  const blocksRaw = Array.isArray(o.blocks) ? o.blocks : [];
-  const blocks: WireframeBlock[] = blocksRaw.flatMap((b) => {
-    const bo = asObject(b);
-    if (!bo) return [];
-    const id = typeof bo.id === "string" ? bo.id : null;
-    const type = typeof bo.type === "string" ? bo.type : null;
-    if (!id || !type) return [];
-    const propsRaw = asObject(bo.props);
-    const title =
-      propsRaw && typeof propsRaw.title === "string" ? propsRaw.title : "";
-    const align =
-      bo.align === "left" || bo.align === "center" || bo.align === "right"
-        ? bo.align
-        : undefined;
-    return [{ id, type: type as WireframeBlockType, props: { title }, ...(align ? { align } : {}) }];
-  });
-  return { brandKind, blocks };
 }
 
 export default async function Day3Page() {
@@ -98,8 +71,8 @@ export default async function Day3Page() {
     typeof worldDump?.brandKind === "string" ? worldDump.brandKind : null
   );
 
-  // ── Day 3 hydration ──
-  const siteStructure = hydrateStructure(girl.brand?.siteStructure);
+  // ── Day 3 hydration ── (migrates old single-page data → multi-page)
+  const siteStructure = normalizeSiteStructure(girl.brand?.siteStructure);
 
   // If Day 3 already has a brandKind saved, use it. Otherwise fall back to Day 1.
   const resolvedBrandKind: BrandKind | null =
@@ -108,7 +81,7 @@ export default async function Day3Page() {
   // Merge resolved brandKind into the structure so the view has a single source
   const initialSiteStructure: SiteStructure = {
     brandKind: resolvedBrandKind,
-    blocks: siteStructure.blocks,
+    pages: siteStructure.pages,
   };
 
   const day3 = girl.dayProgress.find((p) => p.day === 3);

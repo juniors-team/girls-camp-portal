@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/session";
 import { z } from "zod";
-import type { SiteStructure } from "@/lib/day-3-types";
+import { normalizeSiteStructure, totalBlocks, type SiteStructure } from "@/lib/day-3-types";
 
 type Result = { error: string } | { ok: true };
 
@@ -28,9 +28,15 @@ const wireframeBlockSchema = z.object({
   align: z.enum(["left", "center", "right"]).optional(),
 });
 
+const wireframePageSchema = z.object({
+  id: z.string().min(1).max(40),
+  name: z.string().trim().max(24).default(""),
+  blocks: z.array(wireframeBlockSchema).max(40),
+});
+
 const siteStructureSchema = z.object({
   brandKind: brandKindSchema.nullable(),
-  blocks: z.array(wireframeBlockSchema).max(40),
+  pages: z.array(wireframePageSchema).max(8),
 });
 
 /**
@@ -51,11 +57,15 @@ export async function saveSiteStructureAction(
   }
   const structure: SiteStructure = {
     brandKind: parsed.data.brandKind,
-    blocks: parsed.data.blocks.map((b) => ({
-      id: b.id,
-      type: b.type as SiteStructure["blocks"][number]["type"],
-      props: { title: b.props?.title ?? "" },
-      ...(b.align ? { align: b.align } : {}),
+    pages: parsed.data.pages.map((p) => ({
+      id: p.id,
+      name: p.name ?? "",
+      blocks: p.blocks.map((b) => ({
+        id: b.id,
+        type: b.type,
+        props: { title: b.props?.title ?? "" },
+        ...(b.align ? { align: b.align } : {}),
+      })),
     })),
   };
   const json = structure as unknown as Prisma.InputJsonValue;
@@ -148,16 +158,12 @@ export async function submitDay3Action(code: unknown): Promise<Result> {
   });
   if (!girl) return { error: "Girl not found." };
 
-  const structureRaw = girl.brand?.siteStructure;
-  const structure =
-    structureRaw && typeof structureRaw === "object"
-      ? (structureRaw as unknown as { brandKind?: string; blocks?: unknown[] })
-      : null;
-  if (!structure?.brandKind) {
+  const structure = normalizeSiteStructure(girl.brand?.siteStructure);
+  if (!structure.brandKind) {
     return { error: "Pick what kind of brand it is." };
   }
-  const blocks = Array.isArray(structure.blocks) ? structure.blocks : [];
-  if (blocks.length < 3) {
+  const blockCount = totalBlocks(structure.pages);
+  if (blockCount < 3) {
     return { error: "Place at least 3 blocks on your wireframe." };
   }
   if (!parsedCode.data.trim()) {
