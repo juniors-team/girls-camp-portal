@@ -22,6 +22,7 @@ import type { AdStoryboard, Scene, Keyframe, AdIdea } from "@/lib/day-6-types";
 // ──────────────────────────────────────────────────────────────────
 
 export const GEMINI_URL = "https://gemini.google.com/";
+export const HIGGSFIELD_POPCORN_URL = "https://higgsfield.ai/popcorn";
 export const FREEPIK_URL = "https://www.freepik.com/ai/video-generator";
 export const CAPCUT_URL = "https://www.capcut.com/";
 

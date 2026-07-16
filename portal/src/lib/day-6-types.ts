@@ -527,3 +527,44 @@ export function buildFrameImagePrompt(
 export function keyframePrompt(ctx: PromptContext, keyframe: Keyframe): string {
   return keyframe.imagePrompt?.trim() || buildFrameImagePrompt(ctx, keyframe);
 }
+
+// ──────────────────────────────────────────────────────────────────
+// buildStoryboardImagePrompt — the WHOLE storyboard as one Popcorn prompt.
+//
+// Higgsfield Popcorn (higgsfield.ai/popcorn) is a storyboard generator: one
+// paste → all the connected frames at once, with a consistent character and
+// style. So instead of N separate Gemini trips (one per frame), the girl
+// copies every frame's prompt in order — with the brand context up top and
+// the "each frame continues from the last" chain rule — and Popcorn makes the
+// full strip. Each returned frame still uploads into its own slot.
+// ──────────────────────────────────────────────────────────────────
+
+export function buildStoryboardImagePrompt(
+  ctx: PromptContext,
+  storyboard: AdStoryboard
+): string {
+  const brand = ctx.brand ?? {};
+  const colors = brand.brandColors;
+  const palette = colors?.main
+    ? [colors.main, colors.accent1, colors.accent2].filter(Boolean).join(", ")
+    : "";
+  const tone = (brand.tone ?? []).slice(0, 3).join(", ");
+  const n = storyboard.keyframes.length;
+
+  const L: string[] = [];
+  L.push(
+    `A ${n}-frame storyboard for my brand's video ad. Make ${n} connected frames in order — ` +
+      `same character and same style all the way through, each frame continuing from the one before, no cuts.`
+  );
+  if (palette) L.push(`Brand colors to use in every frame: ${palette}.`);
+  if (tone) L.push(`Keep this feeling throughout: ${tone}.`);
+  L.push(`Every frame vertical 9:16. No text inside the images.`);
+  L.push("");
+  L.push("THE FRAMES:");
+  storyboard.keyframes.forEach((kf, i) => {
+    const title = kf.title?.trim();
+    L.push(`Frame ${i + 1}${title ? ` (${title})` : ""}: ${keyframePrompt(ctx, kf)}`);
+  });
+
+  return L.join("\n");
+}
