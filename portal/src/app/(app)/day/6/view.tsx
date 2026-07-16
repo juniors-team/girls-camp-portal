@@ -21,10 +21,10 @@ import {
   buildAdPlanPrompt,
   parseAdPlan,
   makeEmptyStoryboard,
-  keyframePrompt,
+  buildStoryboardImagePrompt,
   MAX_IMAGE_PROMPT_LEN,
 } from "@/lib/day-6-types";
-import { GEMINI_URL } from "@/lib/day-7-types";
+import { HIGGSFIELD_POPCORN_URL } from "@/lib/day-7-types";
 import {
   saveAdIdeaAction,
   saveAdPlanAction,
@@ -161,11 +161,14 @@ export function Day6View(props: Props) {
     else { setStoryboard(makeEmptyStoryboard(pictureCount)); setParseMissed(true); }
   }
 
-  // ── Frame pictures (Gemini → upload) ──
-  function copyFrameAndOpen(text: string) {
+  // ── Frame pictures (whole storyboard → Popcorn → upload) ──
+  function copyStoryboardAndOpen() {
+    if (!storyboard) return;
     setError(null);
-    void navigator.clipboard.writeText(text).catch(() => {});
-    window.open(GEMINI_URL, "_blank", "noopener,noreferrer");
+    void navigator.clipboard
+      .writeText(buildStoryboardImagePrompt(ctx, storyboard))
+      .catch(() => {});
+    window.open(HIGGSFIELD_POPCORN_URL, "_blank", "noopener,noreferrer");
   }
   function handleKeyframeUpload(keyframeId: string, order: number) {
     return async (dataUrl: string) => {
@@ -387,10 +390,20 @@ export function Day6View(props: Props) {
           {storyboard ? (
             <>
               <p className="d6-helper">
-                For each frame: copy the prompt into <strong>Gemini</strong>, make
-                the picture, then upload it. Each one drops into your storyboard
-                above. (Optional now — you can also finish on Day 7.)
+                Copy your whole storyboard into <strong>Higgsfield Popcorn</strong> —
+                it makes all your frames in one go, matching the character and style
+                across every picture. Then upload each frame below. (Optional now —
+                you can also finish on Day 7.)
               </p>
+              <div className="d6-actions">
+                <button
+                  type="button"
+                  className="v3-soft-btn"
+                  onClick={copyStoryboardAndOpen}
+                >
+                  Copy full storyboard &amp; open Popcorn →
+                </button>
+              </div>
               <div className="d6-frames">
                 {storyboard.keyframes.map((kf, i) => (
                   <div key={kf.id} className="d6-frame">
@@ -410,15 +423,6 @@ export function Day6View(props: Props) {
                       rows={3}
                       maxLength={MAX_IMAGE_PROMPT_LEN}
                     />
-                    <div className="d6-actions">
-                      <button
-                        type="button"
-                        className="v3-soft-btn"
-                        onClick={() => copyFrameAndOpen(keyframePrompt(ctx, kf))}
-                      >
-                        Copy prompt &amp; open Gemini →
-                      </button>
-                    </div>
                     <KeyframeUploader
                       label={`Upload Frame ${i + 1}`}
                       current={thumbs[kf.id] ?? null}
