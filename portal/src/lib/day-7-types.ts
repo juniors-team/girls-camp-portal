@@ -25,6 +25,8 @@ export const GEMINI_URL = "https://gemini.google.com/";
 export const HIGGSFIELD_POPCORN_URL = "https://higgsfield.ai/popcorn";
 export const MAGNIFIC_URL = "https://www.magnific.com/app/ai-video-generator";
 export const CAPCUT_URL = "https://www.capcut.com/";
+// The web editor — girls log in here and put their clips together.
+export const CAPCUT_LOGIN_URL = "https://www.capcut.com/login";
 
 // ──────────────────────────────────────────────────────────────────
 // Video upload limits. The final ad uploads as raw binary (FormData →
