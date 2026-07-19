@@ -4,13 +4,13 @@
  * Day 7 closes Stage 4 (Marketing). She takes the keyframe chain she
  * storyboarded on Day 6 and makes the actual 15-second ad:
  *   1. PICTURES — generate each keyframe image in Gemini (Nano Banana).
- *   2. SCENES   — animate each scene in Freepik with its START + END frame
+ *   2. SCENES   — animate each scene in Magnific with its START + END frame
  *      (the end of one scene is the start of the next — one flowing shot).
  *   3. JOIN     — assemble the clips in CapCut from a shot list.
  *   4. UPLOAD   — the finished video (or a poster fallback).
  *
  * The portal stores the keyframe images (ad-keyframe Artifacts) and the
- * final ad (ad-video, or ad-poster). It never stores the in-between Freepik
+ * final ad (ad-video, or ad-poster). It never stores the in-between Magnific
  * clips — those live on her device until CapCut joins them.
  */
 
@@ -23,7 +23,7 @@ import type { AdStoryboard, Scene, Keyframe, AdIdea } from "@/lib/day-6-types";
 
 export const GEMINI_URL = "https://gemini.google.com/";
 export const HIGGSFIELD_POPCORN_URL = "https://higgsfield.ai/popcorn";
-export const FREEPIK_URL = "https://www.freepik.com/ai/video-generator";
+export const MAGNIFIC_URL = "https://www.magnific.com/app/ai-video-generator";
 export const CAPCUT_URL = "https://www.capcut.com/";
 
 // ──────────────────────────────────────────────────────────────────
@@ -78,10 +78,10 @@ export function allKeyframesUploaded(
 }
 
 // ──────────────────────────────────────────────────────────────────
-// buildFreepikMotionPrompt — the start+end-frame instruction for one scene.
+// buildMagnificMotionPrompt — the start+end-frame instruction for one scene.
 // ──────────────────────────────────────────────────────────────────
 
-export function buildFreepikMotionPrompt(
+export function buildMagnificMotionPrompt(
   scene: Scene,
   startLabel: string,
   endLabel: string

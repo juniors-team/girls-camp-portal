@@ -13,7 +13,7 @@
  * still PICTURES + the MOTION between them. N scenes need N+1 pictures, and
  * each scene's END picture is reused as the next scene's START picture, so
  * the whole ad flows as one continuous shot. Day 7 makes the pictures
- * (Gemini), animates each scene start→end (Freepik), and cuts it (CapCut).
+ * (Gemini), animates each scene start→end (Magnific), and cuts it (CapCut).
  *
  * Persisted on Brand.adIdea (Json) + Brand.adPlan (String, raw paste) +
  * Brand.adStoryboard (Json). The portal NEVER calls an AI API — it builds
@@ -232,7 +232,7 @@ export type Scene = {
   id: string;
   /** Words on screen for this beat. */
   caption: string;
-  /** The Freepik image→video motion line. */
+  /** The Magnific image→video motion line. */
   motion: string;
 };
 

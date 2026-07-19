@@ -17,10 +17,10 @@ import {
 import {
   scenePairs,
   allKeyframesUploaded,
-  buildFreepikMotionPrompt,
+  buildMagnificMotionPrompt,
   buildCapcutShotList,
   HIGGSFIELD_POPCORN_URL,
-  FREEPIK_URL,
+  MAGNIFIC_URL,
   CAPCUT_URL,
 } from "@/lib/day-7-types";
 import {
@@ -251,7 +251,7 @@ export function Day7View({
         </div>
       </section>
 
-      {/* ───────────── BLOCK 3 · Make each scene move (Freepik) ───────────── */}
+      {/* ───────────── BLOCK 3 · Make each scene move (Magnific) ───────────── */}
       {allUploaded && (
         <section className="d7-block">
           <header className="d7-block-head">
@@ -260,7 +260,7 @@ export function Day7View({
           </header>
           <div className="d7-block-body">
             <p className="d7-helper">
-              In <strong>Freepik</strong>, each scene uses a{" "}
+              In <strong>Magnific</strong>, each scene uses a{" "}
               <strong>start frame</strong> and an <strong>end frame</strong>. Upload
               the two pictures, paste the motion line, and it fills in the
               movement. The end of one scene is the start of the next — that&apos;s
@@ -269,7 +269,7 @@ export function Day7View({
             {pairs.map((p) => {
               const startLabel = `Picture ${p.startIndex + 1}`;
               const endLabel = `Picture ${p.endIndex + 1}`;
-              const motion = buildFreepikMotionPrompt(p.scene, startLabel, endLabel);
+              const motion = buildMagnificMotionPrompt(p.scene, startLabel, endLabel);
               const key = `sc-${p.scene.id}`;
               return (
                 <div key={p.scene.id} className="d7-scene">
@@ -297,9 +297,9 @@ export function Day7View({
                         <button
                           type="button"
                           className="v3-soft-btn"
-                          onClick={() => copyAndOpen(key, motion, FREEPIK_URL)}
+                          onClick={() => copyAndOpen(key, motion, MAGNIFIC_URL)}
                         >
-                          Copy &amp; open Freepik →
+                          Copy &amp; open Magnific →
                         </button>
                         {copiedKey === key && <span className="d7-copied">✓ Copied</span>}
                       </div>
