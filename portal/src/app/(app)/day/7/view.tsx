@@ -22,6 +22,7 @@ import {
   HIGGSFIELD_POPCORN_URL,
   MAGNIFIC_URL,
   CAPCUT_URL,
+  CAPCUT_LOGIN_URL,
 } from "@/lib/day-7-types";
 import {
   saveKeyframeImageAction,
@@ -333,6 +334,18 @@ export function Day7View({
             <p className="d7-helper">
               Bring your clips into <strong>CapCut</strong> and follow this shot
               list — clips in order, captions on top, music, and your end card.
+            </p>
+            <p className="d7-helper" style={{ marginTop: 0 }}>
+              New to CapCut?{" "}
+              <a
+                href={CAPCUT_LOGIN_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="d7-link"
+              >
+                Log in to CapCut →
+              </a>{" "}
+              first, then come back and put your clips together.
             </p>
             <div className="d7-preview">
               <p className="d7-preview-eyebrow">Your CapCut shot list</p>

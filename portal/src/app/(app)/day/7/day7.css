@@ -61,6 +61,16 @@
   color: var(--brown);
   line-height: 1.45;
 }
+.d7-link {
+  color: var(--pink-cherry);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: rgba(229, 74, 98, 0.35);
+}
+.d7-link:hover {
+  text-decoration-color: var(--pink-cherry);
+}
 .d7-soft-note {
   margin: 0;
   font-family: var(--font-hand);
