@@ -24,7 +24,9 @@ import type { AdStoryboard, Scene, Keyframe, AdIdea } from "@/lib/day-6-types";
 export const GEMINI_URL = "https://gemini.google.com/";
 export const HIGGSFIELD_POPCORN_URL = "https://higgsfield.ai/popcorn";
 export const MAGNIFIC_URL = "https://www.magnific.com/app/ai-video-generator";
-export const CAPCUT_URL = "https://www.capcut.com/";
+// Opens the CapCut web editor workspace directly (a new custom project).
+export const CAPCUT_URL =
+  "https://www.capcut.com/editor?from_page=work_space&__action_from=my_draft&position=my_draft&enter_from=create_new&scenario=custom";
 // The web editor — girls log in here and put their clips together.
 export const CAPCUT_LOGIN_URL = "https://www.capcut.com/login";
 
