@@ -7,9 +7,11 @@ import { z } from "zod";
 import { isValidPhotoDataUrl } from "@/lib/photo";
 import {
   uploadPhotoFromDataUrl,
-  uploadBinary,
+  createSignedUpload,
+  publicUrlForPath,
   deletePhoto,
-  pathFromPublicUrl,
+  parsePublicUrl,
+  VIDEO_BUCKET,
 } from "@/lib/supabase";
 import {
   ARTIFACT_KEYFRAME,
@@ -93,28 +95,57 @@ export async function saveKeyframeImageAction(payload: unknown): Promise<UrlResu
   return { url };
 }
 
-// ── Step 4a · final video (raw binary via FormData) ──────────────
+// ── Step 4a · final video (direct signed upload to Supabase) ─────
+//
+// The whole video used to stream through this server action, but Vercel
+// caps server-action request bodies at ~4.5MB — so any real 15-second clip
+// (10–120MB) failed. We now mint a signed upload URL and let the BROWSER PUT
+// the file straight to the "girlsvideos" bucket, exactly like the Day-2
+// 3D-model flow — skipping that cap entirely. (Ceiling is now the bucket's
+// own 50MB limit, matched by MAX_VIDEO_BYTES.)
 
-export async function uploadAdVideoAction(formData: FormData): Promise<UrlResult> {
+/** Mint a signed upload URL so the browser can PUT the video to Supabase. */
+export async function createAdVideoUploadUrlAction(
+  fileName: string,
+  fileSize: number
+): Promise<{ uploadUrl: string; path: string; ext: string } | { error: string }> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
   }
-  const file = formData.get("file");
-  if (!(file instanceof File)) return { error: "No video picked." };
-  const ext = (file.name.split(".").pop() ?? "").toLowerCase();
+  const ext = (fileName.split(".").pop() ?? "").toLowerCase();
   if (!ALLOWED_VIDEO_EXT.has(ext)) {
     return { error: "Use an .mp4, .mov, .webm, or .m4v file." };
   }
-  if (file.size > MAX_VIDEO_BYTES) {
-    return { error: "That video's too big. Keep it under ~120MB." };
+  if (typeof fileSize === "number" && fileSize > MAX_VIDEO_BYTES) {
+    return { error: "That video's too big. Keep it under 50MB." };
   }
-
-  const buffer = Buffer.from(await file.arrayBuffer());
   const path = `artifacts/${session.userId}/day-7/ad-video.${ext}`;
-  const upload = await uploadBinary(buffer, path, file.type || "video/mp4");
-  if ("error" in upload) return { error: `Upload failed: ${upload.error}` };
-  const url = `${upload.url}?v=${Date.now()}`;
+  const signed = await createSignedUpload(path, VIDEO_BUCKET);
+  if ("error" in signed) {
+    return { error: `Couldn't start upload: ${signed.error}` };
+  }
+  return { uploadUrl: signed.uploadUrl, path, ext };
+}
+
+/** Record the video Artifact after the browser has uploaded it directly. */
+export async function recordAdVideoAction(
+  path: string,
+  ext: string
+): Promise<UrlResult> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  if (!ALLOWED_VIDEO_EXT.has(ext)) {
+    return { error: "Unsupported file type." };
+  }
+  // Only accept a path inside this girl's own Day-7 folder.
+  const expectedPrefix = `artifacts/${session.userId}/day-7/ad-video.`;
+  if (!path.startsWith(expectedPrefix)) {
+    return { error: "Bad upload path." };
+  }
+  const url = `${publicUrlForPath(path, VIDEO_BUCKET)}?v=${Date.now()}`;
 
   await prisma.$transaction(async (tx) => {
     await tx.artifact.deleteMany({
@@ -220,10 +251,12 @@ export async function redoDay7Action(): Promise<Result> {
       type: { in: [ARTIFACT_KEYFRAME, ARTIFACT_VIDEO, ARTIFACT_POSTER] },
     },
   });
-  // Best-effort storage cleanup (don't gate the reset on it).
+  // Best-effort storage cleanup (don't gate the reset on it). Videos live in
+  // VIDEO_BUCKET, keyframes/posters in the photos bucket — parsePublicUrl
+  // reads the bucket off each URL so we delete from the right one.
   for (const a of artifacts) {
-    const path = pathFromPublicUrl(a.url.split("?")[0]);
-    if (path) await deletePhoto(path);
+    const parsed = parsePublicUrl(a.url.split("?")[0]);
+    if (parsed) await deletePhoto(parsed.path, parsed.bucket);
   }
   await prisma.$transaction(async (tx) => {
     await tx.artifact.deleteMany({
