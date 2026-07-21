@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const STORAGE_BUCKET = "girlsphotos";
+/** Dedicated bucket for Day-7 ad videos — kept separate from photos. */
+export const VIDEO_BUCKET = "girlsvideos";
 
 const globalForSupabase = global as unknown as {
   supabaseAdmin?: SupabaseClient;
@@ -66,11 +68,12 @@ export async function uploadPhotoFromDataUrl(
  * Delete a photo from the bucket by path. Used when admin clears a lead
  * photo. Returns true on success, false on failure (we don't gate UI on it).
  */
-export async function deletePhoto(path: string): Promise<boolean> {
+export async function deletePhoto(
+  path: string,
+  bucket: string = STORAGE_BUCKET
+): Promise<boolean> {
   const supabase = getSupabaseAdmin();
-  const { error } = await supabase.storage
-    .from(STORAGE_BUCKET)
-    .remove([path]);
+  const { error } = await supabase.storage.from(bucket).remove([path]);
   return !error;
 }
 
@@ -86,6 +89,23 @@ export function pathFromPublicUrl(url: string): string | null {
 }
 
 /**
+ * Parse a Supabase public URL into its bucket + path, whichever bucket it
+ * lives in. Used when cleaning up artifacts that may span buckets (photos
+ * vs. videos) so we delete from the right one.
+ */
+export function parsePublicUrl(
+  url: string
+): { bucket: string; path: string } | null {
+  const marker = "/storage/v1/object/public/";
+  const idx = url.indexOf(marker);
+  if (idx === -1) return null;
+  const rest = url.slice(idx + marker.length); // "<bucket>/<path>"
+  const slash = rest.indexOf("/");
+  if (slash === -1) return null;
+  return { bucket: rest.slice(0, slash), path: rest.slice(slash + 1) };
+}
+
+/**
  * Mint a short-lived signed upload URL so the BROWSER can PUT a file
  * straight to Supabase Storage — bypassing the Vercel serverless request
  * body cap (~4.5MB) that would otherwise reject large 3D model files.
@@ -94,11 +114,12 @@ export function pathFromPublicUrl(url: string): string | null {
  * with the raw file as the body. `upsert: true` lets a re-upload overwrite.
  */
 export async function createSignedUpload(
-  path: string
+  path: string,
+  bucket: string = STORAGE_BUCKET
 ): Promise<{ uploadUrl: string } | { error: string }> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase.storage
-    .from(STORAGE_BUCKET)
+    .from(bucket)
     .createSignedUploadUrl(path, { upsert: true });
   if (error || !data) {
     return { error: error?.message ?? "Couldn't create upload URL." };
@@ -112,9 +133,12 @@ export async function createSignedUpload(
 }
 
 /** Public URL for a storage path (no upload — just resolves the URL). */
-export function publicUrlForPath(path: string): string {
+export function publicUrlForPath(
+  path: string,
+  bucket: string = STORAGE_BUCKET
+): string {
   const supabase = getSupabaseAdmin();
-  const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+  const { data } = supabase.storage.from(bucket).getPublicUrl(path);
   return data.publicUrl;
 }
 

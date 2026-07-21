@@ -31,12 +31,16 @@ export const CAPCUT_URL =
 export const CAPCUT_LOGIN_URL = "https://www.capcut.com/login";
 
 // ──────────────────────────────────────────────────────────────────
-// Video upload limits. The final ad uploads as raw binary (FormData →
-// uploadBinary), same path Day 2 uses for 3D models. Server actions are
-// configured for 128MB (next.config.ts).
+// Video upload limits. The final ad uploads straight to Supabase (bucket
+// "girlsvideos") via a signed URL, so it's NOT bound by the ~4.5MB
+// server-action body cap. The real ceiling is the Supabase project's
+// global upload limit (50MB on the free plan) — this MUST stay at or under
+// the bucket's file-size limit, or uploads fail AT Supabase after transfer.
+// To raise it: upgrade Supabase, bump the global + bucket limit, then bump
+// this constant to match.
 // ──────────────────────────────────────────────────────────────────
 
-export const MAX_VIDEO_BYTES = 120_000_000; // ~120MB, under the 128MB action cap
+export const MAX_VIDEO_BYTES = 50_000_000; // 50MB — matches the girlsvideos bucket limit
 export const ALLOWED_VIDEO_EXT = new Set(["mp4", "mov", "webm", "m4v"]);
 
 export const ARTIFACT_KEYFRAME = "ad-keyframe";

@@ -26,7 +26,8 @@ import {
 } from "@/lib/day-7-types";
 import {
   saveKeyframeImageAction,
-  uploadAdVideoAction,
+  createAdVideoUploadUrlAction,
+  recordAdVideoAction,
   uploadAdPosterAction,
   submitDay7Action,
   editDay7Action,
@@ -115,8 +116,8 @@ export function Day7View({
     };
   }
 
-  async function handleVideoUpload(formData: FormData) {
-    const r = await uploadAdVideoAction(formData);
+  async function handleRecordVideo(path: string, ext: string) {
+    const r = await recordAdVideoAction(path, ext);
     if ("url" in r) setVideo(r.url);
     return r;
   }
@@ -382,7 +383,8 @@ export function Day7View({
               videoUrl={video}
               posterUrl={poster}
               disabled={isLocked}
-              onUploadVideo={handleVideoUpload}
+              onCreateVideoUploadUrl={createAdVideoUploadUrlAction}
+              onRecordVideo={handleRecordVideo}
               onUploadPoster={handlePosterUpload}
             />
           </div>
