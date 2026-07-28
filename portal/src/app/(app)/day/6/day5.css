@@ -406,7 +406,38 @@
   letter-spacing: 0.08em;
 }
 
-/* ── Block 5 · Lock the URL ── */
+/* ── Block 2 · Final polish checklist ── */
+
+.d5-checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.d5-checklist li {
+  position: relative;
+  padding: 10px 12px 10px 34px;
+  border-radius: 12px;
+  background: linear-gradient(165deg, var(--cream) 0%, #fff 70%);
+  border: 1.5px solid rgba(229, 74, 98, 0.12);
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--charcoal);
+  line-height: 1.4;
+}
+.d5-checklist li::before {
+  content: "✓";
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--pink-cherry);
+}
+
+/* ── Block 3 · Lock the URL ── */
 
 .d5-soft-note {
   margin: 0;

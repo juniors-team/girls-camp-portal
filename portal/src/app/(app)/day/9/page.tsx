@@ -9,6 +9,7 @@ import { deriveBrandName } from "@/lib/day-2-types";
 import { hydratePitchBullets } from "@/lib/day-5-types";
 import { hydrateChecklist } from "@/lib/day-8-types";
 import { pickQuote } from "@/lib/day-9-types";
+import { buildPromptContext } from "@/lib/prompt-builder/build-context";
 
 export const metadata = { title: "Day 9 — Launch Day · Girls Camp" };
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export default async function Day9Page() {
 
   const girl = await prisma.girl.findUnique({
     where: { id: session.userId },
-    include: { brand: true, dayProgress: true },
+    include: { brand: true, dayProgress: true, artifacts: true },
   });
   if (!girl) redirect("/login");
 
@@ -36,10 +37,11 @@ export default async function Day9Page() {
     "your brand";
   const quote = pickQuote(girl.displayId);
 
-  // ── Her pitch (written on Day 5) — recap + prep for launch ──
+  // ── Her pitch (written here on Day 9) + booth prep for launch ──
   const bullets = hydratePitchBullets(girl.brand?.pitchBullets);
   const tagline = girl.brand?.tagline ?? "";
   const initialChecklist = hydrateChecklist(girl.brand?.demoChecklist);
+  const ctx = buildPromptContext(girl);
 
   const day9 = girl.dayProgress.find((p) => p.day === 9);
   const isLaunched = day9?.status === "COMPLETED";
@@ -69,6 +71,7 @@ export default async function Day9Page() {
         bullets={bullets}
         tagline={tagline}
         initialChecklist={initialChecklist}
+        ctx={ctx}
         isLaunched={isLaunched}
       />
     </div>

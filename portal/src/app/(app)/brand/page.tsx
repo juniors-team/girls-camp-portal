@@ -51,8 +51,8 @@ export default async function BrandPage() {
   const voiceUses = asStringArray(brand?.brandVoiceUses);
   const voiceNever = asStringArray(brand?.brandVoiceNever);
   const pitch = asStringArray(brand?.pitchBullets);
-  // The official link is locked on Day 5; before that, fall back to the
-  // Day 4 draft so her live site is always reachable here.
+  // The official link is locked on Day 6; before that, fall back to the
+  // Day 5 draft so her live site is always reachable here.
   const siteLink = brand?.siteUrl ?? brand?.siteUrlDraft ?? null;
 
   const artifacts = await prisma.artifact.findMany({
@@ -178,7 +178,7 @@ export default async function BrandPage() {
       </PosterCard>
 
       {/* The pitch — sits under the vibe to fill the column */}
-      <PosterCard title="The pitch" unlockDay={pitch.length ? null : 8}>
+      <PosterCard title="The pitch" unlockDay={pitch.length ? null : 9}>
         {pitch.length > 0 ? (
           <ol className="space-y-1 text-sm text-[var(--charcoal)] list-decimal list-inside">
             {pitch.map((p, i) => (
@@ -305,7 +305,7 @@ export default async function BrandPage() {
             </a>
           ) : (
             <p className="mt-1 text-xs text-[var(--charcoal)]/50 italic" style={{ fontFamily: "var(--font-hand)" }}>
-              Your live link locks in on Day 5.
+              Your live link locks in on Day 6.
             </p>
           )}
         </section>

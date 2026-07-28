@@ -577,3 +577,132 @@
   color: var(--brown);
   line-height: 1.4;
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Block 1 · Pitch WRITER (bullets + tagline). Moved here from the
+   old Day 6 pitch day. d9p-write- classes; V3 soft.
+   ───────────────────────────────────────────────────────────── */
+.d9p-write-helper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: linear-gradient(165deg, var(--pink-soft) 0%, #fff 85%);
+  border: 1.5px solid rgba(229, 74, 98, 0.15);
+}
+.d9p-write-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.d9p-write-copied {
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--pink-berry);
+}
+.d9p-write {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.d9p-write-item {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: white;
+  border: 1.5px solid rgba(229, 74, 98, 0.14);
+  transition: border-color 0.15s ease;
+}
+.d9p-write-item.is-filled {
+  border-color: rgba(112, 193, 154, 0.5);
+  background: linear-gradient(165deg, #f2fbf6 0%, #fff 80%);
+}
+.d9p-write-dot {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--pink-coral), var(--pink-cherry));
+  color: white;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.d9p-write-item.is-filled .d9p-write-dot {
+  background: linear-gradient(180deg, #7fd0a6, var(--mint-deep, #4fae82));
+}
+.d9p-write-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.d9p-write-label {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--charcoal);
+}
+.d9p-write-optional {
+  font-weight: 500;
+  color: var(--brown);
+}
+.d9p-write-hint {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brown);
+  line-height: 1.4;
+}
+.d9p-write-input,
+.d9p-write-tagline-input {
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(229, 74, 98, 0.18);
+  background: var(--cream, #fffaf5);
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--charcoal);
+  resize: vertical;
+  transition: border-color 0.15s ease;
+}
+.d9p-write-input:focus,
+.d9p-write-tagline-input:focus {
+  outline: none;
+  border-color: var(--pink-cherry);
+  background: white;
+}
+.d9p-write-count {
+  align-self: flex-end;
+  font-family: var(--font-body);
+  font-size: 11px;
+  color: var(--brown);
+  opacity: 0.7;
+}
+.d9p-write-tagline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1.5px dashed rgba(229, 74, 98, 0.22);
+}
+.d9p-write-meta {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pink-berry);
+}

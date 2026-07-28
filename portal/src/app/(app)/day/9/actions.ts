@@ -9,6 +9,12 @@ import {
   hydrateChecklist,
   pitchPrepReady,
 } from "@/lib/day-8-types";
+import {
+  PITCH_BULLET_COUNT,
+  MAX_BULLET_LEN,
+  MAX_TAGLINE_LEN,
+  hydratePitchBullets,
+} from "@/lib/day-5-types";
 
 type Result = { error: string } | { ok: true };
 
@@ -23,6 +29,55 @@ async function checkpointDay9(girlId: string) {
       data: { girlId, day: 9, status: "IN_PROGRESS" },
     });
   }
+}
+
+// ── Pitch: 5 bullets + tagline (written here on Day 9) ───────────
+
+const pitchBulletsSchema = z
+  .array(z.string().max(MAX_BULLET_LEN))
+  .max(PITCH_BULLET_COUNT);
+
+/** Save the 5 pitch bullets (debounced client-side). Stored as a length-5
+ *  array; blanks are kept so each slot stays aligned to its beat. */
+export async function savePitchBulletsAction(payload: unknown): Promise<Result> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  const parsed = pitchBulletsSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { error: "Couldn't save your pitch bullets." };
+  }
+  const bullets = hydratePitchBullets(parsed.data);
+  const json = bullets as unknown as Prisma.InputJsonValue;
+  await prisma.brand.upsert({
+    where: { girlId: session.userId },
+    update: { pitchBullets: json },
+    create: { girlId: session.userId, pitchBullets: json },
+  });
+  await checkpointDay9(session.userId);
+  return { ok: true };
+}
+
+const taglineSchema = z.string().max(MAX_TAGLINE_LEN);
+
+/** Save the one-line tagline (debounced). */
+export async function saveTaglineAction(text: unknown): Promise<Result> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  const parsed = taglineSchema.safeParse(text);
+  if (!parsed.success) {
+    return { error: `Keep your tagline under ${MAX_TAGLINE_LEN} characters.` };
+  }
+  await prisma.brand.upsert({
+    where: { girlId: session.userId },
+    update: { tagline: parsed.data.trim() },
+    create: { girlId: session.userId, tagline: parsed.data.trim() },
+  });
+  await checkpointDay9(session.userId);
+  return { ok: true };
 }
 
 // ── Demo-prep checklist ──────────────────────────────────────────

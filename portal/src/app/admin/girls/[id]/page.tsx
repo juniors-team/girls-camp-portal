@@ -243,7 +243,7 @@ export default async function GirlDetailPage({
               )}
               {pitchBullets.length > 0 && (
                 <ListField
-                  label="Pitch (Day 5)"
+                  label="Pitch (Day 9)"
                   items={pitchBullets}
                 />
               )}

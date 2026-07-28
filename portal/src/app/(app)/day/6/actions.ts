@@ -1,22 +1,14 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/session";
 import { z } from "zod";
-import {
-  PITCH_BULLET_COUNT,
-  MAX_BULLET_LEN,
-  MAX_TAGLINE_LEN,
-  hydratePitchBullets,
-  filledBulletCount,
-} from "@/lib/day-5-types";
 
 type Result = { error: string } | { ok: true };
 
 /** Mark Day 6 IN_PROGRESS the first time she saves anything — keeps the
  *  journey map honest even if she never submits. Never downgrades COMPLETED. */
-async function checkpointDay5(girlId: string) {
+async function checkpointDay6(girlId: string) {
   const existing = await prisma.dayProgress.findUnique({
     where: { girlId_day: { girlId, day: 6 } },
   });
@@ -25,57 +17,6 @@ async function checkpointDay5(girlId: string) {
       data: { girlId, day: 6, status: "IN_PROGRESS" },
     });
   }
-}
-
-// ── 5 pitch bullets ──────────────────────────────────────────────
-
-const pitchBulletsSchema = z
-  .array(z.string().max(MAX_BULLET_LEN))
-  .max(PITCH_BULLET_COUNT);
-
-/** Save the 5 pitch bullets (debounced client-side). Stored as a length-5
- *  array; blanks are kept so each slot stays aligned to its beat. */
-export async function savePitchBulletsAction(payload: unknown): Promise<Result> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  const parsed = pitchBulletsSchema.safeParse(payload);
-  if (!parsed.success) {
-    return { error: "Couldn't save your pitch bullets." };
-  }
-  const bullets = hydratePitchBullets(parsed.data);
-  const json = bullets as unknown as Prisma.InputJsonValue;
-  await prisma.brand.upsert({
-    where: { girlId: session.userId },
-    update: { pitchBullets: json },
-    create: { girlId: session.userId, pitchBullets: json },
-  });
-  await checkpointDay5(session.userId);
-  return { ok: true };
-}
-
-// ── Tagline ──────────────────────────────────────────────────────
-
-const taglineSchema = z.string().max(MAX_TAGLINE_LEN);
-
-/** Save the one-line tagline (debounced). */
-export async function saveTaglineAction(text: unknown): Promise<Result> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  const parsed = taglineSchema.safeParse(text);
-  if (!parsed.success) {
-    return { error: `Keep your tagline under ${MAX_TAGLINE_LEN} characters.` };
-  }
-  await prisma.brand.upsert({
-    where: { girlId: session.userId },
-    update: { tagline: parsed.data.trim() },
-    create: { girlId: session.userId, tagline: parsed.data.trim() },
-  });
-  await checkpointDay5(session.userId);
-  return { ok: true };
 }
 
 // ── Final (official) site URL — the light-polish lock ────────────
@@ -104,16 +45,16 @@ export async function saveFinalSiteUrlAction(url: unknown): Promise<Result> {
     update: { siteUrl: parsed.data },
     create: { girlId: session.userId, siteUrl: parsed.data },
   });
-  await checkpointDay5(session.userId);
+  await checkpointDay6(session.userId);
   return { ok: true };
 }
 
 // ── Submit · Edit · Redo ─────────────────────────────────────────
 
-/** Final Day 6 submit. Pitch first-pass needs at least 3 of 5 bullets so
- *  the core (what · who · why) lands; tagline + final URL stay optional so
- *  the day isn't blocked when Day 5's deploy hasn't merged yet. */
-export async function submitDay5Action(): Promise<Result> {
+/** Final Day 6 submit. Day 6's one job is to lock the official site link, so
+ *  the day completes as long as a final URL is present — the locked Brand.siteUrl,
+ *  or the Day 5 draft she's about to confirm. */
+export async function submitDay6Action(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
@@ -124,9 +65,9 @@ export async function submitDay5Action(): Promise<Result> {
   });
   if (!girl) return { error: "Girl not found." };
 
-  const bullets = hydratePitchBullets(girl.brand?.pitchBullets);
-  if (filledBulletCount(bullets) < 3) {
-    return { error: "Write at least 3 of your 5 pitch bullets first." };
+  const finalUrl = (girl.brand?.siteUrl ?? girl.brand?.siteUrlDraft ?? "").trim();
+  if (!finalUrl) {
+    return { error: "Lock your live link first." };
   }
 
   const now = new Date();
@@ -144,7 +85,7 @@ export async function submitDay5Action(): Promise<Result> {
 }
 
 /** Reopen Day 6 without clearing anything. */
-export async function editDay5Action(): Promise<Result> {
+export async function editDay6Action(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
@@ -156,9 +97,9 @@ export async function editDay5Action(): Promise<Result> {
   return { ok: true };
 }
 
-/** Start the pitch over — clears bullets + tagline (keeps the locked URL
- *  and every earlier day's work). */
-export async function redoDay5Action(): Promise<Result> {
+/** Unlock the official link — clears Brand.siteUrl and reverts Day 6 to
+ *  IN_PROGRESS. Every earlier day's work (and the Day 5 draft) stays. */
+export async function redoDay6Action(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
@@ -166,8 +107,7 @@ export async function redoDay5Action(): Promise<Result> {
   await prisma.$transaction(async (tx) => {
     await tx.brand.update({
       where: { girlId: session.userId },
-      // Json column: setting [] actually clears it (undefined would skip).
-      data: { pitchBullets: [] as unknown as Prisma.InputJsonValue, tagline: null },
+      data: { siteUrl: null },
     });
     await tx.dayProgress.update({
       where: { girlId_day: { girlId: session.userId, day: 6 } },

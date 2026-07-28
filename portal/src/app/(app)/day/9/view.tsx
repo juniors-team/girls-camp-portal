@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Celebration } from "@/components/celebration/Celebration";
 import { useRayda } from "@/components/rayda-context";
-import { PITCH_SLOTS, bulletFilled, filledBulletCount } from "@/lib/day-5-types";
+import {
+  PITCH_SLOTS,
+  MAX_BULLET_LEN,
+  MAX_TAGLINE_LEN,
+  buildPitchHelperPrompt,
+  filledBulletCount,
+} from "@/lib/day-5-types";
 import {
   PREP_GROUPS,
   PITCH_TARGET_SECONDS,
@@ -13,12 +19,17 @@ import {
   pitchPrepReady,
 } from "@/lib/day-8-types";
 import type { LaunchQuote } from "@/lib/day-9-types";
+import type { PromptContext } from "@/lib/prompt-builder/types";
 import {
+  savePitchBulletsAction,
+  saveTaglineAction,
   saveDemoChecklistAction,
   submitDay9Action,
   editDay9Action,
 } from "./actions";
 import "./day9.css";
+
+const CHATGPT_URL = "https://chat.openai.com/";
 
 // Tone A (Opener) — the finale. Lock the pitch, ready the booth, then launch.
 const RAYDA_INTRO =
@@ -30,6 +41,7 @@ type Props = {
   bullets: string[];
   tagline: string;
   initialChecklist: string[];
+  ctx: PromptContext;
   isLaunched: boolean;
 };
 
@@ -179,9 +191,10 @@ function PracticeRecorder() {
 export function Day9View({
   brandName,
   quote,
-  bullets,
-  tagline,
+  bullets: initialBullets,
+  tagline: initialTagline,
   initialChecklist,
+  ctx,
   isLaunched,
 }: Props) {
   const router = useRouter();
@@ -192,11 +205,61 @@ export function Day9View({
     return () => setPageDefault(null);
   }, [setPageDefault]);
 
+  const [bullets, setBullets] = useState<string[]>(initialBullets);
+  const [tagline, setTagline] = useState<string>(initialTagline);
   const [checked, setChecked] = useState<string[]>(initialChecklist);
+  const [savingBullets, startSaveBullets] = useTransition();
   const [launching, startLaunch] = useTransition();
   const [pendingEdit, startEdit] = useTransition();
+  const [helperCopied, setHelperCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
+
+  // ── Debounced pitch saves (skip first run — matches DB) ──
+  const bulletsMounted = useRef(false);
+  const taglineMounted = useRef(false);
+  useEffect(() => {
+    if (!bulletsMounted.current) { bulletsMounted.current = true; return; }
+    if (isLaunched) return;
+    const t = window.setTimeout(() => {
+      startSaveBullets(async () => {
+        const r = await savePitchBulletsAction(bullets);
+        if ("error" in r) setError(r.error);
+      });
+    }, 400);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bullets]);
+  useEffect(() => {
+    if (!taglineMounted.current) { taglineMounted.current = true; return; }
+    if (isLaunched) return;
+    const t = window.setTimeout(() => {
+      void saveTaglineAction(tagline);
+    }, 400);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tagline]);
+
+  function setBullet(i: number, value: string) {
+    if (isLaunched) return;
+    setError(null);
+    setBullets((prev) => {
+      const next = [...prev];
+      next[i] = value.slice(0, MAX_BULLET_LEN);
+      return next;
+    });
+  }
+
+  const helperPrompt = useMemo(() => buildPitchHelperPrompt(ctx), [ctx]);
+  async function copyHelperAndOpen() {
+    setError(null);
+    try {
+      await navigator.clipboard.writeText(helperPrompt);
+      setHelperCopied(true);
+      window.setTimeout(() => setHelperCopied(false), 3500);
+    } catch { /* still open the tool */ }
+    window.open(CHATGPT_URL, "_blank", "noopener,noreferrer");
+  }
 
   // Skip the first save effect — initial state already matches the DB.
   const checklistMounted = useRef(false);
@@ -248,7 +311,6 @@ export function Day9View({
   }
 
   const filledCount = filledBulletCount(bullets);
-  const hasPitch = filledCount > 0;
   const submitReady = pitchPrepReady(checked);
 
   return (
@@ -262,51 +324,92 @@ export function Day9View({
         <p className="d9-quote-author">— {quote.author}</p>
       </section>
 
-      {/* ───────────── BLOCK 1 · Recap your pitch ───────────── */}
+      {/* ───────────── BLOCK 1 · Write your pitch ───────────── */}
       <section className="d9-block">
         <header className="d9-block-head">
           <span className="d9-block-n">1</span>
-          <h2 className="d9-block-title">Your pitch</h2>
+          <h2 className="d9-block-title">Write your pitch</h2>
         </header>
         <div className="d9-block-body">
-          {hasPitch ? (
-            <>
+          <p className="d9-helper">
+            Your pitch is 5 short lines — what it is, who it&apos;s for, why it
+            matters, what makes it yours, and the ask. Bullets, not a script:
+            short enough to remember, real enough to mean it.
+          </p>
+
+          {!isLaunched && (
+            <div className="d9p-write-helper">
               <p className="d9-helper">
-                The 5 bullets you wrote on Day 5. Read them, then close your eyes
-                and try them from memory.
+                Stuck? This prompt already knows your whole brand. Copy it into
+                ChatGPT for starter bullets — then rewrite them in <i>your</i>{" "}
+                words. Don&apos;t paste it back as-is.
               </p>
-              <div className="d9p-card">
-                <div className="d9p-card-head">
-                  <p className="d9p-card-brand">{brandName}</p>
-                  {tagline.trim() && (
-                    <p className="d9p-card-tagline">&ldquo;{tagline.trim()}&rdquo;</p>
-                  )}
-                </div>
-                <ol className="d9p-bullets">
-                  {PITCH_SLOTS.map((slot) => {
-                    const value = (bullets[slot.key] ?? "").trim();
-                    const filled = bulletFilled(value);
-                    return (
-                      <li key={slot.key} className={filled ? "" : "is-blank"}>
-                        <span className="d9p-beat">{slot.label}</span>
-                        <span className="d9p-beat-text">{value || "—"}</span>
-                      </li>
-                    );
-                  })}
-                </ol>
+              <div className="d9p-write-actions">
+                <button type="button" className="v3-glossy" onClick={copyHelperAndOpen}>
+                  Copy &amp; open ChatGPT →
+                </button>
+                {helperCopied && (
+                  <span className="d9p-write-copied">✓ Copied. Paste it into ChatGPT.</span>
+                )}
               </div>
-            </>
-          ) : (
-            <div className="d9p-empty">
-              <p className="d9-helper">
-                You haven&apos;t written your pitch yet — that happens on Day 5.
-                Pop back, write your 5 bullets, then come here to practice.
-              </p>
-              <Link href="/day/5" className="d9p-empty-link">
-                Go to Day 5 → write my pitch
-              </Link>
             </div>
           )}
+
+          <ol className="d9p-write">
+            {PITCH_SLOTS.map((slot) => {
+              const value = bullets[slot.key] ?? "";
+              const filled = value.trim().length > 0;
+              return (
+                <li key={slot.key} className={`d9p-write-item${filled ? " is-filled" : ""}`}>
+                  <span className="d9p-write-dot" aria-hidden>
+                    {filled ? "✓" : slot.key + 1}
+                  </span>
+                  <div className="d9p-write-main">
+                    <label className="d9p-write-label" htmlFor={`d9-bullet-${slot.key}`}>
+                      {slot.label}
+                    </label>
+                    <p className="d9p-write-hint">{slot.helper}</p>
+                    <textarea
+                      id={`d9-bullet-${slot.key}`}
+                      className="d9p-write-input"
+                      value={value}
+                      onChange={(e) => setBullet(slot.key, e.target.value)}
+                      placeholder={slot.placeholder}
+                      rows={2}
+                      maxLength={MAX_BULLET_LEN}
+                      disabled={isLaunched}
+                    />
+                    <span className="d9p-write-count">
+                      {value.length}/{MAX_BULLET_LEN}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="d9p-write-tagline">
+            <label className="d9p-write-label" htmlFor="d9-tagline">
+              Your tagline <span className="d9p-write-optional">(optional)</span>
+            </label>
+            <p className="d9p-write-hint">
+              Six words or fewer — the line on your poster.
+            </p>
+            <input
+              id="d9-tagline"
+              className="d9p-write-tagline-input"
+              value={tagline}
+              onChange={(e) => setTagline(e.target.value.slice(0, MAX_TAGLINE_LEN))}
+              placeholder="Make something that's yours."
+              maxLength={MAX_TAGLINE_LEN}
+              disabled={isLaunched}
+            />
+          </div>
+
+          <p className="d9p-write-meta">
+            {filledCount} of 5 bullets written
+            {savingBullets && " · Saving…"}
+          </p>
         </div>
       </section>
 
