@@ -535,13 +535,13 @@ function buildVibePrompt({
   const desc = day1.description || "this brand";
   const audPhrase = `${audience.ageRange} who care about ${audience.caresAbout}`;
   const subjectLine = name
-    ? `A poster-style mood board for a brand called "${name}".`
-    : `A poster-style mood board capturing the feeling of this brand.`;
+    ? `A moodboard collage for a brand called "${name}".`
+    : `A moodboard collage capturing the feeling of this brand.`;
 
   return `Generate an image with these instructions:
 
 SUBJECT
-${subjectLine} Show what this brand FEELS like — the vibe, not the product.
+${subjectLine} A clean, gridded brand moodboard — like a designer's inspiration board — made of several neatly aligned tiles on an airy cream background. The tiles mix: soft-focus PHOTO vignettes (a few small photos in a tidy grid), a strip or column of round COLOR-SWATCH dots in the brand palette, and a couple of small delicate LINE-ART accents (little botanical sprigs, simple icons, or symbols). Together they say what this brand FEELS like — the vibe, not the product.
 
 BRAND CONTEXT
 ${desc}
@@ -551,20 +551,20 @@ Where they hang out: ${audience.spendsTimeAt}.
 MOOD
 Feels ${feelings.join(", ")}. Energy is ${tone.join(", ")}.
 
-COLOR PALETTE (use these as the dominant colors)
+COLOR PALETTE (use these as the dominant colors — show them as a swatch strip AND tint the photos)
 - Main: ${colors.main}
 - Accent: ${colors.accent1}
 - Accent: ${colors.accent2}
 
 STYLE
-Editorial magazine cover, warm and premium-cute. Soft composition; risograph/watercolor textures welcome. Modern, not retro.
+Editorial brand moodboard — warm and premium-cute, calm and curated. Clean rounded-rectangle photo tiles with soft shadows, a neat set of round color-swatch dots, and delicate thin line-art botanical/icon accents. Lots of cream negative space. Modern and soft, not retro, not busy.
 
 COMPOSITION
-Square. One centered focal element with breathing room. Soft light, slight grain.
+Square. A tidy, well-aligned grid of tiles on a cream ground — a block of 3–6 rectangular photo tiles arranged in an even grid, a row or column of round color-swatch dots, and one or two small line-art accents tucked into the whitespace. Generous even margins between tiles so it breathes. Cohesive palette ties every tile together. Soft light, slight grain.
 
 DO NOT INCLUDE
-No text, words, letters, numbers, logos, captions, or watermarks.
+No readable text, words, letters, numbers, captions, or watermarks. Simple pictorial icons and thin line-art doodles are welcome, but no written labels on them.
 
 GOAL
-The FEELING of the brand, not a literal product shot.`;
+The FEELING of the brand as a calm, curated moodboard of photos, swatches, and accents, not a literal product shot.`;
 }
