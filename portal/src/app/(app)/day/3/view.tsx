@@ -524,81 +524,76 @@ export function Day3View({
               </label>
             )}
           </div>
+
+          {/* Meshy 3D model — right here with the render image (optional) */}
+          {logo3DRenderUrl && (
+            <div className="d2-upload">
+              <p className="d2-upload-eyebrow">
+                Then turn it into a real 3D model{" "}
+                <span className="d2-optional-badge">Optional</span>
+              </p>
+              <p className="d2-upload-sub">
+                Open Meshy → <i>Image to 3D</i>, upload the 3D-render image above,
+                then download the model (<i>.glb / .obj / .stl / .fbx</i>, or the{" "}
+                <i>.zip</i> bundle) and upload it here. Skippable if Meshy
+                won&apos;t cooperate.
+              </p>
+              <a
+                href={MESHY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="v3-soft-btn"
+                style={{ alignSelf: "flex-start" }}
+              >
+                Open Meshy.ai ↗
+              </a>
+
+              {logo3DUrl ? (
+                <div className="d2-upload-done">
+                  <div className="d2l-3d-pill">
+                    <span aria-hidden>🧊</span> 3D logo saved
+                  </div>
+                  <a
+                    href={logo3DUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="v3-soft-btn"
+                  >
+                    Open file ↗
+                  </a>
+                  <button
+                    type="button"
+                    className="v3-soft-btn"
+                    onClick={handle3DReplace}
+                    disabled={saving3D || isLocked}
+                  >
+                    ↺ Replace
+                  </button>
+                </div>
+              ) : (
+                <label className="d2-upload-cta">
+                  <input
+                    type="file"
+                    accept={THREE_D_ACCEPT}
+                    onChange={handle3DUpload}
+                    hidden
+                    disabled={saving3D || isLocked}
+                  />
+                  <span className="v3-glossy" style={{ pointerEvents: "none" }}>
+                    {saving3D ? "Uploading…" : "Upload 3D file (.glb / .stl / .zip)"}
+                  </span>
+                </label>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
-      {/* 2 — MESHY 3D MODEL (optional) */}
+      {/* 2 — EXTRA PRINT: DESCRIBE (optional) */}
       {logo3DRenderUrl && (
         <section className="d2-block">
           <header className="d2-block-head">
             <span className="d2-block-n">2</span>
-            <h2 className="d2-block-title">Turn it into a real 3D model</h2>
-            <span className="d2-optional-badge">Optional</span>
-          </header>
-          <div className="d2-block-body">
-            <p className="d2-helper">
-              This step is a bonus — if Meshy won&apos;t cooperate, you can skip
-              it and still finish Day 3. Open Meshy. Use <i>Image to 3D</i>.
-              Upload the <b>3D-render image</b> from the previous step (the one
-              that looks like a sculpted object). Generate the 3D model, then
-              download it — a <i>.glb / .obj / .stl / .fbx</i> file, or the
-              whole <i>.zip</i> bundle — and bring it back here.
-            </p>
-            <a
-              href={MESHY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="v3-soft-btn"
-              style={{ alignSelf: "flex-start" }}
-            >
-              Open Meshy.ai ↗
-            </a>
-
-            {logo3DUrl ? (
-              <div className="d2-upload-done">
-                <div className="d2l-3d-pill">
-                  <span aria-hidden>🧊</span> 3D logo saved
-                </div>
-                <a
-                  href={logo3DUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="v3-soft-btn"
-                >
-                  Open file ↗
-                </a>
-                <button
-                  type="button"
-                  className="v3-soft-btn"
-                  onClick={handle3DReplace}
-                  disabled={saving3D || isLocked}
-                >
-                  ↺ Replace
-                </button>
-              </div>
-            ) : (
-              <label className="d2-upload-cta">
-                <input
-                  type="file"
-                  accept={THREE_D_ACCEPT}
-                  onChange={handle3DUpload}
-                  hidden
-                  disabled={saving3D || isLocked}
-                />
-                <span className="v3-glossy" style={{ pointerEvents: "none" }}>
-                  {saving3D ? "Uploading…" : "Upload 3D file (.glb / .stl / .zip)"}
-                </span>
-              </label>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* 3 — EXTRA PRINT: DESCRIBE (optional) */}
-      {logo3DRenderUrl && (
-        <section className="d2-block">
-          <header className="d2-block-head">
-            <span className="d2-block-n">3</span>
             <h2 className="d2-block-title">Extra print — describe your bonus</h2>
             <span className="d2-optional-badge">Optional</span>
           </header>
@@ -629,11 +624,11 @@ export function Day3View({
         </section>
       )}
 
-      {/* 4 — EXTRA PRINT: 3D RENDER */}
+      {/* 3 — EXTRA PRINT: 3D RENDER */}
       {extraPrintDesc.trim().length >= 2 && (
         <section className="d2-block">
           <header className="d2-block-head">
-            <span className="d2-block-n">4</span>
+            <span className="d2-block-n">3</span>
             <h2 className="d2-block-title">Make your extra print 3D in Gemini</h2>
           </header>
           <div className="d2-block-body">
@@ -697,11 +692,11 @@ export function Day3View({
         </section>
       )}
 
-      {/* 5 — EXTRA PRINT: MESHY 3D MODEL */}
+      {/* 4 — EXTRA PRINT: MESHY 3D MODEL */}
       {extraPrint3DRenderUrl && (
         <section className="d2-block">
           <header className="d2-block-head">
-            <span className="d2-block-n">5</span>
+            <span className="d2-block-n">4</span>
             <h2 className="d2-block-title">Turn it into a 3D model in Meshy</h2>
           </header>
           <div className="d2-block-body">
