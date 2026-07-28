@@ -53,9 +53,11 @@ BRIEF = the "what and why." BUILD = the "how." TIMELINE = the "when." RAYDA_VOIC
 - Voice doc at `content/RAYDA_VOICE.md` defines tone, dos/don'ts, sample copy library.
 - Visual: minimal gradient circle avatar for now. May upgrade to illustrated mascot later.
 
-### Stage-based journey (NOT day-by-day) — locked May 14, 2026
-- The post-login main page (`/dashboard`) is a **6-stage journey map**, not a 10-day list.
-- Stages: 1·Ideation (Day 1) · 2·Brand Story (Day 2) · 3·Production (Days 3,4,5) · 4·Marketing (Days 6,7) · 5·Pitch (Day 8) · 6·Demo (Day 9).
+### Stage-based journey (NOT day-by-day) — locked May 14, 2026; Brand Story split into 2 days July 28, 2026
+- The post-login main page (`/dashboard`) is a **5-stage journey map**, not a 10-day list.
+- Stages: 1·Ideation (Day 1) · 2·Brand Story (Days 2–3) · 3·Production (Days 4,5,6) · 4·Marketing (Days 7,8) · 5·Demo (Day 9).
+- **Brand Story is 2 days:** Day 2 = the look (moodboard + brand identity + 2D logo, at `/day/2` and `/day/2/logo`); Day 3 = "Make It 3D" (turn the 2D logo into a 3D model via Meshy + an extra 3D brand object, at `/day/3`).
+- The old standalone Pitch day was **merged into Day 9 (Launch)** — Day 9 is now pitch prep + booth + launch.
 - Days still exist as where work happens, but stages are the mental model the girl sees and progresses through.
 - Full spec at `content/STAGES.md` — includes layout, routing (`/stage/[s]` new route), color mapping per stage, status derivation from `DayProgress`, all-pages list updated, Claude Design prompt for the journey map.
 - Schema unchanged — stage status is derived from existing `DayProgress` rows.

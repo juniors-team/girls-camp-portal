@@ -1,150 +1,144 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/session";
-import { z } from "zod";
+import { isValidPhotoDataUrl } from "@/lib/photo";
 import {
-  PITCH_BULLET_COUNT,
-  MAX_BULLET_LEN,
-  MAX_TAGLINE_LEN,
-  hydratePitchBullets,
-  filledBulletCount,
-} from "@/lib/day-5-types";
+  uploadPhotoFromDataUrl,
+  deletePhoto,
+  pathFromPublicUrl,
+} from "@/lib/supabase";
+import { isValidSiteUrl, normalizeSiteUrl } from "@/lib/day-4-types";
 
 type Result = { error: string } | { ok: true };
+type UrlResult = { error: string } | { url: string };
 
-/** Mark Day 5 IN_PROGRESS the first time she saves anything — keeps the
- *  journey map honest even if she never submits. Never downgrades COMPLETED. */
-async function checkpointDay5(girlId: string) {
-  const existing = await prisma.dayProgress.findUnique({
-    where: { girlId_day: { girlId, day: 5 } },
-  });
-  if (!existing) {
-    await prisma.dayProgress.create({
-      data: { girlId, day: 5, status: "IN_PROGRESS" },
-    });
-  }
-}
+const SCREENSHOT_TYPE = "site-screenshot";
 
-// ── 5 pitch bullets ──────────────────────────────────────────────
-
-const pitchBulletsSchema = z
-  .array(z.string().max(MAX_BULLET_LEN))
-  .max(PITCH_BULLET_COUNT);
-
-/** Save the 5 pitch bullets (debounced client-side). Stored as a length-5
- *  array; blanks are kept so each slot stays aligned to its beat. */
-export async function savePitchBulletsAction(payload: unknown): Promise<Result> {
+/**
+ * Save her live Replit URL as a draft (Brand.siteUrlDraft). Fired on blur
+ * so the link isn't lost mid-flow. Light-touch: saves whatever non-empty
+ * value she has so far — final validation happens on submit.
+ */
+export async function saveSiteUrlDraftAction(url: unknown): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
   }
-  const parsed = pitchBulletsSchema.safeParse(payload);
-  if (!parsed.success) {
-    return { error: "Couldn't save your pitch bullets." };
+  if (typeof url !== "string" || url.length > 2000) {
+    return { error: "That link is too long." };
   }
-  const bullets = hydratePitchBullets(parsed.data);
-  const json = bullets as unknown as Prisma.InputJsonValue;
+  const value = url.trim() ? normalizeSiteUrl(url) : "";
   await prisma.brand.upsert({
     where: { girlId: session.userId },
-    update: { pitchBullets: json },
-    create: { girlId: session.userId, pitchBullets: json },
+    update: { siteUrlDraft: value || null },
+    create: { girlId: session.userId, siteUrlDraft: value || null },
   });
-  await checkpointDay5(session.userId);
-  return { ok: true };
-}
-
-// ── Tagline ──────────────────────────────────────────────────────
-
-const taglineSchema = z.string().max(MAX_TAGLINE_LEN);
-
-/** Save the one-line tagline (debounced). */
-export async function saveTaglineAction(text: unknown): Promise<Result> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  const parsed = taglineSchema.safeParse(text);
-  if (!parsed.success) {
-    return { error: `Keep your tagline under ${MAX_TAGLINE_LEN} characters.` };
-  }
-  await prisma.brand.upsert({
-    where: { girlId: session.userId },
-    update: { tagline: parsed.data.trim() },
-    create: { girlId: session.userId, tagline: parsed.data.trim() },
-  });
-  await checkpointDay5(session.userId);
-  return { ok: true };
-}
-
-// ── Final (official) site URL — the light-polish lock ────────────
-
-const siteUrlSchema = z
-  .string()
-  .trim()
-  .max(500)
-  .refine((s) => s === "" || /^https?:\/\//i.test(s), {
-    message: "Your link should start with http:// or https://",
-  });
-
-/** Lock the final, official site URL → Brand.siteUrl. Prefilled from the
- *  Day 4 draft; she confirms it or pastes a re-published one. */
-export async function saveFinalSiteUrlAction(url: unknown): Promise<Result> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  const parsed = siteUrlSchema.safeParse(url);
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "That link looks off." };
-  }
-  await prisma.brand.upsert({
-    where: { girlId: session.userId },
-    update: { siteUrl: parsed.data },
-    create: { girlId: session.userId, siteUrl: parsed.data },
-  });
-  await checkpointDay5(session.userId);
-  return { ok: true };
-}
-
-// ── Submit · Edit · Redo ─────────────────────────────────────────
-
-/** Final Day 5 submit. Pitch first-pass needs at least 3 of 5 bullets so
- *  the core (what · who · why) lands; tagline + final URL stay optional so
- *  the day isn't blocked when Day 4's deploy hasn't merged yet. */
-export async function submitDay5Action(): Promise<Result> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  const girl = await prisma.girl.findUnique({
-    where: { id: session.userId },
-    include: { brand: true },
-  });
-  if (!girl) return { error: "Girl not found." };
-
-  const bullets = hydratePitchBullets(girl.brand?.pitchBullets);
-  if (filledBulletCount(bullets) < 3) {
-    return { error: "Write at least 3 of your 5 pitch bullets first." };
-  }
-
-  const now = new Date();
+  // Mark Day 5 in progress the moment she starts pasting a link.
   await prisma.dayProgress.upsert({
     where: { girlId_day: { girlId: session.userId, day: 5 } },
-    update: { status: "COMPLETED", completedAt: now },
-    create: {
-      girlId: session.userId,
-      day: 5,
-      status: "COMPLETED",
-      completedAt: now,
-    },
+    update: { status: "IN_PROGRESS" },
+    create: { girlId: session.userId, day: 5, status: "IN_PROGRESS" },
   });
   return { ok: true };
 }
 
-/** Reopen Day 5 without clearing anything. */
-export async function editDay5Action(): Promise<Result> {
+/**
+ * Upload a screenshot of her live app. Saves to the photos bucket and
+ * creates / replaces the Artifact(day=4, type='site-screenshot').
+ */
+export async function saveSiteScreenshotAction(
+  dataUrl: string
+): Promise<UrlResult> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  if (!isValidPhotoDataUrl(dataUrl)) {
+    return { error: "Image didn't pass the format/size check." };
+  }
+
+  // Stable path so re-uploads overwrite cleanly.
+  const path = `artifacts/${session.userId}/day-4/site-screenshot.jpg`;
+  const upload = await uploadPhotoFromDataUrl(dataUrl, path);
+  if ("error" in upload) {
+    return { error: `Upload failed: ${upload.error}` };
+  }
+  const url = `${upload.url}?v=${Date.now()}`;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.artifact.deleteMany({
+      where: { girlId: session.userId, day: 5, type: SCREENSHOT_TYPE },
+    });
+    await tx.artifact.create({
+      data: {
+        girlId: session.userId,
+        day: 5,
+        type: SCREENSHOT_TYPE,
+        url,
+      },
+    });
+  });
+
+  return { url };
+}
+
+/** Remove her uploaded screenshot — used if she wants to retake it. */
+export async function clearSiteScreenshotAction(): Promise<Result> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  const artifact = await prisma.artifact.findFirst({
+    where: { girlId: session.userId, day: 5, type: SCREENSHOT_TYPE },
+  });
+  if (artifact) {
+    const path = pathFromPublicUrl(artifact.url.split("?")[0]);
+    if (path) await deletePhoto(path);
+    await prisma.artifact.delete({ where: { id: artifact.id } });
+  }
+  return { ok: true };
+}
+
+/**
+ * Final Day 5 submit. Requires a valid live URL (the screenshot is
+ * encouraged but not required — a girl who can't screenshot still finishes).
+ * Saves siteUrlDraft and flips DayProgress(day=4) to COMPLETED, unlocking
+ * Day 6 (observe → fix → finalize).
+ */
+export async function submitDay4Action(url: unknown): Promise<Result> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  if (typeof url !== "string" || !isValidSiteUrl(url)) {
+    return { error: "Paste your live link (it should start with https://)." };
+  }
+  const value = normalizeSiteUrl(url);
+
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.brand.upsert({
+      where: { girlId: session.userId },
+      update: { siteUrlDraft: value },
+      create: { girlId: session.userId, siteUrlDraft: value },
+    });
+    await tx.dayProgress.upsert({
+      where: { girlId_day: { girlId: session.userId, day: 5 } },
+      update: { status: "COMPLETED", completedAt: now },
+      create: {
+        girlId: session.userId,
+        day: 5,
+        status: "COMPLETED",
+        completedAt: now,
+      },
+    });
+  });
+  return { ok: true };
+}
+
+/** Reopen Day 5 for editing without clearing her link or screenshot. */
+export async function editDay4Action(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
@@ -156,9 +150,8 @@ export async function editDay5Action(): Promise<Result> {
   return { ok: true };
 }
 
-/** Start the pitch over — clears bullets + tagline (keeps the locked URL
- *  and every earlier day's work). */
-export async function redoDay5Action(): Promise<Result> {
+/** Start Day 5 over — clears the live URL + screenshot. Earlier days kept. */
+export async function redoDay4Action(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
@@ -166,9 +159,16 @@ export async function redoDay5Action(): Promise<Result> {
   await prisma.$transaction(async (tx) => {
     await tx.brand.update({
       where: { girlId: session.userId },
-      // Json column: setting [] actually clears it (undefined would skip).
-      data: { pitchBullets: [] as unknown as Prisma.InputJsonValue, tagline: null },
+      data: { siteUrlDraft: null },
     });
+    const artifact = await tx.artifact.findFirst({
+      where: { girlId: session.userId, day: 5, type: SCREENSHOT_TYPE },
+    });
+    if (artifact) {
+      const path = pathFromPublicUrl(artifact.url.split("?")[0]);
+      if (path) await deletePhoto(path);
+      await tx.artifact.delete({ where: { id: artifact.id } });
+    }
     await tx.dayProgress.update({
       where: { girlId_day: { girlId: session.userId, day: 5 } },
       data: { status: "IN_PROGRESS", completedAt: null },

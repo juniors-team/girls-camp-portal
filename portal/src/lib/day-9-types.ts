@@ -1,5 +1,5 @@
 /**
- * Day 9 — Launch Day (Stage 6 · Demo). The celebratory finale.
+ * Day 9 — Launch Day (Stage 5 · Demo). The celebratory finale.
  *
  * No new work is made. Day 9 gathers everything: an inspiration quote, a
  * direct link to her brand kit (which doubles as her pitch deck on the day),

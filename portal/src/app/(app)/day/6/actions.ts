@@ -5,28 +5,18 @@ import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/session";
 import { z } from "zod";
 import {
-  MAX_AUDIENCE_LEN,
-  MAX_FEELING_LEN,
-  MAX_MESSAGE_LEN,
-  MAX_ACTION_LEN,
-  MAX_CONCEPT_LEN,
-  MAX_PLAN_LEN,
-  MAX_TITLE_LEN,
-  MAX_IMAGE_PROMPT_LEN,
-  MAX_CAPTION_LEN,
-  MAX_MOTION_LEN,
-  type AdIdea,
-  hydrateAdIdea,
-  adIdeaComplete,
-  hydrateStoryboard,
-  storyboardReady,
-} from "@/lib/day-6-types";
+  PITCH_BULLET_COUNT,
+  MAX_BULLET_LEN,
+  MAX_TAGLINE_LEN,
+  hydratePitchBullets,
+  filledBulletCount,
+} from "@/lib/day-5-types";
 
 type Result = { error: string } | { ok: true };
 
 /** Mark Day 6 IN_PROGRESS the first time she saves anything — keeps the
  *  journey map honest even if she never submits. Never downgrades COMPLETED. */
-async function checkpointDay6(girlId: string) {
+async function checkpointDay5(girlId: string) {
   const existing = await prisma.dayProgress.findUnique({
     where: { girlId_day: { girlId, day: 6 } },
   });
@@ -37,127 +27,106 @@ async function checkpointDay6(girlId: string) {
   }
 }
 
-// ── 1 · The ad idea (4 marketing concepts) ───────────────────────
+// ── 5 pitch bullets ──────────────────────────────────────────────
 
-const adIdeaSchema = z.object({
-  audience: z.string().max(MAX_AUDIENCE_LEN),
-  feeling: z.string().max(MAX_FEELING_LEN),
-  message: z.string().max(MAX_MESSAGE_LEN),
-  action: z.string().max(MAX_ACTION_LEN),
-  concept: z.string().max(MAX_CONCEPT_LEN).optional().default(""),
-});
+const pitchBulletsSchema = z
+  .array(z.string().max(MAX_BULLET_LEN))
+  .max(PITCH_BULLET_COUNT);
 
-/** Save the 4-tap ad idea (debounced). decidedAt is set server-side on the
- *  first save and preserved after, so it records when she locked the idea. */
-export async function saveAdIdeaAction(payload: unknown): Promise<Result> {
+/** Save the 5 pitch bullets (debounced client-side). Stored as a length-5
+ *  array; blanks are kept so each slot stays aligned to its beat. */
+export async function savePitchBulletsAction(payload: unknown): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
   }
-  const parsed = adIdeaSchema.safeParse(payload);
+  const parsed = pitchBulletsSchema.safeParse(payload);
   if (!parsed.success) {
-    return { error: "Couldn't save your ad idea." };
+    return { error: "Couldn't save your pitch bullets." };
   }
-
-  const existing = await prisma.brand.findUnique({
-    where: { girlId: session.userId },
-    select: { adIdea: true },
-  });
-  const prevDecidedAt = hydrateAdIdea(existing?.adIdea).decidedAt;
-
-  const idea: AdIdea = {
-    ...parsed.data,
-    decidedAt: prevDecidedAt || new Date().toISOString(),
-  };
-  const json = idea as unknown as Prisma.InputJsonValue;
-
+  const bullets = hydratePitchBullets(parsed.data);
+  const json = bullets as unknown as Prisma.InputJsonValue;
   await prisma.brand.upsert({
     where: { girlId: session.userId },
-    update: { adIdea: json },
-    create: { girlId: session.userId, adIdea: json },
+    update: { pitchBullets: json },
+    create: { girlId: session.userId, pitchBullets: json },
   });
-  await checkpointDay6(session.userId);
+  await checkpointDay5(session.userId);
   return { ok: true };
 }
 
-// ── 2 · The AI plan → keyframe storyboard ────────────────────────
+// ── Tagline ──────────────────────────────────────────────────────
 
-const storyboardSchema = z.object({
-  keyframes: z
-    .array(
-      z.object({
-        id: z.string().max(40),
-        title: z.string().max(MAX_TITLE_LEN),
-        imagePrompt: z.string().max(MAX_IMAGE_PROMPT_LEN),
-      })
-    )
-    .max(8),
-  scenes: z
-    .array(
-      z.object({
-        id: z.string().max(40),
-        caption: z.string().max(MAX_CAPTION_LEN),
-        motion: z.string().max(MAX_MOTION_LEN),
-      })
-    )
-    .max(8),
-});
+const taglineSchema = z.string().max(MAX_TAGLINE_LEN);
 
-const adPlanSchema = z.object({
-  raw: z.string().max(MAX_PLAN_LEN),
-  storyboard: storyboardSchema,
-});
-
-/** Save the raw ChatGPT plan + the parsed/edited storyboard (debounced).
- *  The storyboard is re-normalized server-side (scenes === keyframes-1). */
-export async function saveAdPlanAction(payload: unknown): Promise<Result> {
+/** Save the one-line tagline (debounced). */
+export async function saveTaglineAction(text: unknown): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
   }
-  const parsed = adPlanSchema.safeParse(payload);
+  const parsed = taglineSchema.safeParse(text);
   if (!parsed.success) {
-    return { error: "Couldn't save your ad plan." };
+    return { error: `Keep your tagline under ${MAX_TAGLINE_LEN} characters.` };
   }
-
-  // Normalize the storyboard so the start→end invariant always holds.
-  const normalized = hydrateStoryboard(parsed.data.storyboard);
-  const storyboardJson = (normalized ?? { keyframes: [], scenes: [] }) as unknown as Prisma.InputJsonValue;
-
   await prisma.brand.upsert({
     where: { girlId: session.userId },
-    update: { adPlan: parsed.data.raw, adStoryboard: storyboardJson },
-    create: {
-      girlId: session.userId,
-      adPlan: parsed.data.raw,
-      adStoryboard: storyboardJson,
-    },
+    update: { tagline: parsed.data.trim() },
+    create: { girlId: session.userId, tagline: parsed.data.trim() },
   });
-  await checkpointDay6(session.userId);
+  await checkpointDay5(session.userId);
+  return { ok: true };
+}
+
+// ── Final (official) site URL — the light-polish lock ────────────
+
+const siteUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((s) => s === "" || /^https?:\/\//i.test(s), {
+    message: "Your link should start with http:// or https://",
+  });
+
+/** Lock the final, official site URL → Brand.siteUrl. Prefilled from the
+ *  Day 5 draft; she confirms it or pastes a re-published one. */
+export async function saveFinalSiteUrlAction(url: unknown): Promise<Result> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  const parsed = siteUrlSchema.safeParse(url);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "That link looks off." };
+  }
+  await prisma.brand.upsert({
+    where: { girlId: session.userId },
+    update: { siteUrl: parsed.data },
+    create: { girlId: session.userId, siteUrl: parsed.data },
+  });
+  await checkpointDay5(session.userId);
   return { ok: true };
 }
 
 // ── Submit · Edit · Redo ─────────────────────────────────────────
 
-/** Final Day 6 submit. Needs all 4 idea concepts + a structurally-ready
- *  storyboard (≥4 frames, ≥3 scenes, scenes === frames-1). */
-export async function submitDay6Action(): Promise<Result> {
+/** Final Day 6 submit. Pitch first-pass needs at least 3 of 5 bullets so
+ *  the core (what · who · why) lands; tagline + final URL stay optional so
+ *  the day isn't blocked when Day 5's deploy hasn't merged yet. */
+export async function submitDay5Action(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
   }
-  const brand = await prisma.brand.findUnique({
-    where: { girlId: session.userId },
-    select: { adIdea: true, adStoryboard: true },
+  const girl = await prisma.girl.findUnique({
+    where: { id: session.userId },
+    include: { brand: true },
   });
+  if (!girl) return { error: "Girl not found." };
 
-  const idea = hydrateAdIdea(brand?.adIdea);
-  if (!adIdeaComplete(idea)) {
-    return { error: "Fill in all 4 — who, feeling, message, and the action." };
-  }
-  const storyboard = hydrateStoryboard(brand?.adStoryboard);
-  if (!storyboardReady(storyboard)) {
-    return { error: "Get your ad plan from ChatGPT first — you need at least 4 frames." };
+  const bullets = hydratePitchBullets(girl.brand?.pitchBullets);
+  if (filledBulletCount(bullets) < 3) {
+    return { error: "Write at least 3 of your 5 pitch bullets first." };
   }
 
   const now = new Date();
@@ -175,7 +144,7 @@ export async function submitDay6Action(): Promise<Result> {
 }
 
 /** Reopen Day 6 without clearing anything. */
-export async function editDay6Action(): Promise<Result> {
+export async function editDay5Action(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
@@ -187,9 +156,9 @@ export async function editDay6Action(): Promise<Result> {
   return { ok: true };
 }
 
-/** Start the ad over — clears the idea, plan, and storyboard (keeps every
- *  earlier day's work). */
-export async function redoDay6Action(): Promise<Result> {
+/** Start the pitch over — clears bullets + tagline (keeps the locked URL
+ *  and every earlier day's work). */
+export async function redoDay5Action(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
@@ -197,11 +166,8 @@ export async function redoDay6Action(): Promise<Result> {
   await prisma.$transaction(async (tx) => {
     await tx.brand.update({
       where: { girlId: session.userId },
-      data: {
-        adIdea: Prisma.DbNull,
-        adPlan: null,
-        adStoryboard: Prisma.DbNull,
-      },
+      // Json column: setting [] actually clears it (undefined would skip).
+      data: { pitchBullets: [] as unknown as Prisma.InputJsonValue, tagline: null },
     });
     await tx.dayProgress.update({
       where: { girlId_day: { girlId: session.userId, day: 6 } },

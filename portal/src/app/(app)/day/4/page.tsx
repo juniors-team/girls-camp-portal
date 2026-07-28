@@ -2,16 +2,28 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Day4View } from "./view";
+import { Day3View } from "./view";
 import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 import { getStageStatus } from "@/lib/stages";
 import { buildPromptContext } from "@/lib/prompt-builder/build-context";
 import { deriveBrandName, readColorPalette } from "@/lib/day-2-types";
+import {
+  normalizeBrandKind,
+  normalizeSiteStructure,
+  type SiteStructure,
+  type BrandKind,
+} from "@/lib/day-3-types";
 
-export const metadata = { title: "Day 4 — The Content · Girls Camp" };
+export const metadata = { title: "Day 4 — Build the Foundation · Girls Camp" };
 export const dynamic = "force-dynamic";
 
-export default async function Day4Page() {
+function asObject(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null;
+}
+
+export default async function Day3Page() {
   const session = await getSession();
   if (!session || session.userType !== "girl") redirect("/login");
 
@@ -28,13 +40,12 @@ export default async function Day4Page() {
   const stage3Status = getStageStatus(3, girl.dayProgress);
   if (stage3Status === "locked") redirect("/journey");
 
-  // Day 4 builds directly on Day 3's exported code — gate on it.
   const day3Done = girl.dayProgress.some(
     (p) => p.day === 3 && p.status === "COMPLETED"
   );
   if (!day3Done) redirect("/day/3");
 
-  // ── Recap data from Days 1–3 ──
+  // ── Recap data from Days 1+2 ──
   const colors = readColorPalette(girl.brand?.brandColors);
   const tone = (Array.isArray(girl.brand?.tone) ? (girl.brand.tone as unknown[]) : [])
     .filter((x): x is string => typeof x === "string")
@@ -49,9 +60,24 @@ export default async function Day4Page() {
     deriveBrandName({ name: girl.brand?.name, description: girl.brand?.description }) ??
     "your brand";
 
-  const screenshotUrl =
-    girl.artifacts.find((a) => a.day === 4 && a.type === "site-screenshot")?.url ??
-    null;
+  // ── Brand kind from Day 1 worldDump (the source of truth) ──
+  const worldDump = asObject(girl.brand?.worldDump);
+  const brandKindFromDay1: BrandKind | null = normalizeBrandKind(
+    typeof worldDump?.brandKind === "string" ? worldDump.brandKind : null
+  );
+
+  // ── Day 4 hydration ── (migrates old single-page data → multi-page)
+  const siteStructure = normalizeSiteStructure(girl.brand?.siteStructure);
+
+  // If Day 4 already has a brandKind saved, use it. Otherwise fall back to Day 1.
+  const resolvedBrandKind: BrandKind | null =
+    siteStructure.brandKind ?? brandKindFromDay1;
+
+  // Merge resolved brandKind into the structure so the view has a single source
+  const initialSiteStructure: SiteStructure = {
+    brandKind: resolvedBrandKind,
+    pages: siteStructure.pages,
+  };
 
   const day4 = girl.dayProgress.find((p) => p.day === 4);
   const isLocked = day4?.status === "COMPLETED";
@@ -69,25 +95,25 @@ export default async function Day4Page() {
           ← Back to Journey
         </Link>
         <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--pink-berry)]">
-          Stage 3 · Day 4 · The Content
+          Stage 3 · Day 4 · Foundation
         </p>
         <h1 className="mt-1 font-display text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-[var(--charcoal)]">
           Day 4 —{" "}
           <span className="italic text-[var(--pink-cherry)]">
-            put it on the internet
+            build the foundation
           </span>
         </h1>
       </div>
 
-      <Day4View
+      <Day3View
         brandName={brandName}
         vibeImageUrl={vibeImage}
         logo2DUrl={logo2D}
         colors={colors}
         tone={tone}
-        stitchCode={girl.brand?.stitchCode ?? ""}
-        initialSiteUrl={girl.brand?.siteUrlDraft ?? ""}
-        initialScreenshotUrl={screenshotUrl}
+        initialSiteStructure={initialSiteStructure}
+        initialStitchCode={girl.brand?.stitchCode ?? ""}
+        brandKindFromDay1={brandKindFromDay1}
         ctx={ctx}
         isLocked={isLocked}
       />

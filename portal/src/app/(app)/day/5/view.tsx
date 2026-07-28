@@ -3,71 +3,56 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Celebration } from "@/components/celebration/Celebration";
+import { BrandMemory } from "@/components/brand-memory/BrandMemory";
 import { useRayda } from "@/components/rayda-context";
+import { fileToJpegDataUrl } from "@/lib/photo";
 import type { ColorPalette } from "@/lib/day-2-types";
 import type { PromptContext } from "@/lib/prompt-builder/types";
 import {
-  PITCH_SLOTS,
-  PITCH_THREE_QUESTIONS,
-  MAX_BULLET_LEN,
-  MAX_TAGLINE_LEN,
-  buildPitchHelperPrompt,
-  bulletFilled,
-  filledBulletCount,
-} from "@/lib/day-5-types";
+  DAY4_STEP_TITLES,
+  REPLIT_URL,
+  STITCH_URL,
+  buildReplitContext,
+  isValidSiteUrl,
+  looksLikeReplit,
+} from "@/lib/day-4-types";
 import {
-  savePitchBulletsAction,
-  saveTaglineAction,
-  saveFinalSiteUrlAction,
-  submitDay5Action,
-  editDay5Action,
-  redoDay5Action,
+  clearSiteScreenshotAction,
+  editDay4Action,
+  redoDay4Action,
+  saveSiteScreenshotAction,
+  saveSiteUrlDraftAction,
+  submitDay4Action,
 } from "./actions";
-import "./day5.css";
+import "./day4.css";
 import "@/components/prompt-builder/prompt-builder.css";
 
-const CHATGPT_URL = "https://chat.openai.com/";
-
-// Tone A (Opener) — plants the pitch, names the stage weight.
 const RAYDA_INTRO =
-  "Day 5. You built the whole thing — now you learn to say it out loud. Five bullets. Ninety seconds. No script.";
+  "Day 5. A design is a promise — today you keep it. We take your code live on Replit. By the end you'll have a real link anyone in the world can open.";
 
 type Props = {
   brandName: string;
-  description: string | null;
-  targetAudience: string | null;
-  brandStory: string | null;
-  tone: string[];
-  feelingWords: string[];
-  colors: ColorPalette;
   vibeImageUrl: string | null;
   logo2DUrl: string | null;
-  siteScreenshotUrl: string | null;
-  siteUrl: string | null;
-  siteUrlDraft: string | null;
-  day4Done: boolean;
-  initialBullets: string[];
-  initialTagline: string;
+  colors: ColorPalette;
+  tone: string[];
+  /** Her exported Google Stitch code, saved on Day 4. */
+  stitchCode: string;
+  initialSiteUrl: string;
+  initialScreenshotUrl: string | null;
   ctx: PromptContext;
   isLocked: boolean;
 };
 
-export function Day5View({
+export function Day4View({
   brandName,
-  description,
-  targetAudience,
-  brandStory,
-  tone,
-  feelingWords,
-  colors,
   vibeImageUrl,
   logo2DUrl,
-  siteScreenshotUrl,
-  siteUrl,
-  siteUrlDraft,
-  day4Done,
-  initialBullets,
-  initialTagline,
+  colors,
+  tone,
+  stitchCode,
+  initialSiteUrl,
+  initialScreenshotUrl,
   ctx,
   isLocked,
 }: Props) {
@@ -79,88 +64,121 @@ export function Day5View({
     return () => setPageDefault(null);
   }, [setPageDefault]);
 
-  const [bullets, setBullets] = useState<string[]>(initialBullets);
-  const [tagline, setTagline] = useState<string>(initialTagline);
-  const [finalUrl, setFinalUrl] = useState<string>(siteUrl ?? siteUrlDraft ?? "");
+  const [siteUrl, setSiteUrl] = useState<string>(initialSiteUrl);
+  const [screenshotUrl, setScreenshotUrl] = useState<string | null>(
+    initialScreenshotUrl
+  );
 
-  const [savingBullets, startSaveBullets] = useTransition();
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedContext, setCopiedContext] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showCelebration, setShowCelebration] = useState(false);
+
+  const [uploading, startUpload] = useTransition();
+  const [savingUrl, startSaveUrl] = useTransition();
   const [submitting, startSubmit] = useTransition();
   const [pendingEdit, startEdit] = useTransition();
   const [pendingRedo, startRedo] = useTransition();
 
-  const [helperCopied, setHelperCopied] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [showCelebration, setShowCelebration] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Skip the first run of each save effect — initial state already matches DB.
-  const bulletsMounted = useRef(false);
-  const taglineMounted = useRef(false);
+  const replitContext = useMemo(
+    () => buildReplitContext(ctx, brandName),
+    [ctx, brandName]
+  );
+  const codeChars = stitchCode.trim().length;
+  const hasCode = codeChars > 0;
+  const urlValid = isValidSiteUrl(siteUrl);
+
+  // ── Step flow ──
+  const lastStep = DAY4_STEP_TITLES.length - 1;
+  const [step, setStep] = useState<number>(isLocked ? lastStep : 0);
+  function goNext() {
+    setError(null);
+    setStep((s) => Math.min(DAY4_STEP_TITLES.length - 1, s + 1));
+  }
+  function goBack() {
+    setError(null);
+    setStep((s) => Math.max(0, s - 1));
+  }
+
+  async function copyText(
+    text: string,
+    setFlag: (v: boolean) => void
+  ) {
+    setError(null);
+    try {
+      await navigator.clipboard.writeText(text);
+      setFlag(true);
+      window.setTimeout(() => setFlag(false), 3500);
+    } catch {
+      setError("Couldn't copy automatically — select the text and copy it.");
+    }
+  }
+
+  function saveUrl() {
+    if (isLocked) return;
+    startSaveUrl(async () => {
+      const result = await saveSiteUrlDraftAction(siteUrl);
+      if ("error" in result) setError(result.error);
+    });
+  }
+
+  // ── Auto-save the live link (debounced) — onBlur alone loses it if the
+  // page reloads while the input still has focus. ──
   const urlMounted = useRef(false);
-
-  // ── Debounced saves ──
-  useEffect(() => {
-    if (!bulletsMounted.current) { bulletsMounted.current = true; return; }
-    if (isLocked) return;
-    const t = window.setTimeout(() => {
-      startSaveBullets(async () => {
-        const result = await savePitchBulletsAction(bullets);
-        if ("error" in result) setError(result.error);
-      });
-    }, 400);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bullets]);
-
-  useEffect(() => {
-    if (!taglineMounted.current) { taglineMounted.current = true; return; }
-    if (isLocked) return;
-    const t = window.setTimeout(() => {
-      void saveTaglineAction(tagline);
-    }, 400);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tagline]);
-
   useEffect(() => {
     if (!urlMounted.current) { urlMounted.current = true; return; }
     if (isLocked) return;
     const t = window.setTimeout(() => {
-      saveFinalSiteUrlAction(finalUrl).then((r) => {
-        if ("error" in r) setError(r.error);
+      startSaveUrl(async () => {
+        const result = await saveSiteUrlDraftAction(siteUrl);
+        if ("error" in result) setError(result.error);
       });
-    }, 500);
+    }, 700);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finalUrl]);
+  }, [siteUrl]);
 
-  function setBullet(i: number, value: string) {
-    if (isLocked) return;
+  async function handleFile(file: File) {
     setError(null);
-    setBullets((prev) => {
-      const next = [...prev];
-      next[i] = value.slice(0, MAX_BULLET_LEN);
-      return next;
+    let dataUrl: string;
+    try {
+      dataUrl = await fileToJpegDataUrl(file);
+    } catch {
+      setError("Couldn't read that image. Try a PNG or JPG.");
+      return;
+    }
+    startUpload(async () => {
+      const result = await saveSiteScreenshotAction(dataUrl);
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+      setScreenshotUrl(result.url);
     });
   }
 
-  // ── Rayda's pitch helper (manual-paste ChatGPT prompt) ──
-  const helperPrompt = useMemo(() => buildPitchHelperPrompt(ctx), [ctx]);
-
-  async function copyHelperAndOpen() {
-    setError(null);
-    try {
-      await navigator.clipboard.writeText(helperPrompt);
-      setHelperCopied(true);
-      window.setTimeout(() => setHelperCopied(false), 3500);
-    } catch { /* fallthrough — still open the tool */ }
-    window.open(CHATGPT_URL, "_blank", "noopener,noreferrer");
+  function clearScreenshot() {
+    startUpload(async () => {
+      const result = await clearSiteScreenshotAction();
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+      setScreenshotUrl(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    });
   }
 
   function handleSubmit() {
     setError(null);
     startSubmit(async () => {
-      const result = await submitDay5Action();
-      if ("error" in result) { setError(result.error); return; }
+      const result = await submitDay4Action(siteUrl);
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
       setShowCelebration(true);
     });
   }
@@ -168,370 +186,397 @@ export function Day5View({
   function handleEdit() {
     setError(null);
     startEdit(async () => {
-      const result = await editDay5Action();
-      if ("error" in result) { setError(result.error); return; }
+      const result = await editDay4Action();
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
       router.refresh();
     });
   }
 
   function handleRedo() {
     const ok = window.confirm(
-      "Start your pitch over? Your 5 bullets and tagline will be cleared. Your site link and all earlier work stays."
+      "Start Day 5 over? Your live link and screenshot will be cleared. Your earlier work stays."
     );
     if (!ok) return;
     setError(null);
     startRedo(async () => {
-      const result = await redoDay5Action();
-      if ("error" in result) { setError(result.error); return; }
+      const result = await redoDay4Action();
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+      setSiteUrl("");
+      setScreenshotUrl(null);
       router.refresh();
     });
   }
 
-  const filledCount = filledBulletCount(bullets);
-  const submitReady = filledCount >= 3;
-  const liveUrl = (finalUrl || siteUrl || siteUrlDraft || "").trim();
-
   return (
-    <div className="d5-shell">
-      {/* ───────────── BLOCK 1 · Founder highlight reel ───────────── */}
-      <section className="d5-block">
-        <header className="d5-block-head">
-          <span className="d5-block-n">1</span>
-          <h2 className="d5-block-title">Your founder highlight reel</h2>
-        </header>
-        <div className="d5-block-body">
-          <p className="d5-helper">
-            Everything you&apos;ve built so far, on one card. This is what
-            you&apos;re about to pitch — read it before you write a word.
-          </p>
-
-          <div className="d5-reel">
-            <div className="d5-reel-top">
-              {logo2DUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={logo2DUrl} alt="Your logo" className="d5-reel-logo" />
-              )}
-              <div className="d5-reel-id">
-                <p className="d5-reel-eyebrow">Your brand</p>
-                <p className="d5-reel-name">{brandName}</p>
-                {tagline.trim() && (
-                  <p className="d5-reel-tagline">&ldquo;{tagline.trim()}&rdquo;</p>
-                )}
-              </div>
-            </div>
-
-            <dl className="d5-reel-facts">
-              {description && (
-                <div className="d5-fact">
-                  <dt>What it is</dt>
-                  <dd>{description}</dd>
-                </div>
-              )}
-              {targetAudience && (
-                <div className="d5-fact">
-                  <dt>Who it&apos;s for</dt>
-                  <dd>{targetAudience}</dd>
-                </div>
-              )}
-              {brandStory && (
-                <div className="d5-fact">
-                  <dt>Why it exists</dt>
-                  <dd>{brandStory}</dd>
-                </div>
-              )}
-              {tone.length > 0 && (
-                <div className="d5-fact">
-                  <dt>Tone</dt>
-                  <dd>{tone.join(" · ")}</dd>
-                </div>
-              )}
-              {feelingWords.length > 0 && (
-                <div className="d5-fact">
-                  <dt>Feels</dt>
-                  <dd>{feelingWords.join(" · ")}</dd>
-                </div>
-              )}
-            </dl>
-
-            <div className="d5-reel-bottom">
-              <div className="d5-reel-colors">
-                <p className="d5-reel-eyebrow">Colors</p>
-                <div className="d5-swatches">
-                  <span style={{ background: colors.main }} title={colors.main} />
-                  <span style={{ background: colors.accent1 }} title={colors.accent1} />
-                  <span style={{ background: colors.accent2 }} title={colors.accent2} />
-                </div>
-              </div>
-              {vibeImageUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={vibeImageUrl} alt="Your vibe" className="d5-reel-vibe" />
-              )}
-            </div>
-
-            {/* Live site — read-only from Day 4 (screenshot + URL). */}
-            <div className="d5-reel-site">
-              <p className="d5-reel-eyebrow">Your live site</p>
-              {siteScreenshotUrl ? (
-                <a
-                  href={liveUrl || undefined}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="d5-site-shot"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={siteScreenshotUrl} alt="Your website" />
-                </a>
-              ) : (
-                <p className="d5-site-empty">
-                  {day4Done
-                    ? "No screenshot saved yet — add one on Day 4."
-                    : "Finish Day 4 to put your site live — your screenshot shows up here."}
-                </p>
-              )}
-              {liveUrl && (
-                <a
-                  href={liveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="d5-site-url"
-                >
-                  {liveUrl} ↗
-                </a>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ───────────── BLOCK 2 · What a pitch is ───────────── */}
-      <section className="d5-block">
-        <header className="d5-block-head">
-          <span className="d5-block-n">2</span>
-          <h2 className="d5-block-title">What a pitch is</h2>
-        </header>
-        <div className="d5-block-body">
-          <p className="d5-helper">
-            A pitch is <strong>90 seconds, max</strong>. You don&apos;t memorize
-            a script — you <i>know your story</i>. Every good pitch answers three
-            questions:
-          </p>
-          <div className="d5-q-grid">
-            {PITCH_THREE_QUESTIONS.map((item, i) => (
-              <div key={i} className="d5-q-card">
-                <span className="d5-q-n">{i + 1}</span>
-                <p className="d5-q-q">{item.q}</p>
-                <p className="d5-q-helper">{item.helper}</p>
-              </div>
-            ))}
-          </div>
-          <p className="d5-rule">
-            <strong>Bullets, not a script.</strong> If you write paragraphs,
-            you&apos;ll freeze. Five bullets you remember — the words you find in
-            the room.
-          </p>
-        </div>
-      </section>
-
-      {/* ───────────── BLOCK 3 · Rayda's pitch helper (optional) ───────────── */}
-      {!isLocked && (
-        <section className="d5-block">
-          <header className="d5-block-head">
-            <span className="d5-block-n">3</span>
-            <h2 className="d5-block-title">Stuck? Let&apos;s draft it together</h2>
-          </header>
-          <div className="d5-block-body">
-            <p className="d5-helper">
-              Optional. This prompt already knows your whole brand. Copy it into
-              ChatGPT and it&apos;ll hand you back 5 starter bullets — then you
-              rewrite them in <i>your</i> words below. Don&apos;t paste it back
-              as-is. Make it sound like you.
+    <div className="d4-shell">
+      {/* ── Recap row ── */}
+      <section className="d4-recap">
+        {vibeImageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={vibeImageUrl} alt="Your vibe" className="d4-recap-vibe" />
+        )}
+        <div className="d4-recap-meta">
+          <p className="d4-recap-eyebrow">Building on Days 1–3</p>
+          <p className="d4-recap-brand">{brandName}</p>
+          {tone.length > 0 && (
+            <p className="d4-recap-tone">
+              <i>Tone:</i> {tone.join(", ")}
             </p>
-            <div className="d5-preview">
-              <p className="d5-preview-eyebrow">Your pitch helper · ready to copy</p>
-              <pre className="d5-preview-body">{helperPrompt}</pre>
+          )}
+          <div className="d4-recap-swatches">
+            <span style={{ background: colors.main }} title={colors.main} />
+            <span style={{ background: colors.accent1 }} title={colors.accent1} />
+            <span style={{ background: colors.accent2 }} title={colors.accent2} />
+          </div>
+        </div>
+        {logo2DUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logo2DUrl} alt="Your logo" className="d4-recap-logo" />
+        )}
+      </section>
+
+      {/* ── Step bar ── */}
+      <div className="d4-steps">
+        <div className="d4-steps-meta">
+          <p className="d4-steps-eyebrow">
+            Step {step + 1} of {DAY4_STEP_TITLES.length}
+          </p>
+          <p className="d4-steps-title">{DAY4_STEP_TITLES[step]}</p>
+        </div>
+        <div className="d4-steps-nav">
+          <span className="d4-steps-dots" aria-hidden>
+            {DAY4_STEP_TITLES.map((_, i) => (
+              <span key={i} className={`d4-dot${i <= step ? " is-on" : ""}`} />
+            ))}
+          </span>
+          {step > 0 && (
+            <button type="button" className="v3-soft-btn" onClick={goBack}>
+              ← Back
+            </button>
+          )}
+          {step < DAY4_STEP_TITLES.length - 1 && (
+            <button type="button" className="v3-glossy" onClick={goNext}>
+              Next →
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ── STEP 1 — grab your code ── */}
+      {step === 0 && (
+        <section className="d4-block">
+          <header className="d4-block-head">
+            <span className="d4-block-n">1</span>
+            <h2 className="d4-block-title">Grab your code</h2>
+          </header>
+          <div className="d4-block-body">
+            <p className="d4-helper">
+              Remember the code you exported from Google Stitch yesterday? You
+              saved it here — so you don&apos;t have to find it again. Tap{" "}
+              <strong>Copy my code</strong> and it&apos;s on your clipboard,
+              ready for Replit.
+            </p>
+            {hasCode ? (
+              <>
+                <div className="d4-codecard">
+                  <span className="d4-codecard-icon" aria-hidden>
+                    📦
+                  </span>
+                  <div>
+                    <p className="d4-codecard-title">Your Stitch code is saved</p>
+                    <p className="d4-codecard-meta">
+                      {codeChars.toLocaleString()} characters · from Day 4
+                    </p>
+                  </div>
+                </div>
+                <div className="d4-actions">
+                  <button
+                    type="button"
+                    className="v3-glossy"
+                    onClick={() => copyText(stitchCode, setCopiedCode)}
+                  >
+                    Copy my code
+                  </button>
+                  {copiedCode && (
+                    <span className="d4-copied">✓ Copied. Keep it for Step 3.</span>
+                  )}
+                </div>
+                <p className="d4-fineprint">
+                  Want to re-export instead? Open{" "}
+                  <a href={STITCH_URL} target="_blank" rel="noopener noreferrer">
+                    Stitch
+                  </a>{" "}
+                  → <strong>Export → Select all → Code to clipboard</strong>.
+                </p>
+              </>
+            ) : (
+              <div className="d4-codecard is-empty">
+                <span className="d4-codecard-icon" aria-hidden>
+                  ⚠️
+                </span>
+                <div>
+                  <p className="d4-codecard-title">No code saved yet</p>
+                  <p className="d4-codecard-meta">
+                    Go back to{" "}
+                    <a href={STITCH_URL} target="_blank" rel="noopener noreferrer">
+                      Stitch
+                    </a>
+                    , then <strong>Export → Select all → Code to clipboard</strong>{" "}
+                    and bring it to Replit.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ── STEP 2 — open Replit ── */}
+      {step === 1 && (
+        <section className="d4-block">
+          <header className="d4-block-head">
+            <span className="d4-block-n">2</span>
+            <h2 className="d4-block-title">Open Replit</h2>
+          </header>
+          <div className="d4-block-body">
+            <p className="d4-helper">
+              Replit is free and runs right in your browser — nothing to
+              install. Open it, sign up, and say hi to your building partner.
+            </p>
+            <ol className="d4-numlist">
+              <li>
+                <strong>Open replit.com</strong> in a new tab.
+              </li>
+              <li>
+                Choose <strong>Sign up with Google</strong>.
+              </li>
+              <li>
+                You&apos;re now talking to <strong>Replit Agent</strong> — it
+                builds whatever you describe.
+              </li>
+            </ol>
+            <div className="d4-actions">
+              <a
+                className="v3-glossy d4-linkbtn"
+                href={REPLIT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open Replit →
+              </a>
             </div>
-            <div className="d5-actions">
-              <button type="button" className="v3-glossy" onClick={copyHelperAndOpen}>
-                Copy &amp; open ChatGPT →
+          </div>
+        </section>
+      )}
+
+      {/* ── STEP 3 — paste + give context ── */}
+      {step === 2 && (
+        <section className="d4-block">
+          <header className="d4-block-head">
+            <span className="d4-block-n">3</span>
+            <h2 className="d4-block-title">Paste + give it context</h2>
+          </header>
+          <div className="d4-block-body">
+            <p className="d4-helper">
+              Before you paste your code, tell Replit Agent what you&apos;re
+              building. We wrote it for you from your brand — copy this first,
+              paste it in Replit, then paste your code right after.
+            </p>
+            <div className="d4-preview">
+              <p className="d4-preview-eyebrow">Your brand context · paste this first</p>
+              <pre className="d4-preview-body">{replitContext}</pre>
+            </div>
+            <div className="d4-actions">
+              <button
+                type="button"
+                className="v3-glossy"
+                onClick={() => copyText(replitContext, setCopiedContext)}
+              >
+                Copy context
               </button>
-              {helperCopied && (
-                <span className="d5-copied">✓ Copied. Paste it into ChatGPT.</span>
+              {copiedContext && (
+                <span className="d4-copied">✓ Copied. Paste it in Replit first.</span>
+              )}
+              {hasCode && (
+                <button
+                  type="button"
+                  className="v3-soft-btn"
+                  onClick={() => copyText(stitchCode, setCopiedCode)}
+                >
+                  {copiedCode ? "✓ Code copied" : "Copy my code again"}
+                </button>
+              )}
+            </div>
+            <p className="d4-fineprint">
+              Order matters: <strong>context first, then your code</strong>. The
+              more Replit knows, the better it builds. Then press{" "}
+              <strong>Run</strong>.
+            </p>
+          </div>
+        </section>
+      )}
+
+      {/* ── STEP 4 — while it builds: brand memory game ── */}
+      {step === 3 && (
+        <section className="d4-block">
+          <header className="d4-block-head">
+            <span className="d4-block-n">4</span>
+            <h2 className="d4-block-title">While it builds…</h2>
+          </header>
+          <div className="d4-block-body">
+            <p className="d4-helper">
+              Replit Agent is building your site right now — that takes a few
+              minutes. <strong>Leave it working</strong> in its tab. While you
+              wait, play with your brand: tap two cards, find the matching
+              pairs. When your site&apos;s ready, hit <strong>Next</strong>.
+            </p>
+            <BrandMemory
+              brandName={brandName}
+              logoUrl={logo2DUrl}
+              vibeUrl={vibeImageUrl}
+              colors={colors}
+              words={[...tone, ...(ctx.brand?.feelingWords ?? [])]}
+            />
+          </div>
+        </section>
+      )}
+
+      {/* ── STEP 5 — publish + capture ── */}
+      {step === 4 && (
+        <section className="d4-block">
+          <header className="d4-block-head">
+            <span className="d4-block-n">5</span>
+            <h2 className="d4-block-title">Publish your live link</h2>
+          </header>
+          <div className="d4-block-body">
+            <p className="d4-helper">
+              Once it runs, hit <strong>Publish</strong> (or Deploy) in Replit.
+              It gives you a <strong>real URL</strong> — not a screenshot, not a
+              mockup. Anyone, anywhere, on any device can open it. Paste it here.
+            </p>
+
+            <label className="d4-field-label" htmlFor="d4-url">
+              Your live link
+            </label>
+            <input
+              id="d4-url"
+              className="d4-url-input"
+              type="url"
+              inputMode="url"
+              value={siteUrl}
+              onChange={(e) => setSiteUrl(e.target.value)}
+              onBlur={saveUrl}
+              placeholder="https://your-app.replit.app"
+              spellCheck={false}
+              disabled={isLocked}
+              autoComplete="off"
+            />
+            <p className="d4-url-meta">
+              {siteUrl.trim() === "" ? (
+                "Paste the link Replit gave you."
+              ) : urlValid ? (
+                <>
+                  ✓ Looks like a real link
+                  {!looksLikeReplit(siteUrl) && " (double-check it's your Replit URL)"}
+                  {savingUrl && " · Saving…"}
+                </>
+              ) : (
+                <span className="d4-url-bad">
+                  That doesn&apos;t look like a link yet — it should start with
+                  https://
+                </span>
+              )}
+            </p>
+
+            {urlValid && (
+              <div className="d4-actions">
+                <a
+                  className="v3-soft-btn d4-linkbtn"
+                  href={siteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open my live site ↗
+                </a>
+              </div>
+            )}
+
+            {/* Screenshot capture */}
+            <div className="d4-shot">
+              <p className="d4-substep-title">Add a screenshot of your live app</p>
+              <p className="d4-helper">
+                Snap or upload a picture of your app running — it goes on your
+                founder dashboard. (Optional, but it looks great later.)
+              </p>
+              {screenshotUrl ? (
+                <div className="d4-shot-preview">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={screenshotUrl} alt="Your live app" />
+                  {!isLocked && (
+                    <button
+                      type="button"
+                      className="v3-soft-btn"
+                      onClick={clearScreenshot}
+                      disabled={uploading}
+                    >
+                      {uploading ? "Working…" : "Replace"}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="d4-shot-drop">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    disabled={isLocked || uploading}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleFile(f);
+                    }}
+                  />
+                  {uploading && <span className="d4-shot-uploading">Uploading…</span>}
+                </div>
               )}
             </div>
           </div>
         </section>
       )}
 
-      {/* ───────────── BLOCK 4 · Your 5 bullets + tagline ───────────── */}
-      <section className="d5-block">
-        <header className="d5-block-head">
-          <span className="d5-block-n">4</span>
-          <h2 className="d5-block-title">Your pitch — 5 bullets</h2>
-        </header>
-        <div className="d5-block-body">
-          <p className="d5-helper">
-            One line each. Short enough to remember, real enough to mean it.
-          </p>
-
-          <ol className="d5-bullets">
-            {PITCH_SLOTS.map((slot) => {
-              const value = bullets[slot.key] ?? "";
-              const filled = bulletFilled(value);
-              return (
-                <li key={slot.key} className={`d5-bullet${filled ? " is-filled" : ""}`}>
-                  <span className="d5-bullet-dot" aria-hidden>{filled ? "✓" : slot.key + 1}</span>
-                  <div className="d5-bullet-main">
-                    <label className="d5-bullet-label" htmlFor={`bullet-${slot.key}`}>
-                      {slot.label}
-                    </label>
-                    <p className="d5-bullet-help">{slot.helper}</p>
-                    <textarea
-                      id={`bullet-${slot.key}`}
-                      className="d5-bullet-input"
-                      value={value}
-                      onChange={(e) => setBullet(slot.key, e.target.value)}
-                      placeholder={slot.placeholder}
-                      rows={2}
-                      maxLength={MAX_BULLET_LEN}
-                      disabled={isLocked}
-                    />
-                    <span className="d5-bullet-count">
-                      {value.length}/{MAX_BULLET_LEN}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-
-          <div className="d5-tagline">
-            <label className="d5-bullet-label" htmlFor="tagline">
-              Your tagline <span className="d5-optional">(optional)</span>
-            </label>
-            <p className="d5-bullet-help">
-              Six words or fewer. The line on your poster, the thing they
-              remember.
-            </p>
-            <input
-              id="tagline"
-              className="d5-tagline-input"
-              value={tagline}
-              onChange={(e) => setTagline(e.target.value.slice(0, MAX_TAGLINE_LEN))}
-              placeholder="Make something that's yours."
-              maxLength={MAX_TAGLINE_LEN}
-              disabled={isLocked}
-            />
-          </div>
-
-          <p className="d5-block-meta">
-            {filledCount} of 5 bullets written
-            {savingBullets && " · Saving…"}
-            {filledCount < 3 && !isLocked && (
-              <span className="d5-needed"> · {3 - filledCount} more to submit</span>
-            )}
-          </p>
-        </div>
-      </section>
-
-      {/* ───────────── BLOCK 5 · Lock your live site (light polish) ───────────── */}
-      <section className="d5-block">
-        <header className="d5-block-head">
-          <span className="d5-block-n">5</span>
-          <h2 className="d5-block-title">Lock your live link</h2>
-        </header>
-        <div className="d5-block-body">
-          <p className="d5-helper">
-            This is the official link you&apos;ll share on Demo Day. It&apos;s
-            filled in from the site you published on Day 4 — confirm it, or paste
-            a newer one if you re-published.
-          </p>
-          <input
-            className="d5-url-input"
-            value={finalUrl}
-            onChange={(e) => setFinalUrl(e.target.value)}
-            placeholder="https://your-site.replit.app"
-            inputMode="url"
-            spellCheck={false}
-            disabled={isLocked}
-          />
-          {!day4Done && (
-            <p className="d5-soft-note">
-              You haven&apos;t finished Day 4 yet — that&apos;s where your site
-              goes live. You can still draft your pitch now and come back to lock
-              the link.
-            </p>
-          )}
-        </div>
-      </section>
-
-      {/* ───────────── BLOCK 6 · The Pitch (First Pass) spread ───────────── */}
-      <section className="d5-block d5-spread-block">
-        <header className="d5-block-head">
-          <span className="d5-block-n">6</span>
-          <h2 className="d5-block-title">The Pitch — first pass</h2>
-        </header>
-        <div className="d5-block-body">
-          <p className="d5-helper">
-            Your brand-book spread. This is what goes on the page: your 5
-            bullets, your site, your link.
-          </p>
-          <div className="d5-spread">
-            <div className="d5-spread-head">
-              <p className="d5-spread-brand">{brandName}</p>
-              {tagline.trim() && (
-                <p className="d5-spread-tagline">&ldquo;{tagline.trim()}&rdquo;</p>
-              )}
-            </div>
-            <ol className="d5-spread-bullets">
-              {PITCH_SLOTS.map((slot) => {
-                const value = (bullets[slot.key] ?? "").trim();
-                return (
-                  <li key={slot.key} className={value ? "" : "is-blank"}>
-                    <span className="d5-spread-beat">{slot.label}</span>
-                    <span className="d5-spread-text">
-                      {value || "…"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-            {siteScreenshotUrl && (
-              <div className="d5-spread-site">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={siteScreenshotUrl} alt="Your website" />
-              </div>
-            )}
-            {liveUrl && <p className="d5-spread-url">{liveUrl}</p>}
-          </div>
-        </div>
-      </section>
-
-      {/* ───────────── Submit ───────────── */}
-      {!isLocked && (
-        <div className="d5-continue">
+      {/* ── Submit (last step) ── */}
+      {step === 4 && !isLocked && (
+        <div className="d4-continue">
           <button
             type="button"
             className="v3-glossy"
             onClick={handleSubmit}
-            disabled={!submitReady || submitting}
+            disabled={!urlValid || submitting}
           >
             {submitting ? "Saving…" : "Submit Day 5 →"}
           </button>
-          {!submitReady && (
-            <p className="d5-continue-hint">
-              Write at least {3 - filledCount} more bullet
-              {3 - filledCount === 1 ? "" : "s"} to lock your pitch.
+          {!urlValid && (
+            <p className="d4-continue-hint">
+              Paste your live link above to finish.
             </p>
           )}
         </div>
       )}
 
-      {/* ───────────── Locked banner ───────────── */}
+      {/* ── Locked banner ── */}
       {isLocked && (
-        <div className="pb-locked-banner" style={{ position: "relative", zIndex: 5 }}>
+        <div
+          className="pb-locked-banner"
+          style={{ position: "relative", zIndex: 5 }}
+        >
           <span>
-            Day 5. Done. Your pitch has its first pass — and Stage 3 is behind
-            you. Tomorrow you start telling the world.
+            Day 5. Done. Your brand is live on the internet. Tomorrow you test it
+            and make it better.
           </span>
           <div className="pb-locked-actions">
             <button
@@ -555,13 +600,15 @@ export function Day5View({
       )}
 
       {error && (
-        <p className="d5-error" role="alert">{error}</p>
+        <p className="d4-error" role="alert">
+          {error}
+        </p>
       )}
 
       {showCelebration && (
         <Celebration
-          title="Stage 3 — done."
-          message="You built your brand, put it online, and you can pitch it in 90 seconds. Tomorrow we start telling the world."
+          title="You're live!"
+          message="Your brand is on the internet — a real link anyone can open. Tomorrow you test it on someone and make it even better."
           ctaLabel="See your journey"
           ctaHref="/journey"
           onClose={() => {

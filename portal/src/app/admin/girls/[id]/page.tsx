@@ -507,11 +507,10 @@ function stageForDay(day: number): number {
   // Mirror lib/stages STAGE_BY_DAY without importing it for the admin
   // table render (avoids a heavier client bundle on this server page).
   if (day === 1) return 1;
-  if (day === 2) return 2;
-  if (day === 3 || day === 4 || day === 5) return 3;
-  if (day === 6 || day === 7) return 4;
-  if (day === 8) return 5;
-  if (day === 9) return 6;
+  if (day === 2 || day === 3) return 2;
+  if (day === 4 || day === 5 || day === 6) return 3;
+  if (day === 7 || day === 8) return 4;
+  if (day === 9) return 5;
   return 0;
 }
 

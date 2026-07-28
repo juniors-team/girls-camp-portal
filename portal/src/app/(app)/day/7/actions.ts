@@ -4,27 +4,29 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/session";
 import { z } from "zod";
-import { isValidPhotoDataUrl } from "@/lib/photo";
 import {
-  uploadPhotoFromDataUrl,
-  createSignedUpload,
-  publicUrlForPath,
-  deletePhoto,
-  parsePublicUrl,
-  VIDEO_BUCKET,
-} from "@/lib/supabase";
-import {
-  ARTIFACT_KEYFRAME,
-  ARTIFACT_VIDEO,
-  ARTIFACT_POSTER,
-  ALLOWED_VIDEO_EXT,
-  MAX_VIDEO_BYTES,
-} from "@/lib/day-7-types";
+  MAX_AUDIENCE_LEN,
+  MAX_FEELING_LEN,
+  MAX_MESSAGE_LEN,
+  MAX_ACTION_LEN,
+  MAX_CONCEPT_LEN,
+  MAX_PLAN_LEN,
+  MAX_TITLE_LEN,
+  MAX_IMAGE_PROMPT_LEN,
+  MAX_CAPTION_LEN,
+  MAX_MOTION_LEN,
+  type AdIdea,
+  hydrateAdIdea,
+  adIdeaComplete,
+  hydrateStoryboard,
+  storyboardReady,
+} from "@/lib/day-6-types";
 
 type Result = { error: string } | { ok: true };
-type UrlResult = { error: string } | { url: string };
 
-async function checkpointDay7(girlId: string) {
+/** Mark Day 7 IN_PROGRESS the first time she saves anything — keeps the
+ *  journey map honest even if she never submits. Never downgrades COMPLETED. */
+async function checkpointDay6(girlId: string) {
   const existing = await prisma.dayProgress.findUnique({
     where: { girlId_day: { girlId, day: 7 } },
   });
@@ -35,180 +37,127 @@ async function checkpointDay7(girlId: string) {
   }
 }
 
-/** Read a string off an Artifact's JSON metadata. */
-function metaStr(metadata: Prisma.JsonValue | null, key: string): string | null {
-  if (metadata && typeof metadata === "object" && !Array.isArray(metadata)) {
-    const v = (metadata as Record<string, unknown>)[key];
-    return typeof v === "string" ? v : null;
-  }
-  return null;
-}
+// ── 1 · The ad idea (4 marketing concepts) ───────────────────────
 
-// ── Step 1 · keyframe pictures ───────────────────────────────────
-
-const keyframeSchema = z.object({
-  keyframeId: z.string().min(1).max(40),
-  order: z.number().int().min(0).max(10),
-  dataUrl: z.string(),
+const adIdeaSchema = z.object({
+  audience: z.string().max(MAX_AUDIENCE_LEN),
+  feeling: z.string().max(MAX_FEELING_LEN),
+  message: z.string().max(MAX_MESSAGE_LEN),
+  action: z.string().max(MAX_ACTION_LEN),
+  concept: z.string().max(MAX_CONCEPT_LEN).optional().default(""),
 });
 
-/** Upload one storyboard picture. Replaces the existing picture for the
- *  same keyframeId. */
-export async function saveKeyframeImageAction(payload: unknown): Promise<UrlResult> {
+/** Save the 4-tap ad idea (debounced). decidedAt is set server-side on the
+ *  first save and preserved after, so it records when she locked the idea. */
+export async function saveAdIdeaAction(payload: unknown): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
   }
-  const parsed = keyframeSchema.safeParse(payload);
-  if (!parsed.success) return { error: "Couldn't read that upload." };
-  if (!isValidPhotoDataUrl(parsed.data.dataUrl)) {
-    return { error: "Image didn't pass the format/size check." };
+  const parsed = adIdeaSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { error: "Couldn't save your ad idea." };
   }
-  const { keyframeId, order, dataUrl } = parsed.data;
 
-  const path = `artifacts/${session.userId}/day-7/keyframe-${keyframeId}.jpg`;
-  const upload = await uploadPhotoFromDataUrl(dataUrl, path);
-  if ("error" in upload) return { error: `Upload failed: ${upload.error}` };
-  const url = `${upload.url}?v=${Date.now()}`;
-
-  // Replace only this keyframe's artifact (match on metadata.keyframeId).
-  const existing = await prisma.artifact.findMany({
-    where: { girlId: session.userId, day: 7, type: ARTIFACT_KEYFRAME },
+  const existing = await prisma.brand.findUnique({
+    where: { girlId: session.userId },
+    select: { adIdea: true },
   });
-  const mine = existing.filter((a) => metaStr(a.metadata, "keyframeId") === keyframeId);
+  const prevDecidedAt = hydrateAdIdea(existing?.adIdea).decidedAt;
 
-  await prisma.$transaction(async (tx) => {
-    if (mine.length) {
-      await tx.artifact.deleteMany({ where: { id: { in: mine.map((a) => a.id) } } });
-    }
-    await tx.artifact.create({
-      data: {
-        girlId: session.userId,
-        day: 7,
-        type: ARTIFACT_KEYFRAME,
-        url,
-        metadata: { keyframeId, order } as Prisma.InputJsonValue,
-      },
-    });
+  const idea: AdIdea = {
+    ...parsed.data,
+    decidedAt: prevDecidedAt || new Date().toISOString(),
+  };
+  const json = idea as unknown as Prisma.InputJsonValue;
+
+  await prisma.brand.upsert({
+    where: { girlId: session.userId },
+    update: { adIdea: json },
+    create: { girlId: session.userId, adIdea: json },
   });
-  await checkpointDay7(session.userId);
-  return { url };
+  await checkpointDay6(session.userId);
+  return { ok: true };
 }
 
-// ── Step 4a · final video (direct signed upload to Supabase) ─────
-//
-// The whole video used to stream through this server action, but Vercel
-// caps server-action request bodies at ~4.5MB — so any real 15-second clip
-// (10–120MB) failed. We now mint a signed upload URL and let the BROWSER PUT
-// the file straight to the "girlsvideos" bucket, exactly like the Day-2
-// 3D-model flow — skipping that cap entirely. (Ceiling is now the bucket's
-// own 50MB limit, matched by MAX_VIDEO_BYTES.)
+// ── 2 · The AI plan → keyframe storyboard ────────────────────────
 
-/** Mint a signed upload URL so the browser can PUT the video to Supabase. */
-export async function createAdVideoUploadUrlAction(
-  fileName: string,
-  fileSize: number
-): Promise<{ uploadUrl: string; path: string; ext: string } | { error: string }> {
+const storyboardSchema = z.object({
+  keyframes: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        title: z.string().max(MAX_TITLE_LEN),
+        imagePrompt: z.string().max(MAX_IMAGE_PROMPT_LEN),
+      })
+    )
+    .max(8),
+  scenes: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        caption: z.string().max(MAX_CAPTION_LEN),
+        motion: z.string().max(MAX_MOTION_LEN),
+      })
+    )
+    .max(8),
+});
+
+const adPlanSchema = z.object({
+  raw: z.string().max(MAX_PLAN_LEN),
+  storyboard: storyboardSchema,
+});
+
+/** Save the raw ChatGPT plan + the parsed/edited storyboard (debounced).
+ *  The storyboard is re-normalized server-side (scenes === keyframes-1). */
+export async function saveAdPlanAction(payload: unknown): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
   }
-  const ext = (fileName.split(".").pop() ?? "").toLowerCase();
-  if (!ALLOWED_VIDEO_EXT.has(ext)) {
-    return { error: "Use an .mp4, .mov, .webm, or .m4v file." };
+  const parsed = adPlanSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { error: "Couldn't save your ad plan." };
   }
-  if (typeof fileSize === "number" && fileSize > MAX_VIDEO_BYTES) {
-    return { error: "That video's too big. Keep it under 50MB." };
-  }
-  const path = `artifacts/${session.userId}/day-7/ad-video.${ext}`;
-  const signed = await createSignedUpload(path, VIDEO_BUCKET);
-  if ("error" in signed) {
-    return { error: `Couldn't start upload: ${signed.error}` };
-  }
-  return { uploadUrl: signed.uploadUrl, path, ext };
-}
 
-/** Record the video Artifact after the browser has uploaded it directly. */
-export async function recordAdVideoAction(
-  path: string,
-  ext: string
-): Promise<UrlResult> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  if (!ALLOWED_VIDEO_EXT.has(ext)) {
-    return { error: "Unsupported file type." };
-  }
-  // Only accept a path inside this girl's own Day-7 folder.
-  const expectedPrefix = `artifacts/${session.userId}/day-7/ad-video.`;
-  if (!path.startsWith(expectedPrefix)) {
-    return { error: "Bad upload path." };
-  }
-  const url = `${publicUrlForPath(path, VIDEO_BUCKET)}?v=${Date.now()}`;
+  // Normalize the storyboard so the start→end invariant always holds.
+  const normalized = hydrateStoryboard(parsed.data.storyboard);
+  const storyboardJson = (normalized ?? { keyframes: [], scenes: [] }) as unknown as Prisma.InputJsonValue;
 
-  await prisma.$transaction(async (tx) => {
-    await tx.artifact.deleteMany({
-      where: { girlId: session.userId, day: 7, type: ARTIFACT_VIDEO },
-    });
-    await tx.artifact.create({
-      data: {
-        girlId: session.userId,
-        day: 7,
-        type: ARTIFACT_VIDEO,
-        url,
-        metadata: { ext } as Prisma.InputJsonValue,
-      },
-    });
+  await prisma.brand.upsert({
+    where: { girlId: session.userId },
+    update: { adPlan: parsed.data.raw, adStoryboard: storyboardJson },
+    create: {
+      girlId: session.userId,
+      adPlan: parsed.data.raw,
+      adStoryboard: storyboardJson,
+    },
   });
-  await checkpointDay7(session.userId);
-  return { url };
-}
-
-// ── Step 4b · poster fallback (image data URL) ───────────────────
-
-export async function uploadAdPosterAction(dataUrl: unknown): Promise<UrlResult> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  if (!isValidPhotoDataUrl(dataUrl)) {
-    return { error: "Image didn't pass the format/size check." };
-  }
-  const path = `artifacts/${session.userId}/day-7/ad-poster.jpg`;
-  const upload = await uploadPhotoFromDataUrl(dataUrl, path);
-  if ("error" in upload) return { error: `Upload failed: ${upload.error}` };
-  const url = `${upload.url}?v=${Date.now()}`;
-
-  await prisma.$transaction(async (tx) => {
-    await tx.artifact.deleteMany({
-      where: { girlId: session.userId, day: 7, type: ARTIFACT_POSTER },
-    });
-    await tx.artifact.create({
-      data: { girlId: session.userId, day: 7, type: ARTIFACT_POSTER, url },
-    });
-  });
-  await checkpointDay7(session.userId);
-  return { url };
+  await checkpointDay6(session.userId);
+  return { ok: true };
 }
 
 // ── Submit · Edit · Redo ─────────────────────────────────────────
 
-/** Close Stage 4. Needs a finished ad — the video OR a poster. */
-export async function submitDay7Action(): Promise<Result> {
+/** Final Day 7 submit. Needs all 4 idea concepts + a structurally-ready
+ *  storyboard (≥4 frames, ≥3 scenes, scenes === frames-1). */
+export async function submitDay6Action(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
   }
-  const ad = await prisma.artifact.findFirst({
-    where: {
-      girlId: session.userId,
-      day: 7,
-      type: { in: [ARTIFACT_VIDEO, ARTIFACT_POSTER] },
-    },
+  const brand = await prisma.brand.findUnique({
+    where: { girlId: session.userId },
+    select: { adIdea: true, adStoryboard: true },
   });
-  if (!ad) {
-    return { error: "Upload your ad — the video, or a picture as your poster." };
+
+  const idea = hydrateAdIdea(brand?.adIdea);
+  if (!adIdeaComplete(idea)) {
+    return { error: "Fill in all 4 — who, feeling, message, and the action." };
+  }
+  const storyboard = hydrateStoryboard(brand?.adStoryboard);
+  if (!storyboardReady(storyboard)) {
+    return { error: "Get your ad plan from ChatGPT first — you need at least 4 frames." };
   }
 
   const now = new Date();
@@ -225,7 +174,8 @@ export async function submitDay7Action(): Promise<Result> {
   return { ok: true };
 }
 
-export async function editDay7Action(): Promise<Result> {
+/** Reopen Day 7 without clearing anything. */
+export async function editDay6Action(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
@@ -237,30 +187,21 @@ export async function editDay7Action(): Promise<Result> {
   return { ok: true };
 }
 
-/** Start the ad-making over — clears every Day 7 upload (keeps the Day 6
- *  idea/plan/storyboard and all earlier work). */
-export async function redoDay7Action(): Promise<Result> {
+/** Start the ad over — clears the idea, plan, and storyboard (keeps every
+ *  earlier day's work). */
+export async function redoDay6Action(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
   }
-  const artifacts = await prisma.artifact.findMany({
-    where: {
-      girlId: session.userId,
-      day: 7,
-      type: { in: [ARTIFACT_KEYFRAME, ARTIFACT_VIDEO, ARTIFACT_POSTER] },
-    },
-  });
-  // Best-effort storage cleanup (don't gate the reset on it). Videos live in
-  // VIDEO_BUCKET, keyframes/posters in the photos bucket — parsePublicUrl
-  // reads the bucket off each URL so we delete from the right one.
-  for (const a of artifacts) {
-    const parsed = parsePublicUrl(a.url.split("?")[0]);
-    if (parsed) await deletePhoto(parsed.path, parsed.bucket);
-  }
   await prisma.$transaction(async (tx) => {
-    await tx.artifact.deleteMany({
-      where: { id: { in: artifacts.map((a) => a.id) } },
+    await tx.brand.update({
+      where: { girlId: session.userId },
+      data: {
+        adIdea: Prisma.DbNull,
+        adPlan: null,
+        adStoryboard: Prisma.DbNull,
+      },
     });
     await tx.dayProgress.update({
       where: { girlId_day: { girlId: session.userId, day: 7 } },

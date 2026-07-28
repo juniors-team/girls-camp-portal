@@ -1,185 +1,67 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Celebration } from "@/components/celebration/Celebration";
 import { useRayda } from "@/components/rayda-context";
-import { PITCH_SLOTS, bulletFilled, filledBulletCount } from "@/lib/day-5-types";
+import { StoryboardChain } from "@/components/storyboard-chain/StoryboardChain";
+import { KeyframeUploader } from "@/components/keyframe-uploader/KeyframeUploader";
+import { AdVideoUploader } from "@/components/ad-video-uploader/AdVideoUploader";
+import type { ColorPalette } from "@/lib/day-2-types";
+import type { PromptContext } from "@/lib/prompt-builder/types";
 import {
-  PREP_GROUPS,
-  PITCH_TARGET_SECONDS,
-  formatClock,
-  pitchPrepReady,
-} from "@/lib/day-8-types";
+  type AdIdea,
+  type AdStoryboard,
+  buildStoryboardImagePrompt,
+} from "@/lib/day-6-types";
 import {
-  saveDemoChecklistAction,
-  submitDay8Action,
-  editDay8Action,
+  scenePairs,
+  allKeyframesUploaded,
+  buildMagnificMotionPrompt,
+  buildCapcutShotList,
+  HIGGSFIELD_POPCORN_URL,
+  MAGNIFIC_URL,
+  CAPCUT_URL,
+  CAPCUT_LOGIN_URL,
+} from "@/lib/day-7-types";
+import {
+  saveKeyframeImageAction,
+  createAdVideoUploadUrlAction,
+  recordAdVideoAction,
+  uploadAdPosterAction,
+  submitDay7Action,
+  editDay7Action,
+  redoDay7Action,
 } from "./actions";
-import "./day8.css";
+import "./day7.css";
 import "@/components/prompt-builder/prompt-builder.css";
 
-// Tone A (Opener) — plants the day: nothing new to make, everything to lock.
 const RAYDA_INTRO =
-  "Day 8. Your pitch is written — today you make it yours. Say it out loud, time it, then get your booth ready for tomorrow.";
+  "Day 8. Stage 4 closes today. Make the pictures, make them move, join them. Fifteen seconds that make someone stop scrolling.";
 
 type Props = {
   brandName: string;
-  bullets: string[];
-  tagline: string;
-  initialChecklist: string[];
+  colors: ColorPalette;
+  logo2DUrl: string | null;
+  storyboard: AdStoryboard;
+  idea: AdIdea;
+  keyframeThumbs: Record<string, string>;
+  videoUrl: string | null;
+  posterUrl: string | null;
+  ctx: PromptContext;
   isLocked: boolean;
 };
 
-// ──────────────────────────────────────────────────────────────────
-// Practice timer — a plain stopwatch against the 90-second target.
-// ──────────────────────────────────────────────────────────────────
-function PracticeTimer() {
-  const [seconds, setSeconds] = useState(0);
-  const [running, setRunning] = useState(false);
-  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    if (!running) return;
-    tickRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => {
-      if (tickRef.current) clearInterval(tickRef.current);
-    };
-  }, [running]);
-
-  const over = seconds > PITCH_TARGET_SECONDS;
-
-  return (
-    <div className={`d8-timer${over ? " is-over" : ""}`}>
-      <p className="d8-timer-clock">{formatClock(seconds)}</p>
-      <p className="d8-timer-target">
-        {over ? "Over 90s — trim a beat." : `Target · ${formatClock(PITCH_TARGET_SECONDS)}`}
-      </p>
-      <div className="d8-timer-actions">
-        <button
-          type="button"
-          className="d8-timer-btn"
-          onClick={() => setRunning((r) => !r)}
-        >
-          {running ? "❚❚ Pause" : seconds > 0 ? "▶ Resume" : "▶ Start"}
-        </button>
-        <button
-          type="button"
-          className="d8-timer-btn d8-timer-reset"
-          onClick={() => {
-            setRunning(false);
-            setSeconds(0);
-          }}
-          disabled={seconds === 0 && !running}
-        >
-          ↺ Reset
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ──────────────────────────────────────────────────────────────────
-// Practice recorder — records in the browser so she can hear her own
-// voice + tone, then play it back. PRACTICE-ONLY: nothing is uploaded
-// or saved; the clip lives in memory and is gone on refresh.
-// ──────────────────────────────────────────────────────────────────
-type RecState = "idle" | "recording" | "recorded" | "denied";
-
-function PracticeRecorder() {
-  const [state, setState] = useState<RecState>("idle");
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<BlobPart[]>([]);
-  const streamRef = useRef<MediaStream | null>(null);
-
-  // Clean up the object URL + any live mic stream on unmount.
-  useEffect(() => {
-    return () => {
-      if (audioUrl) URL.revokeObjectURL(audioUrl);
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-    };
-  }, [audioUrl]);
-
-  async function start() {
-    if (audioUrl) {
-      URL.revokeObjectURL(audioUrl);
-      setAudioUrl(null);
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      chunksRef.current = [];
-      const rec = new MediaRecorder(stream);
-      rec.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-      rec.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: rec.mimeType });
-        setAudioUrl(URL.createObjectURL(blob));
-        stream.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-        setState("recorded");
-      };
-      recorderRef.current = rec;
-      rec.start();
-      setState("recording");
-    } catch {
-      setState("denied");
-    }
-  }
-
-  function stop() {
-    recorderRef.current?.stop();
-  }
-
-  return (
-    <div className="d8-rec">
-      {state === "denied" ? (
-        <p className="d8-rec-note">
-          No mic — that&apos;s OK. You can still practice out loud and time
-          yourself. Allow the microphone if you&apos;d like to hear yourself
-          back.
-        </p>
-      ) : (
-        <>
-          <div className="d8-rec-actions">
-            {state === "recording" ? (
-              <button type="button" className="d8-rec-btn is-recording" onClick={stop}>
-                ■ Stop recording
-              </button>
-            ) : (
-              <button type="button" className="d8-rec-btn" onClick={start}>
-                ● {state === "recorded" ? "Record again" : "Record my pitch"}
-              </button>
-            )}
-            {state === "recording" && (
-              <span className="d8-rec-live">
-                <span className="d8-rec-dot" aria-hidden /> Recording…
-              </span>
-            )}
-          </div>
-          {state === "recorded" && audioUrl && (
-            <div className="d8-rec-playback">
-              <p className="d8-rec-label">Listen back — how&apos;s your tone?</p>
-              <audio controls src={audioUrl} className="d8-rec-audio" />
-            </div>
-          )}
-          <p className="d8-rec-note">
-            Just for practice — this stays on your screen and isn&apos;t saved.
-          </p>
-        </>
-      )}
-    </div>
-  );
-}
-
-export function Day8View({
+export function Day7View({
   brandName,
-  bullets,
-  tagline,
-  initialChecklist,
+  colors,
+  logo2DUrl,
+  storyboard,
+  idea,
+  keyframeThumbs,
+  videoUrl,
+  posterUrl,
+  ctx,
   isLocked,
 }: Props) {
   const router = useRouter();
@@ -190,45 +72,68 @@ export function Day8View({
     return () => setPageDefault(null);
   }, [setPageDefault]);
 
-  const [checked, setChecked] = useState<string[]>(initialChecklist);
-  const [submitting, startSubmit] = useTransition();
-  const [pendingEdit, startEdit] = useTransition();
+  const [thumbs, setThumbs] = useState<Record<string, string>>(keyframeThumbs);
+  const [clipsReady, setClipsReady] = useState(false);
+  const [video, setVideo] = useState<string | null>(videoUrl);
+  const [poster, setPoster] = useState<string | null>(posterUrl);
+
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
 
-  // Skip the first save effect — initial state already matches the DB.
-  const checklistMounted = useRef(false);
-  useEffect(() => {
-    if (!checklistMounted.current) {
-      checklistMounted.current = true;
-      return;
-    }
-    if (isLocked) return;
-    const t = window.setTimeout(() => {
-      void saveDemoChecklistAction(checked).then((r) => {
-        if ("error" in r) setError(r.error);
-      });
-    }, 350);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checked]);
+  const [submitting, startSubmit] = useTransition();
+  const [pendingEdit, startEdit] = useTransition();
+  const [pendingRedo, startRedo] = useTransition();
 
-  function toggle(key: string) {
-    if (isLocked) return;
+  const uploadedSet = useMemo(() => new Set(Object.keys(thumbs)), [thumbs]);
+  const allUploaded = allKeyframesUploaded(storyboard, uploadedSet);
+  const pairs = useMemo(() => scenePairs(storyboard), [storyboard]);
+  const capcutList = useMemo(
+    () => buildCapcutShotList(storyboard, idea, ctx),
+    [storyboard, idea, ctx]
+  );
+
+  function copyAndOpen(key: string, text: string, url: string) {
     setError(null);
-    setChecked((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
-    );
+    void navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopiedKey(key);
+        window.setTimeout(() => setCopiedKey((k) => (k === key ? null : k)), 3000);
+      })
+      .catch(() => {});
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 
+  // ── Upload handlers ──
+  function handleKeyframeUpload(keyframeId: string, order: number) {
+    return async (dataUrl: string) => {
+      const r = await saveKeyframeImageAction({ keyframeId, order, dataUrl });
+      if ("url" in r) {
+        setThumbs((prev) => ({ ...prev, [keyframeId]: r.url }));
+      }
+      return r;
+    };
+  }
+
+  async function handleRecordVideo(path: string, ext: string) {
+    const r = await recordAdVideoAction(path, ext);
+    if ("url" in r) setVideo(r.url);
+    return r;
+  }
+
+  async function handlePosterUpload(dataUrl: string) {
+    const r = await uploadAdPosterAction(dataUrl);
+    if ("url" in r) setPoster(r.url);
+    return r;
+  }
+
+  // ── Submit / edit / redo ──
   function handleSubmit() {
     setError(null);
     startSubmit(async () => {
-      const result = await submitDay8Action();
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
+      const r = await submitDay7Action();
+      if ("error" in r) { setError(r.error); return; }
       setShowCelebration(true);
     });
   }
@@ -236,152 +141,270 @@ export function Day8View({
   function handleEdit() {
     setError(null);
     startEdit(async () => {
-      const result = await editDay8Action();
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
+      const r = await editDay7Action();
+      if ("error" in r) { setError(r.error); return; }
       router.refresh();
     });
   }
 
-  const filledCount = filledBulletCount(bullets);
-  const hasPitch = filledCount > 0;
-  const submitReady = pitchPrepReady(checked);
+  function handleRedo() {
+    const ok = window.confirm(
+      "Start the ad over? Your pictures, video, and poster will be cleared. Your idea and storyboard from Day 7 stay."
+    );
+    if (!ok) return;
+    setError(null);
+    startRedo(async () => {
+      const r = await redoDay7Action();
+      if ("error" in r) { setError(r.error); return; }
+      router.refresh();
+    });
+  }
+
+  const submitReady = Boolean(video || poster);
 
   return (
-    <div className="d8-shell">
-      {/* ───────────── BLOCK 1 · Recap your pitch ───────────── */}
-      <section className="d8-block">
-        <header className="d8-block-head">
-          <span className="d8-block-n">1</span>
-          <h2 className="d8-block-title">Your pitch</h2>
+    <div className="d7-shell">
+      {/* ───────────── BLOCK 1 · Storyboard recap ───────────── */}
+      <section className="d7-block">
+        <header className="d7-block-head">
+          <span className="d7-block-n">1</span>
+          <h2 className="d7-block-title">Your storyboard</h2>
         </header>
-        <div className="d8-block-body">
-          {hasPitch ? (
-            <>
-              <p className="d8-helper">
-                The 5 bullets you wrote on Day 5. Read them, then close your eyes
-                and try them from memory.
+        <div className="d7-block-body">
+          <div className="d7-reel-top">
+            {logo2DUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={logo2DUrl} alt="Your logo" className="d7-reel-logo" />
+            )}
+            <div>
+              <p className="d7-reel-eyebrow">{brandName}</p>
+              <p className="d7-helper" style={{ margin: 0 }}>
+                The plan you made yesterday. Today you bring it to life.
               </p>
-              <div className="d8-card">
-                <div className="d8-card-head">
-                  <p className="d8-card-brand">{brandName}</p>
-                  {tagline.trim() && (
-                    <p className="d8-card-tagline">&ldquo;{tagline.trim()}&rdquo;</p>
-                  )}
-                </div>
-                <ol className="d8-bullets">
-                  {PITCH_SLOTS.map((slot) => {
-                    const value = (bullets[slot.key] ?? "").trim();
-                    const filled = bulletFilled(value);
-                    return (
-                      <li key={slot.key} className={filled ? "" : "is-blank"}>
-                        <span className="d8-beat">{slot.label}</span>
-                        <span className="d8-beat-text">{value || "—"}</span>
-                      </li>
-                    );
-                  })}
-                </ol>
+            </div>
+            <div className="d7-swatches">
+              <span style={{ background: colors.main }} />
+              <span style={{ background: colors.accent1 }} />
+              <span style={{ background: colors.accent2 }} />
+            </div>
+          </div>
+          <StoryboardChain storyboard={storyboard} disabled thumbs={thumbs} />
+        </div>
+      </section>
+
+      {/* ───────────── BLOCK 2 · Make your pictures (Popcorn) ───────────── */}
+      <section className="d7-block">
+        <header className="d7-block-head">
+          <span className="d7-block-n">2</span>
+          <h2 className="d7-block-title">Make your pictures</h2>
+        </header>
+        <div className="d7-block-body">
+          <p className="d7-helper">
+            Copy your whole storyboard into <strong>Higgsfield Popcorn</strong> — it
+            makes all your frames in one go, matching the character and style across
+            every picture. Then upload each frame into its slot below.
+          </p>
+          {!isLocked && (
+            <>
+              <div className="d7-preview">
+                <pre className="d7-preview-body">
+                  {buildStoryboardImagePrompt(ctx, storyboard)}
+                </pre>
+              </div>
+              <div className="d7-actions">
+                <button
+                  type="button"
+                  className="v3-soft-btn"
+                  onClick={() =>
+                    copyAndOpen(
+                      "storyboard",
+                      buildStoryboardImagePrompt(ctx, storyboard),
+                      HIGGSFIELD_POPCORN_URL
+                    )
+                  }
+                >
+                  Copy full storyboard &amp; open Popcorn →
+                </button>
+                {copiedKey === "storyboard" && (
+                  <span className="d7-copied">✓ Copied</span>
+                )}
               </div>
             </>
-          ) : (
-            <div className="d8-empty">
-              <p className="d8-helper">
-                You haven&apos;t written your pitch yet — that happens on Day 5.
-                Pop back, write your 5 bullets, then come here to practice.
-              </p>
-              <Link href="/day/5" className="d8-empty-link">
-                Go to Day 5 → write my pitch
-              </Link>
+          )}
+          {storyboard.keyframes.map((kf, i) => (
+            <div key={kf.id} className="d7-kf">
+              <div className="d7-kf-head">
+                <span className="d7-kf-n">Picture {i + 1}</span>
+                <span className="d7-kf-title">{kf.title}</span>
+              </div>
+              <KeyframeUploader
+                label={`Upload Picture ${i + 1}`}
+                current={thumbs[kf.id] ?? null}
+                disabled={isLocked}
+                onUpload={handleKeyframeUpload(kf.id, i)}
+              />
             </div>
+          ))}
+          {!allUploaded && (
+            <p className="d7-soft-note">
+              Upload all {storyboard.keyframes.length} pictures to keep going.
+            </p>
           )}
         </div>
       </section>
 
-      {/* ───────────── BLOCK 2 · Practice it ───────────── */}
-      <section className="d8-block">
-        <header className="d8-block-head">
-          <span className="d8-block-n">2</span>
-          <h2 className="d8-block-title">Say it out loud</h2>
-        </header>
-        <div className="d8-block-body">
-          <p className="d8-helper">
-            A pitch lives in your voice, not on paper. Time yourself against 90
-            seconds, then record it and listen back — does it sound like you?
-          </p>
-          <div className="d8-practice">
-            <div className="d8-practice-card">
-              <p className="d8-practice-label">Time it</p>
-              <PracticeTimer />
-            </div>
-            <div className="d8-practice-card">
-              <p className="d8-practice-label">Hear it</p>
-              <PracticeRecorder />
-            </div>
+      {/* ───────────── BLOCK 3 · Make each scene move (Magnific) ───────────── */}
+      {allUploaded && (
+        <section className="d7-block">
+          <header className="d7-block-head">
+            <span className="d7-block-n">3</span>
+            <h2 className="d7-block-title">Make each scene move</h2>
+          </header>
+          <div className="d7-block-body">
+            <p className="d7-helper">
+              In <strong>Magnific</strong>, each scene uses a{" "}
+              <strong>start frame</strong> and an <strong>end frame</strong>. Upload
+              the two pictures, paste the motion line, and it fills in the
+              movement. The end of one scene is the start of the next — that&apos;s
+              the flow.
+            </p>
+            {pairs.map((p) => {
+              const startLabel = `Picture ${p.startIndex + 1}`;
+              const endLabel = `Picture ${p.endIndex + 1}`;
+              const motion = buildMagnificMotionPrompt(p.scene, startLabel, endLabel);
+              const key = `sc-${p.scene.id}`;
+              return (
+                <div key={p.scene.id} className="d7-scene">
+                  <p className="d7-scene-route">
+                    <span className="d7-scene-n">Scene {p.sceneNo}</span>
+                    start = {startLabel} → end = {endLabel}
+                  </p>
+                  <div className="d7-scene-thumbs">
+                    {thumbs[p.startKeyframe.id] && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={thumbs[p.startKeyframe.id]} alt={startLabel} />
+                    )}
+                    <span className="d7-scene-arrow" aria-hidden>→</span>
+                    {thumbs[p.endKeyframe.id] && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={thumbs[p.endKeyframe.id]} alt={endLabel} />
+                    )}
+                  </div>
+                  {!isLocked && (
+                    <>
+                      <div className="d7-preview">
+                        <pre className="d7-preview-body">{motion}</pre>
+                      </div>
+                      <div className="d7-actions">
+                        <button
+                          type="button"
+                          className="v3-soft-btn"
+                          onClick={() => copyAndOpen(key, motion, MAGNIFIC_URL)}
+                        >
+                          Copy &amp; open Magnific →
+                        </button>
+                        {copiedKey === key && <span className="d7-copied">✓ Copied</span>}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+            {!isLocked && (
+              <label className="d7-attest">
+                <input
+                  type="checkbox"
+                  checked={clipsReady}
+                  onChange={(e) => setClipsReady(e.target.checked)}
+                />
+                I made a clip for each scene.
+              </label>
+            )}
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* ───────────── BLOCK 3 · Demo-day prep ───────────── */}
-      <section className="d8-block">
-        <header className="d8-block-head">
-          <span className="d8-block-n">3</span>
-          <h2 className="d8-block-title">Ready for Demo Day</h2>
-        </header>
-        <div className="d8-block-body">
-          <p className="d8-helper">
-            Tick each one as it&apos;s true. Tomorrow you walk in a founder — this
-            is your pre-flight check.
-          </p>
-
-          {PREP_GROUPS.map((group) => (
-            <div key={group.title} className="d8-prep-group">
-              <p className="d8-prep-group-title">{group.title}</p>
-              <ul className="d8-prep-list">
-                {group.items.map((item) => {
-                  const on = checked.includes(item.key);
-                  return (
-                    <li key={item.key}>
-                      <button
-                        type="button"
-                        className={`d8-check${on ? " is-on" : ""}`}
-                        onClick={() => toggle(item.key)}
-                        disabled={isLocked}
-                        aria-pressed={on}
-                      >
-                        <span className="d8-check-box" aria-hidden>
-                          {on ? "✓" : ""}
-                        </span>
-                        <span className="d8-check-main">
-                          <span className="d8-check-label">{item.label}</span>
-                          <span className="d8-check-hint">{item.hint}</span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+      {/* ───────────── BLOCK 4 · Join them (CapCut) ───────────── */}
+      {allUploaded && (clipsReady || isLocked) && (
+        <section className="d7-block">
+          <header className="d7-block-head">
+            <span className="d7-block-n">4</span>
+            <h2 className="d7-block-title">Join them in CapCut</h2>
+          </header>
+          <div className="d7-block-body">
+            <p className="d7-helper">
+              Bring your clips into <strong>CapCut</strong> and follow this shot
+              list — clips in order, captions on top, music, and your end card.
+            </p>
+            <p className="d7-helper" style={{ marginTop: 0 }}>
+              New to CapCut?{" "}
+              <a
+                href={CAPCUT_LOGIN_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="d7-link"
+              >
+                Log in to CapCut →
+              </a>{" "}
+              first, then come back and put your clips together.
+            </p>
+            <div className="d7-preview">
+              <p className="d7-preview-eyebrow">Your CapCut shot list</p>
+              <pre className="d7-preview-body">{capcutList}</pre>
             </div>
-          ))}
-        </div>
-      </section>
+            {!isLocked && (
+              <div className="d7-actions">
+                <button
+                  type="button"
+                  className="v3-soft-btn"
+                  onClick={() => copyAndOpen("capcut", capcutList, CAPCUT_URL)}
+                >
+                  Copy &amp; open CapCut →
+                </button>
+                {copiedKey === "capcut" && <span className="d7-copied">✓ Copied</span>}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ───────────── BLOCK 5 · Upload your ad ───────────── */}
+      {allUploaded && (clipsReady || isLocked) && (
+        <section className="d7-block">
+          <header className="d7-block-head">
+            <span className="d7-block-n">5</span>
+            <h2 className="d7-block-title">Upload your ad</h2>
+          </header>
+          <div className="d7-block-body">
+            <p className="d7-helper">
+              This is it — your finished 15-second ad. Drop it in.
+            </p>
+            <AdVideoUploader
+              videoUrl={video}
+              posterUrl={poster}
+              disabled={isLocked}
+              onCreateVideoUploadUrl={createAdVideoUploadUrlAction}
+              onRecordVideo={handleRecordVideo}
+              onUploadPoster={handlePosterUpload}
+            />
+          </div>
+        </section>
+      )}
 
       {/* ───────────── Submit ───────────── */}
       {!isLocked && (
-        <div className="d8-continue">
+        <div className="d7-continue">
           <button
             type="button"
             className="v3-glossy"
             onClick={handleSubmit}
             disabled={!submitReady || submitting}
           >
-            {submitting ? "Saving…" : "Finish Stage 5 →"}
+            {submitting ? "Saving…" : "Finish Stage 4 →"}
           </button>
           {!submitReady && (
-            <p className="d8-continue-hint">
-              Check your 3 pitch boxes — know it, say it, time it — to lock
-              Stage 5.
+            <p className="d7-continue-hint">
+              Upload your video (or a poster) to finish.
             </p>
           )}
         </div>
@@ -391,32 +414,36 @@ export function Day8View({
       {isLocked && (
         <div className="pb-locked-banner" style={{ position: "relative", zIndex: 5 }}>
           <span>
-            Day 8. Done. Your pitch is by heart and your booth is ready. One
-            sleep until Demo Day.
+            Stage 4. Done. You made an ad — people can feel your brand now, not
+            just see it. Next: the pitch.
           </span>
           <div className="pb-locked-actions">
             <button
               type="button"
               className="pb-edit-btn"
               onClick={handleEdit}
-              disabled={pendingEdit}
+              disabled={pendingEdit || pendingRedo}
             >
               {pendingEdit ? "Opening…" : "✎ Edit"}
+            </button>
+            <button
+              type="button"
+              className="pb-redo-btn"
+              onClick={handleRedo}
+              disabled={pendingEdit || pendingRedo}
+            >
+              {pendingRedo ? "Clearing…" : "↺ Start over"}
             </button>
           </div>
         </div>
       )}
 
-      {error && (
-        <p className="d8-error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <p className="d7-error" role="alert">{error}</p>}
 
       {showCelebration && (
         <Celebration
-          title="Stage 5 — done."
-          message="You can say your pitch by heart and your booth is ready. Tomorrow you walk in. You walk out a brand."
+          title="Stage 4 complete."
+          message="You made an ad. People can feel your brand now, not just see it. Next: the pitch."
           ctaLabel="See your journey"
           ctaHref="/journey"
           onClose={() => {

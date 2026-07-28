@@ -3,32 +3,35 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Celebration } from "@/components/celebration/Celebration";
-import { BrandMemory } from "@/components/brand-memory/BrandMemory";
 import { useRayda } from "@/components/rayda-context";
-import { fileToJpegDataUrl } from "@/lib/photo";
+import { WireframeBuilder } from "@/components/wireframe-builder/WireframeBuilder";
+import {
+  BRAND_KINDS,
+  FIXED_PAGES,
+  buildStitchPrompt,
+  starterPages,
+  thirdPageName,
+  totalBlocks,
+  type BrandKind,
+  type SiteStructure,
+  type WireframePage,
+} from "@/lib/day-3-types";
 import type { ColorPalette } from "@/lib/day-2-types";
 import type { PromptContext } from "@/lib/prompt-builder/types";
 import {
-  DAY4_STEP_TITLES,
-  REPLIT_URL,
-  STITCH_URL,
-  buildReplitContext,
-  isValidSiteUrl,
-  looksLikeReplit,
-} from "@/lib/day-4-types";
-import {
-  clearSiteScreenshotAction,
-  editDay4Action,
-  redoDay4Action,
-  saveSiteScreenshotAction,
-  saveSiteUrlDraftAction,
-  submitDay4Action,
+  editDay3Action,
+  redoDay3Action,
+  saveSiteStructureAction,
+  saveStitchCodeAction,
+  submitDay3Action,
 } from "./actions";
-import "./day4.css";
+import "./day3.css";
 import "@/components/prompt-builder/prompt-builder.css";
 
+const STITCH_URL = "https://stitch.withgoogle.com";
+
 const RAYDA_INTRO =
-  "Day 4. A design is a promise — today you keep it. We take your code live on Replit. By the end you'll have a real link anyone in the world can open.";
+  "Day 4. Every brand needs a home on the internet. Today you build yours — three pages, your brand, your words.";
 
 type Props = {
   brandName: string;
@@ -36,23 +39,23 @@ type Props = {
   logo2DUrl: string | null;
   colors: ColorPalette;
   tone: string[];
-  /** Her exported Google Stitch code, saved on Day 3. */
-  stitchCode: string;
-  initialSiteUrl: string;
-  initialScreenshotUrl: string | null;
+  initialSiteStructure: SiteStructure;
+  initialStitchCode: string;
+  /** Brand kind from Day 1's worldDump. Used to skip the picker if already known. */
+  brandKindFromDay1: BrandKind | null;
   ctx: PromptContext;
   isLocked: boolean;
 };
 
-export function Day4View({
+export function Day3View({
   brandName,
   vibeImageUrl,
   logo2DUrl,
   colors,
   tone,
-  stitchCode,
-  initialSiteUrl,
-  initialScreenshotUrl,
+  initialSiteStructure,
+  initialStitchCode,
+  brandKindFromDay1,
   ctx,
   isLocked,
 }: Props) {
@@ -64,172 +67,170 @@ export function Day4View({
     return () => setPageDefault(null);
   }, [setPageDefault]);
 
-  const [siteUrl, setSiteUrl] = useState<string>(initialSiteUrl);
-  const [screenshotUrl, setScreenshotUrl] = useState<string | null>(
-    initialScreenshotUrl
+  const [brandKind, setBrandKind] = useState<BrandKind | null>(
+    initialSiteStructure.brandKind
+  );
+  // Seed the 3 fixed camp pages when a brand kind is already known (from Day 1)
+  // but nothing has been built yet — so she opens onto a real starting layout.
+  const [pages, setPages] = useState<WireframePage[]>(() =>
+    initialSiteStructure.pages.length === 0 && initialSiteStructure.brandKind
+      ? starterPages(initialSiteStructure.brandKind)
+      : initialSiteStructure.pages
+  );
+  const [stitchCode, setStitchCode] = useState<string>(initialStitchCode);
+
+  // Show the brand-kind picker only if Day 1 didn't capture it
+  const [showKindPicker, setShowKindPicker] = useState(
+    brandKindFromDay1 === null && brandKind === null
   );
 
-  const [copiedCode, setCopiedCode] = useState(false);
-  const [copiedContext, setCopiedContext] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [showCelebration, setShowCelebration] = useState(false);
-
-  const [uploading, startUpload] = useTransition();
-  const [savingUrl, startSaveUrl] = useTransition();
+  const [savingStructure, startSaveStructure] = useTransition();
   const [submitting, startSubmit] = useTransition();
   const [pendingEdit, startEdit] = useTransition();
   const [pendingRedo, startRedo] = useTransition();
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [stitchCopied, setStitchCopied] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
 
-  const replitContext = useMemo(
-    () => buildReplitContext(ctx, brandName),
-    [ctx, brandName]
-  );
-  const codeChars = stitchCode.trim().length;
-  const hasCode = codeChars > 0;
-  const urlValid = isValidSiteUrl(siteUrl);
+  // Skip the first effect run on mount — the initial state already matches
+  // the server data and we don't want an immediate save on every page load.
+  const hasMounted = useRef(false);
 
-  // ── Step flow ──
-  const lastStep = DAY4_STEP_TITLES.length - 1;
-  const [step, setStep] = useState<number>(isLocked ? lastStep : 0);
-  function goNext() {
-    setError(null);
-    setStep((s) => Math.min(DAY4_STEP_TITLES.length - 1, s + 1));
-  }
-  function goBack() {
-    setError(null);
-    setStep((s) => Math.max(0, s - 1));
-  }
-
-  async function copyText(
-    text: string,
-    setFlag: (v: boolean) => void
-  ) {
-    setError(null);
-    try {
-      await navigator.clipboard.writeText(text);
-      setFlag(true);
-      window.setTimeout(() => setFlag(false), 3500);
-    } catch {
-      setError("Couldn't copy automatically — select the text and copy it.");
-    }
-  }
-
-  function saveUrl() {
-    if (isLocked) return;
-    startSaveUrl(async () => {
-      const result = await saveSiteUrlDraftAction(siteUrl);
-      if ("error" in result) setError(result.error);
-    });
-  }
-
-  // ── Auto-save the live link (debounced) — onBlur alone loses it if the
-  // page reloads while the input still has focus. ──
-  const urlMounted = useRef(false);
+  // ── Auto-save structure on change ──
   useEffect(() => {
-    if (!urlMounted.current) { urlMounted.current = true; return; }
+    if (!hasMounted.current) { hasMounted.current = true; return; }
     if (isLocked) return;
     const t = window.setTimeout(() => {
-      startSaveUrl(async () => {
-        const result = await saveSiteUrlDraftAction(siteUrl);
+      startSaveStructure(async () => {
+        const payload: SiteStructure = { brandKind, pages };
+        const result = await saveSiteStructureAction(payload);
         if ("error" in result) setError(result.error);
       });
+    }, 400);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brandKind, pages]);
+
+  // ── Auto-save the pasted Stitch code (debounced) — onBlur alone loses
+  // the paste if the page reloads while the textarea still has focus. ──
+  const stitchMounted = useRef(false);
+  useEffect(() => {
+    if (!stitchMounted.current) { stitchMounted.current = true; return; }
+    if (isLocked) return;
+    const t = window.setTimeout(() => {
+      void saveStitchCodeAction(stitchCode);
     }, 700);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [siteUrl]);
+  }, [stitchCode]);
 
-  async function handleFile(file: File) {
-    setError(null);
-    let dataUrl: string;
-    try {
-      dataUrl = await fileToJpegDataUrl(file);
-    } catch {
-      setError("Couldn't read that image. Try a PNG or JPG.");
-      return;
-    }
-    startUpload(async () => {
-      const result = await saveSiteScreenshotAction(dataUrl);
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      setScreenshotUrl(result.url);
-    });
+  // ── Confirm brand kind (from picker or from Day 1) ──
+  function confirmBrandKind(k: BrandKind) {
+    if (isLocked) return;
+    const isFirst = brandKind === null && pages.length === 0;
+    setBrandKind(k);
+    setShowKindPicker(false);
+    if (isFirst) setPages(starterPages(k));
   }
 
-  function clearScreenshot() {
-    startUpload(async () => {
-      const result = await clearSiteScreenshotAction();
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      setScreenshotUrl(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    });
+  // ── Stitch prompt (live) ──
+  const stitchPrompt = useMemo(
+    () => buildStitchPrompt(ctx, { brandKind, pages }),
+    [ctx, brandKind, pages]
+  );
+
+  async function copyStitchAndOpen() {
+    setError(null);
+    try {
+      await navigator.clipboard.writeText(stitchPrompt);
+      setStitchCopied(true);
+      window.setTimeout(() => setStitchCopied(false), 3500);
+    } catch { /* fallthrough */ }
+    window.open(STITCH_URL, "_blank", "noopener,noreferrer");
   }
 
   function handleSubmit() {
     setError(null);
     startSubmit(async () => {
-      const result = await submitDay4Action(siteUrl);
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
+      const result = await submitDay3Action(stitchCode);
+      if ("error" in result) { setError(result.error); return; }
       setShowCelebration(true);
     });
+  }
+
+  function saveStitchCode() {
+    void saveStitchCodeAction(stitchCode);
   }
 
   function handleEdit() {
     setError(null);
     startEdit(async () => {
-      const result = await editDay4Action();
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
+      const result = await editDay3Action();
+      if ("error" in result) { setError(result.error); return; }
       router.refresh();
     });
   }
 
   function handleRedo() {
     const ok = window.confirm(
-      "Start Day 4 over? Your live link and screenshot will be cleared. Your earlier work stays."
+      "Start Day 4 over? Your wireframe will be cleared. Your brand name and all earlier work stays."
     );
     if (!ok) return;
     setError(null);
     startRedo(async () => {
-      const result = await redoDay4Action();
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      setSiteUrl("");
-      setScreenshotUrl(null);
+      const result = await redoDay3Action();
+      if ("error" in result) { setError(result.error); return; }
       router.refresh();
     });
   }
 
+  const blockCount = totalBlocks(pages);
+  const submitReady =
+    Boolean(brandKind) && blockCount >= 3 && stitchCode.trim().length > 0;
+  const currentKindMeta = BRAND_KINDS.find((k) => k.value === brandKind);
+  const thirdTab = thirdPageName(brandKind);
+
+  // ── Step flow (a "next page" inside Day 4) ──
+  const [step, setStep] = useState<number>(isLocked ? 2 : 0);
+  const stepTitles = [
+    "Your site — 3 pages, one brand",
+    "Build your layout",
+    "Run it through Google Stitch",
+  ];
+  function goNext() {
+    setError(null);
+    if (step === 0) {
+      if (!brandKind) {
+        setShowKindPicker(true);
+        setError("Pick what kind of brand it is first.");
+        return;
+      }
+      setStep(1);
+    } else if (step === 1) {
+      setStep(2);
+    }
+  }
+  function goBack() {
+    setError(null);
+    setStep((s) => Math.max(0, s - 1));
+  }
+
   return (
-    <div className="d4-shell">
+    <div className="d3-shell">
       {/* ── Recap row ── */}
-      <section className="d4-recap">
+      <section className="d3-recap">
         {vibeImageUrl && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={vibeImageUrl} alt="Your vibe" className="d4-recap-vibe" />
+          <img src={vibeImageUrl} alt="Your vibe" className="d3-recap-vibe" />
         )}
-        <div className="d4-recap-meta">
-          <p className="d4-recap-eyebrow">Building on Days 1–3</p>
-          <p className="d4-recap-brand">{brandName}</p>
+        <div className="d3-recap-meta">
+          <p className="d3-recap-eyebrow">Building on Days 1 + 2</p>
+          <p className="d3-recap-brand">{brandName}</p>
           {tone.length > 0 && (
-            <p className="d4-recap-tone">
-              <i>Tone:</i> {tone.join(", ")}
-            </p>
+            <p className="d3-recap-tone"><i>Tone:</i> {tone.join(", ")}</p>
           )}
-          <div className="d4-recap-swatches">
+          <div className="d3-recap-swatches">
             <span style={{ background: colors.main }} title={colors.main} />
             <span style={{ background: colors.accent1 }} title={colors.accent1} />
             <span style={{ background: colors.accent2 }} title={colors.accent2} />
@@ -237,22 +238,20 @@ export function Day4View({
         </div>
         {logo2DUrl && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={logo2DUrl} alt="Your logo" className="d4-recap-logo" />
+          <img src={logo2DUrl} alt="Your logo" className="d3-recap-logo" />
         )}
       </section>
 
-      {/* ── Step bar ── */}
-      <div className="d4-steps">
-        <div className="d4-steps-meta">
-          <p className="d4-steps-eyebrow">
-            Step {step + 1} of {DAY4_STEP_TITLES.length}
-          </p>
-          <p className="d4-steps-title">{DAY4_STEP_TITLES[step]}</p>
+      {/* ── Step bar — Day 4 is a 3-step flow ── */}
+      <div className="d3-steps">
+        <div className="d3-steps-meta">
+          <p className="d3-steps-eyebrow">Step {step + 1} of 3</p>
+          <p className="d3-steps-title">{stepTitles[step]}</p>
         </div>
-        <div className="d4-steps-nav">
-          <span className="d4-steps-dots" aria-hidden>
-            {DAY4_STEP_TITLES.map((_, i) => (
-              <span key={i} className={`d4-dot${i <= step ? " is-on" : ""}`} />
+        <div className="d3-steps-nav">
+          <span className="d3-steps-dots" aria-hidden>
+            {[0, 1, 2].map((i) => (
+              <span key={i} className={`d3-dot${i <= step ? " is-on" : ""}`} />
             ))}
           </span>
           {step > 0 && (
@@ -260,7 +259,7 @@ export function Day4View({
               ← Back
             </button>
           )}
-          {step < DAY4_STEP_TITLES.length - 1 && (
+          {step < 2 && (
             <button type="button" className="v3-glossy" onClick={goNext}>
               Next →
             </button>
@@ -268,301 +267,209 @@ export function Day4View({
         </div>
       </div>
 
-      {/* ── STEP 1 — grab your code ── */}
+      {/* ── STEP 1 — pages + brand kind ── */}
       {step === 0 && (
-        <section className="d4-block">
-          <header className="d4-block-head">
-            <span className="d4-block-n">1</span>
-            <h2 className="d4-block-title">Grab your code</h2>
-          </header>
-          <div className="d4-block-body">
-            <p className="d4-helper">
-              Remember the code you exported from Google Stitch yesterday? You
-              saved it here — so you don&apos;t have to find it again. Tap{" "}
-              <strong>Copy my code</strong> and it&apos;s on your clipboard,
-              ready for Replit.
-            </p>
-            {hasCode ? (
-              <>
-                <div className="d4-codecard">
-                  <span className="d4-codecard-icon" aria-hidden>
-                    📦
-                  </span>
+      <>
+      <section className="d3-block">
+        <header className="d3-block-head">
+          <span className="d3-block-n">1</span>
+          <h2 className="d3-block-title">Your site — 3 pages, one brand</h2>
+        </header>
+        <div className="d3-block-body">
+          <p className="d3-helper">
+            Every brand needs a home on the internet. Yours will be a{" "}
+            <strong>landing page</strong> — think of it as your campaign page.
+            It introduces your vision and mission to the world.
+            <br /><br />
+            Your site has <strong>three pages</strong>:
+          </p>
+          <div className="d3-pages-preview">
+            {FIXED_PAGES.map((page, i) => {
+              const isThird = page.id === "thirdPage";
+              const name = isThird ? (thirdTab || "Your Offers") : page.name;
+              const description = isThird
+                ? (currentKindMeta?.thirdPageHelper ?? "Your offers — products, services, app, or events.")
+                : page.description;
+              return (
+                <div key={page.id} className="d3-page-card">
+                  <span className="d3-page-n">{i + 1}</span>
+                  <span className="d3-page-emoji" aria-hidden>{page.emoji}</span>
                   <div>
-                    <p className="d4-codecard-title">Your Stitch code is saved</p>
-                    <p className="d4-codecard-meta">
-                      {codeChars.toLocaleString()} characters · from Day 3
-                    </p>
+                    <p className="d3-page-name">{name}</p>
+                    <p className="d3-page-desc">{description}</p>
                   </div>
                 </div>
-                <div className="d4-actions">
-                  <button
-                    type="button"
-                    className="v3-glossy"
-                    onClick={() => copyText(stitchCode, setCopiedCode)}
-                  >
-                    Copy my code
-                  </button>
-                  {copiedCode && (
-                    <span className="d4-copied">✓ Copied. Keep it for Step 3.</span>
-                  )}
-                </div>
-                <p className="d4-fineprint">
-                  Want to re-export instead? Open{" "}
-                  <a href={STITCH_URL} target="_blank" rel="noopener noreferrer">
-                    Stitch
-                  </a>{" "}
-                  → <strong>Export → Select all → Code to clipboard</strong>.
-                </p>
-              </>
-            ) : (
-              <div className="d4-codecard is-empty">
-                <span className="d4-codecard-icon" aria-hidden>
-                  ⚠️
+              );
+            })}
+          </div>
+          {brandKind && (
+            <p className="d3-kind-confirmed">
+              <span className="d3-kind-chip">
+                {currentKindMeta?.emoji} {currentKindMeta?.label} brand
+              </span>
+              {" "}— from Day 1 · your third page is called{" "}
+              <strong>&ldquo;{thirdTab}&rdquo;</strong>
+              {!isLocked && (
+                <button
+                  type="button"
+                  className="d3-kind-change-btn"
+                  onClick={() => setShowKindPicker(true)}
+                >
+                  Change
+                </button>
+              )}
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* ── Brand kind picker — only shown if Day 1 left it blank or Change clicked ── */}
+      {(showKindPicker || !brandKind) && !isLocked && (
+        <section className="d3-block">
+          <header className="d3-block-head">
+            <span className="d3-block-n">1b</span>
+            <h2 className="d3-block-title">What kind of brand is it?</h2>
+          </header>
+          <div className="d3-block-body">
+            <p className="d3-helper">
+              {brandKindFromDay1
+                ? "Day 1 had this — confirm or change it."
+                : "You didn't pick this in Day 1 yet. Pick the closest one — it sets your third page."}
+            </p>
+            <div className="d3-card-grid">
+              {BRAND_KINDS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`d3-card${brandKind === opt.value ? " is-picked" : ""}`}
+                  onClick={() => confirmBrandKind(opt.value)}
+                >
+                  <span className="d3-card-emoji" aria-hidden>{opt.emoji}</span>
+                  <span className="d3-card-label">{opt.label}</span>
+                  <span className="d3-card-helper">{opt.helper}</span>
+                  <span className="d3-card-third">→ &ldquo;{opt.thirdPageName}&rdquo; tab</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+      </>
+      )}
+
+      {/* ── STEP 2 — builder ── */}
+      {step === 1 && brandKind && (
+        <section className="d3-block">
+          <header className="d3-block-head">
+            <span className="d3-block-n">2</span>
+            <h2 className="d3-block-title">Build your layout</h2>
+          </header>
+          <div className="d3-block-body">
+            <p className="d3-helper">
+              Each tab up top is a <strong>page</strong> — switch between them,
+              rename, reorder, or hit <strong>+ New page</strong> to add one (like
+              Figma). Drag pieces from the palette onto the open page —{" "}
+              <strong>full</strong> sections stack, <strong>small</strong> pieces
+              take only their space and sit left / center / right. Drag the handle
+              to reorder, ✕ to remove.
+            </p>
+            <WireframeBuilder
+              pages={pages}
+              brandKind={brandKind}
+              brandColor={colors.main}
+              disabled={isLocked}
+              onChange={setPages}
+            />
+            <p className="d3-block-meta">
+              {pages.length} page{pages.length === 1 ? "" : "s"} ·{" "}
+              {blockCount} section{blockCount === 1 ? "" : "s"} placed
+              {savingStructure && " · Saving…"}
+              {blockCount < 3 && !isLocked && (
+                <span className="d3-blocks-needed">
+                  {" "}· need {3 - blockCount} more to submit
                 </span>
-                <div>
-                  <p className="d4-codecard-title">No code saved yet</p>
-                  <p className="d4-codecard-meta">
-                    Go back to{" "}
-                    <a href={STITCH_URL} target="_blank" rel="noopener noreferrer">
-                      Stitch
-                    </a>
-                    , then <strong>Export → Select all → Code to clipboard</strong>{" "}
-                    and bring it to Replit.
-                  </p>
-                </div>
-              </div>
-            )}
+              )}
+            </p>
           </div>
         </section>
       )}
 
-      {/* ── STEP 2 — open Replit ── */}
-      {step === 1 && (
-        <section className="d4-block">
-          <header className="d4-block-head">
-            <span className="d4-block-n">2</span>
-            <h2 className="d4-block-title">Open Replit</h2>
+      {/* ── STEP 3 — Stitch prompt ── */}
+      {step === 2 && brandKind && (
+        <section className="d3-block">
+          <header className="d3-block-head">
+            <span className="d3-block-n">3</span>
+            <h2 className="d3-block-title">Run it through Google Stitch</h2>
           </header>
-          <div className="d4-block-body">
-            <p className="d4-helper">
-              Replit is free and runs right in your browser — nothing to
-              install. Open it, sign up, and say hi to your building partner.
+          <div className="d3-block-body">
+            <p className="d3-helper">
+              This prompt tells Google Stitch exactly what to build — your
+              brand, your 3 pages, your color palette. Copy it and paste it
+              in Stitch. You&apos;ll get a first-pass design you can iterate on.
             </p>
-            <ol className="d4-numlist">
-              <li>
-                <strong>Open replit.com</strong> in a new tab.
-              </li>
-              <li>
-                Choose <strong>Sign up with Google</strong>.
-              </li>
-              <li>
-                You&apos;re now talking to <strong>Replit Agent</strong> — it
-                builds whatever you describe.
-              </li>
-            </ol>
-            <div className="d4-actions">
-              <a
-                className="v3-glossy d4-linkbtn"
-                href={REPLIT_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open Replit →
-              </a>
+            <div className="d3-preview">
+              <p className="d3-preview-eyebrow">Stitch prompt · live</p>
+              <pre className="d3-preview-body">{stitchPrompt}</pre>
             </div>
-          </div>
-        </section>
-      )}
-
-      {/* ── STEP 3 — paste + give context ── */}
-      {step === 2 && (
-        <section className="d4-block">
-          <header className="d4-block-head">
-            <span className="d4-block-n">3</span>
-            <h2 className="d4-block-title">Paste + give it context</h2>
-          </header>
-          <div className="d4-block-body">
-            <p className="d4-helper">
-              Before you paste your code, tell Replit Agent what you&apos;re
-              building. We wrote it for you from your brand — copy this first,
-              paste it in Replit, then paste your code right after.
-            </p>
-            <div className="d4-preview">
-              <p className="d4-preview-eyebrow">Your brand context · paste this first</p>
-              <pre className="d4-preview-body">{replitContext}</pre>
-            </div>
-            <div className="d4-actions">
+            <div className="d3-actions">
               <button
                 type="button"
                 className="v3-glossy"
-                onClick={() => copyText(replitContext, setCopiedContext)}
+                onClick={copyStitchAndOpen}
+                disabled={isLocked}
               >
-                Copy context
+                Copy prompt &amp; open Stitch →
               </button>
-              {copiedContext && (
-                <span className="d4-copied">✓ Copied. Paste it in Replit first.</span>
-              )}
-              {hasCode && (
-                <button
-                  type="button"
-                  className="v3-soft-btn"
-                  onClick={() => copyText(stitchCode, setCopiedCode)}
-                >
-                  {copiedCode ? "✓ Code copied" : "Copy my code again"}
-                </button>
+              {stitchCopied && (
+                <span className="d3-copied">✓ Copied. Paste it in Stitch.</span>
               )}
             </div>
-            <p className="d4-fineprint">
-              Order matters: <strong>context first, then your code</strong>. The
-              more Replit knows, the better it builds. Then press{" "}
-              <strong>Run</strong>.
-            </p>
-          </div>
-        </section>
-      )}
 
-      {/* ── STEP 4 — while it builds: brand memory game ── */}
-      {step === 3 && (
-        <section className="d4-block">
-          <header className="d4-block-head">
-            <span className="d4-block-n">4</span>
-            <h2 className="d4-block-title">While it builds…</h2>
-          </header>
-          <div className="d4-block-body">
-            <p className="d4-helper">
-              Replit Agent is building your site right now — that takes a few
-              minutes. <strong>Leave it working</strong> in its tab. While you
-              wait, play with your brand: tap two cards, find the matching
-              pairs. When your site&apos;s ready, hit <strong>Next</strong>.
-            </p>
-            <BrandMemory
-              brandName={brandName}
-              logoUrl={logo2DUrl}
-              vibeUrl={vibeImageUrl}
-              colors={colors}
-              words={[...tone, ...(ctx.brand?.feelingWords ?? [])]}
-            />
-          </div>
-        </section>
-      )}
-
-      {/* ── STEP 5 — publish + capture ── */}
-      {step === 4 && (
-        <section className="d4-block">
-          <header className="d4-block-head">
-            <span className="d4-block-n">5</span>
-            <h2 className="d4-block-title">Publish your live link</h2>
-          </header>
-          <div className="d4-block-body">
-            <p className="d4-helper">
-              Once it runs, hit <strong>Publish</strong> (or Deploy) in Replit.
-              It gives you a <strong>real URL</strong> — not a screenshot, not a
-              mockup. Anyone, anywhere, on any device can open it. Paste it here.
-            </p>
-
-            <label className="d4-field-label" htmlFor="d4-url">
-              Your live link
-            </label>
-            <input
-              id="d4-url"
-              className="d4-url-input"
-              type="url"
-              inputMode="url"
-              value={siteUrl}
-              onChange={(e) => setSiteUrl(e.target.value)}
-              onBlur={saveUrl}
-              placeholder="https://your-app.replit.app"
-              spellCheck={false}
-              disabled={isLocked}
-              autoComplete="off"
-            />
-            <p className="d4-url-meta">
-              {siteUrl.trim() === "" ? (
-                "Paste the link Replit gave you."
-              ) : urlValid ? (
-                <>
-                  ✓ Looks like a real link
-                  {!looksLikeReplit(siteUrl) && " (double-check it's your Replit URL)"}
-                  {savingUrl && " · Saving…"}
-                </>
-              ) : (
-                <span className="d4-url-bad">
-                  That doesn&apos;t look like a link yet — it should start with
-                  https://
-                </span>
-              )}
-            </p>
-
-            {urlValid && (
-              <div className="d4-actions">
-                <a
-                  className="v3-soft-btn d4-linkbtn"
-                  href={siteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Open my live site ↗
-                </a>
-              </div>
-            )}
-
-            {/* Screenshot capture */}
-            <div className="d4-shot">
-              <p className="d4-substep-title">Add a screenshot of your live app</p>
-              <p className="d4-helper">
-                Snap or upload a picture of your app running — it goes on your
-                founder dashboard. (Optional, but it looks great later.)
+            {/* Bring the exported code back to submit Day 4 */}
+            <div className="d3-stitch-back">
+              <p className="d3-substep-title">Then bring your code back ↓</p>
+              <p className="d3-helper">
+                Once your design looks good, in Stitch tap{" "}
+                <strong>Export → Select all → Code to clipboard</strong>. Then
+                paste it here — tomorrow we put it live on Replit.
               </p>
-              {screenshotUrl ? (
-                <div className="d4-shot-preview">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={screenshotUrl} alt="Your live app" />
-                  {!isLocked && (
-                    <button
-                      type="button"
-                      className="v3-soft-btn"
-                      onClick={clearScreenshot}
-                      disabled={uploading}
-                    >
-                      {uploading ? "Working…" : "Replace"}
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="d4-shot-drop">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    disabled={isLocked || uploading}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void handleFile(f);
-                    }}
-                  />
-                  {uploading && <span className="d4-shot-uploading">Uploading…</span>}
-                </div>
-              )}
+              <textarea
+                className="d3-code-input"
+                value={stitchCode}
+                onChange={(e) => setStitchCode(e.target.value)}
+                onBlur={saveStitchCode}
+                placeholder="Paste your Google Stitch code here…"
+                spellCheck={false}
+                disabled={isLocked}
+              />
+              <p className="d3-code-meta">
+                {stitchCode.trim()
+                  ? `✓ ${stitchCode.trim().length.toLocaleString()} characters ready`
+                  : "Paste your exported code to finish Day 4."}
+              </p>
             </div>
           </div>
         </section>
       )}
 
-      {/* ── Submit (last step) ── */}
-      {step === 4 && !isLocked && (
-        <div className="d4-continue">
+      {/* ── Submit (step 3) ── */}
+      {step === 2 && !isLocked && (
+        <div className="d3-continue">
           <button
             type="button"
             className="v3-glossy"
             onClick={handleSubmit}
-            disabled={!urlValid || submitting}
+            disabled={!submitReady || submitting}
           >
             {submitting ? "Saving…" : "Submit Day 4 →"}
           </button>
-          {!urlValid && (
-            <p className="d4-continue-hint">
-              Paste your live link above to finish.
+          {!submitReady && (
+            <p className="d3-continue-hint">
+              {!brandKind
+                ? "Confirm your brand kind first."
+                : blockCount < 3
+                ? `Place at least ${3 - blockCount} more piece${3 - blockCount === 1 ? "" : "s"}.`
+                : "Paste your Stitch code above to finish."}
             </p>
           )}
         </div>
@@ -570,13 +477,9 @@ export function Day4View({
 
       {/* ── Locked banner ── */}
       {isLocked && (
-        <div
-          className="pb-locked-banner"
-          style={{ position: "relative", zIndex: 5 }}
-        >
+        <div className="pb-locked-banner" style={{ position: "relative", zIndex: 5 }}>
           <span>
-            Day 4. Done. Your brand is live on the internet. Tomorrow you test it
-            and make it better.
+            Day 4. Done. The foundation is locked. Tomorrow you push it live.
           </span>
           <div className="pb-locked-actions">
             <button
@@ -600,15 +503,13 @@ export function Day4View({
       )}
 
       {error && (
-        <p className="d4-error" role="alert">
-          {error}
-        </p>
+        <p className="d3-error" role="alert">{error}</p>
       )}
 
       {showCelebration && (
         <Celebration
-          title="You're live!"
-          message="Your brand is on the internet — a real link anyone can open. Tomorrow you test it on someone and make it even better."
+          title="Day 4 done!"
+          message="The foundation is locked. Tomorrow you push it live on Replit."
           ctaLabel="See your journey"
           ctaHref="/journey"
           onClose={() => {

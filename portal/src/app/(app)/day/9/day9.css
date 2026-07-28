@@ -1,7 +1,7 @@
 /* ─────────────────────────────────────────────────────────────
-   Day 9 — Launch Day (Stage 6 · Demo). Finale.
+   Day 9 — Launch Day (Stage 5 · Demo). Finale.
    Same pink V3-soft theme as every other day page (day5/day8) —
-   lavender is only the Stage 6 card color on the journey map.
+   lavender is only the Stage 5 card color on the journey map.
    ───────────────────────────────────────────────────────────── */
 
 .d9-shell {
@@ -246,4 +246,334 @@
   color: var(--pink-cherry);
   font-weight: 600;
   text-align: center;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Pitch-prep blocks — folded in from the old Day 8 "Stage It".
+   d9p- classes (day 9 · pitch) mirror the old d5- and d8- rhythm.
+   They reuse the shared .d9-block shell above; only the pitch-
+   specific pieces (recap card, practice, checklist) live here.
+   V3 soft: soft pink borders, bubble shadows, rounded.
+   ───────────────────────────────────────────────────────────── */
+
+/* ── Block 1 · Pitch recap card ── */
+
+.d9p-card {
+  padding: 20px;
+  border-radius: 18px;
+  background: linear-gradient(165deg, var(--mint, #d9f3e6) 0%, #fff 70%);
+  border: 1.5px solid rgba(229, 74, 98, 0.15);
+}
+.d9p-card-head {
+  text-align: center;
+  padding-bottom: 14px;
+  border-bottom: 1.5px dashed rgba(229, 74, 98, 0.18);
+}
+.d9p-card-brand {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 500;
+  color: var(--charcoal);
+  line-height: 1.05;
+}
+.d9p-card-tagline {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 15px;
+  color: var(--pink-cherry);
+}
+.d9p-bullets {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.d9p-bullets li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.d9p-bullets li.is-blank {
+  opacity: 0.4;
+}
+.d9p-beat {
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--pink-berry);
+}
+.d9p-beat-text {
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--charcoal);
+  line-height: 1.4;
+}
+
+.d9p-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 18px;
+  border: 1.5px dashed rgba(229, 74, 98, 0.25);
+  border-radius: 16px;
+  background: var(--cream);
+}
+.d9p-empty-link {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pink-cherry);
+  text-decoration: none;
+}
+.d9p-empty-link:hover {
+  text-decoration: underline;
+}
+
+/* ── Block 2 · Practice (timer + recorder) ── */
+
+.d9p-practice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+@media (max-width: 560px) {
+  .d9p-practice {
+    grid-template-columns: 1fr;
+  }
+}
+.d9p-practice-card {
+  padding: 16px;
+  background: var(--cream);
+  border: 1.5px solid rgba(229, 74, 98, 0.12);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.d9p-practice-label {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--brown);
+}
+
+/* Timer */
+.d9p-timer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.d9p-timer-clock {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--charcoal);
+  font-variant-numeric: tabular-nums;
+}
+.d9p-timer.is-over .d9p-timer-clock {
+  color: var(--pink-cherry);
+}
+.d9p-timer-target {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brown);
+}
+.d9p-timer.is-over .d9p-timer-target {
+  color: var(--pink-cherry);
+  font-weight: 600;
+}
+.d9p-timer-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.d9p-timer-btn,
+.d9p-rec-btn {
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(229, 74, 98, 0.25);
+  background: white;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--charcoal);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.d9p-timer-btn:hover:not(:disabled),
+.d9p-rec-btn:hover:not(:disabled) {
+  border-color: var(--pink-cherry);
+}
+.d9p-timer-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.d9p-timer-reset {
+  color: var(--brown);
+}
+
+/* Recorder */
+.d9p-rec {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.d9p-rec-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.d9p-rec-btn.is-recording {
+  border-color: var(--pink-cherry);
+  background: linear-gradient(180deg, rgba(229, 74, 98, 0.1), white);
+  color: var(--pink-cherry);
+}
+.d9p-rec-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--pink-cherry);
+}
+.d9p-rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pink-cherry);
+  animation: d9p-pulse 1s ease-in-out infinite;
+}
+@keyframes d9p-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .d9p-rec-dot { animation: none; }
+}
+.d9p-rec-playback {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.d9p-rec-label {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--charcoal);
+}
+.d9p-rec-audio {
+  width: 100%;
+  height: 38px;
+}
+.d9p-rec-note {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 12px;
+  color: var(--brown);
+  line-height: 1.4;
+}
+
+/* ── Block 3 · Booth / demo-day prep checklist ── */
+
+.d9p-prep-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.d9p-prep-group + .d9p-prep-group {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1.5px dashed rgba(229, 74, 98, 0.18);
+}
+.d9p-prep-group-title {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--pink-berry);
+}
+.d9p-prep-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.d9p-check {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 12px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 12px 14px;
+  background: var(--cream);
+  border: 1.5px solid rgba(229, 74, 98, 0.12);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.d9p-check:hover:not(:disabled) {
+  border-color: rgba(229, 74, 98, 0.3);
+}
+.d9p-check:disabled {
+  cursor: default;
+}
+.d9p-check.is-on {
+  background: linear-gradient(180deg, rgba(160, 241, 167, 0.18), white);
+  border-color: rgba(74, 200, 107, 0.4);
+}
+.d9p-check-box {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: white;
+  border: 1.5px solid rgba(229, 74, 98, 0.25);
+  color: white;
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.d9p-check.is-on .d9p-check-box {
+  background: var(--mint-deep, #4ac86b);
+  border-color: var(--mint-deep, #4ac86b);
+}
+.d9p-check-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.d9p-check-label {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--charcoal);
+}
+.d9p-check-hint {
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brown);
+  line-height: 1.4;
 }

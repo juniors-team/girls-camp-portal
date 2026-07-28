@@ -87,20 +87,6 @@ export default async function Day2LogoPage() {
   const logo2D = girl.artifacts.find(
     (a) => a.day === 2 && a.type === "logo-2d"
   );
-  const logo3DRender = girl.artifacts.find(
-    (a) => a.day === 2 && a.type === "logo-3d-render"
-  );
-  const logo3D = girl.artifacts.find(
-    (a) => a.day === 2 && a.type === "logo-3d"
-  );
-  const extraPrint3DRender = girl.artifacts.find(
-    (a) => a.day === 2 && a.type === "extra-print-3d-render"
-  );
-  const extraPrint3D = girl.artifacts.find(
-    (a) => a.day === 2 && a.type === "extra-print-3d"
-  );
-
-  const extraPrintDescription = girl.brand?.extraPrintChoice ?? "";
 
   const day2 = girl.dayProgress.find((p) => p.day === 2);
   const isLocked = day2?.status === "COMPLETED";
@@ -139,11 +125,6 @@ export default async function Day2LogoPage() {
         feelings={feelings}
         initialLogoConfig={initialLogoConfig}
         logo2DUrl={logo2D?.url ?? null}
-        logo3DRenderUrl={logo3DRender?.url ?? null}
-        logo3DUrl={logo3D?.url ?? null}
-        initialExtraPrintDescription={extraPrintDescription}
-        initialExtraPrint3DRenderUrl={extraPrint3DRender?.url ?? null}
-        initialExtraPrint3DUrl={extraPrint3D?.url ?? null}
         isLocked={isLocked}
       />
     </div>

@@ -55,17 +55,18 @@ export function buildPromptContext(
     null;
   const logo2D =
     girl.artifacts.find((a) => a.day === 2 && a.type === "logo-2d")?.url ?? null;
+  // 3D artifacts moved to Day 3 (Brand Story part 2 — "Make It 3D").
   const logo3DRender =
-    girl.artifacts.find((a) => a.day === 2 && a.type === "logo-3d-render")?.url ??
+    girl.artifacts.find((a) => a.day === 3 && a.type === "logo-3d-render")?.url ??
     null;
   const logo3D =
-    girl.artifacts.find((a) => a.day === 2 && a.type === "logo-3d")?.url ?? null;
+    girl.artifacts.find((a) => a.day === 3 && a.type === "logo-3d")?.url ?? null;
   const extraPrint3DRender =
     girl.artifacts.find(
-      (a) => a.day === 2 && a.type === "extra-print-3d-render"
+      (a) => a.day === 3 && a.type === "extra-print-3d-render"
     )?.url ?? null;
   const extraPrint3D =
-    girl.artifacts.find((a) => a.day === 2 && a.type === "extra-print-3d")?.url ??
+    girl.artifacts.find((a) => a.day === 3 && a.type === "extra-print-3d")?.url ??
     null;
 
   return {

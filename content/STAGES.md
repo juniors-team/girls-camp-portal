@@ -9,6 +9,8 @@ The girls' founder journey is structured as **6 stages**, not 10 days. Days are 
 
 ## The 6 stages
 
+> **Updated July 28, 2026 — Brand Story is now 2 days.** Day 2 = the look (moodboard + 2D logo); Day 3 = "Make It 3D" (logo → 3D model via Meshy). Production shifted to Days 4–6, Marketing to Days 7–8, and the old standalone Pitch day merged into Day 9 (Launch). Net map: 1·Ideation (1) · 2·Brand Story (2,3) · 3·Production (4,5,6) · 4·Marketing (7,8) · 5·Demo (9). The table below is the ORIGINAL spec, kept for history.
+
 | # | Stage name | Days | What happens | Stage color |
 |---|---|---|---|---|
 | 1 | **Ideation** | Day 1 | Find your spark. Pick your brand idea. | Pink soft |

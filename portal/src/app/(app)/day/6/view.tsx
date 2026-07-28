@@ -4,71 +4,73 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Celebration } from "@/components/celebration/Celebration";
 import { useRayda } from "@/components/rayda-context";
-import { AdIdeaForm } from "@/components/ad-idea-form/AdIdeaForm";
-import { StoryboardChain } from "@/components/storyboard-chain/StoryboardChain";
-import { KeyframeUploader } from "@/components/keyframe-uploader/KeyframeUploader";
 import type { ColorPalette } from "@/lib/day-2-types";
 import type { PromptContext } from "@/lib/prompt-builder/types";
 import {
-  type AdIdea,
-  type AdStoryboard,
-  type PictureCount,
-  PICTURE_COUNTS,
-  DEFAULT_PICTURE_COUNT,
-  MAX_PLAN_LEN,
-  adIdeaComplete,
-  storyboardReady,
-  buildAdPlanPrompt,
-  parseAdPlan,
-  makeEmptyStoryboard,
-  buildStoryboardImagePrompt,
-  MAX_IMAGE_PROMPT_LEN,
-} from "@/lib/day-6-types";
-import { HIGGSFIELD_POPCORN_URL } from "@/lib/day-7-types";
+  PITCH_SLOTS,
+  PITCH_THREE_QUESTIONS,
+  MAX_BULLET_LEN,
+  MAX_TAGLINE_LEN,
+  buildPitchHelperPrompt,
+  bulletFilled,
+  filledBulletCount,
+} from "@/lib/day-5-types";
 import {
-  saveAdIdeaAction,
-  saveAdPlanAction,
-  submitDay6Action,
-  editDay6Action,
-  redoDay6Action,
+  savePitchBulletsAction,
+  saveTaglineAction,
+  saveFinalSiteUrlAction,
+  submitDay5Action,
+  editDay5Action,
+  redoDay5Action,
 } from "./actions";
-import { saveKeyframeImageAction } from "../7/actions";
-import "./day6.css";
+import "./day5.css";
 import "@/components/prompt-builder/prompt-builder.css";
 
 const CHATGPT_URL = "https://chat.openai.com/";
 
+// Tone A (Opener) — plants the pitch, names the stage weight.
 const RAYDA_INTRO =
-  "Day 6. You built it — now make people feel it. Pick the idea, storyboard the ad, then make your pictures.";
+  "Day 6. You built the whole thing — now you learn to say it out loud. Five bullets. Ninety seconds. No script.";
 
 type Props = {
   brandName: string;
   description: string | null;
   targetAudience: string | null;
-  tagline: string | null;
+  brandStory: string | null;
   tone: string[];
   feelingWords: string[];
   colors: ColorPalette;
-  logo2DUrl: string | null;
   vibeImageUrl: string | null;
+  logo2DUrl: string | null;
+  siteScreenshotUrl: string | null;
   siteUrl: string | null;
-  feelingChips: string[];
-  actionChips: string[];
-  initialIdea: AdIdea;
-  initialPlan: string;
-  initialStoryboard: AdStoryboard | null;
-  initialThumbs: Record<string, string>;
+  siteUrlDraft: string | null;
+  day4Done: boolean;
+  initialBullets: string[];
+  initialTagline: string;
   ctx: PromptContext;
   isLocked: boolean;
 };
 
-export function Day6View(props: Props) {
-  const {
-    brandName, description, targetAudience, tagline, tone, feelingWords,
-    colors, logo2DUrl, vibeImageUrl, feelingChips, actionChips,
-    initialIdea, initialPlan, initialStoryboard, initialThumbs, ctx, isLocked,
-  } = props;
-
+export function Day5View({
+  brandName,
+  description,
+  targetAudience,
+  brandStory,
+  tone,
+  feelingWords,
+  colors,
+  vibeImageUrl,
+  logo2DUrl,
+  siteScreenshotUrl,
+  siteUrl,
+  siteUrlDraft,
+  day4Done,
+  initialBullets,
+  initialTagline,
+  ctx,
+  isLocked,
+}: Props) {
   const router = useRouter();
   const { setPageDefault } = useRayda();
 
@@ -77,17 +79,11 @@ export function Day6View(props: Props) {
     return () => setPageDefault(null);
   }, [setPageDefault]);
 
-  const [idea, setIdea] = useState<AdIdea>(initialIdea);
-  const [pictureCount, setPictureCount] = useState<PictureCount>(
-    (initialStoryboard?.keyframes.length as PictureCount) ?? DEFAULT_PICTURE_COUNT
-  );
-  const [plan, setPlan] = useState<string>(initialPlan);
-  const [storyboard, setStoryboard] = useState<AdStoryboard | null>(initialStoryboard);
-  const [parseMissed, setParseMissed] = useState(false);
-  const [thumbs, setThumbs] = useState<Record<string, string>>(initialThumbs);
+  const [bullets, setBullets] = useState<string[]>(initialBullets);
+  const [tagline, setTagline] = useState<string>(initialTagline);
+  const [finalUrl, setFinalUrl] = useState<string>(siteUrl ?? siteUrlDraft ?? "");
 
-  const [savingIdea, startSaveIdea] = useTransition();
-  const [savingPlan, startSavePlan] = useTransition();
+  const [savingBullets, startSaveBullets] = useTransition();
   const [submitting, startSubmit] = useTransition();
   const [pendingEdit, startEdit] = useTransition();
   const [pendingRedo, startRedo] = useTransition();
@@ -96,369 +92,482 @@ export function Day6View(props: Props) {
   const [error, setError] = useState<string | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
 
-  const ideaMounted = useRef(false);
-  const planMounted = useRef(false);
-
-  const ideaDone = adIdeaComplete(idea);
-  const sbReady = storyboardReady(storyboard);
-  const submitReady = ideaDone && sbReady;
-  const saving = savingIdea || savingPlan;
+  // Skip the first run of each save effect — initial state already matches DB.
+  const bulletsMounted = useRef(false);
+  const taglineMounted = useRef(false);
+  const urlMounted = useRef(false);
 
   // ── Debounced saves ──
   useEffect(() => {
-    if (!ideaMounted.current) { ideaMounted.current = true; return; }
+    if (!bulletsMounted.current) { bulletsMounted.current = true; return; }
     if (isLocked) return;
     const t = window.setTimeout(() => {
-      startSaveIdea(async () => {
-        const r = await saveAdIdeaAction({
-          audience: idea.audience, feeling: idea.feeling,
-          message: idea.message, action: idea.action,
-          concept: idea.concept,
-        });
-        if ("error" in r) setError(r.error);
+      startSaveBullets(async () => {
+        const result = await savePitchBulletsAction(bullets);
+        if ("error" in result) setError(result.error);
       });
-    }, 450);
+    }, 400);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idea]);
+  }, [bullets]);
 
   useEffect(() => {
-    if (!planMounted.current) { planMounted.current = true; return; }
+    if (!taglineMounted.current) { taglineMounted.current = true; return; }
     if (isLocked) return;
     const t = window.setTimeout(() => {
-      startSavePlan(async () => {
-        const r = await saveAdPlanAction({
-          raw: plan,
-          storyboard: storyboard ?? { keyframes: [], scenes: [] },
-        });
-        if ("error" in r) setError(r.error);
-      });
-    }, 600);
+      void saveTaglineAction(tagline);
+    }, 400);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan, storyboard]);
+  }, [tagline]);
 
-  // ── AI plan ──
-  const planPrompt = useMemo(
-    () => buildAdPlanPrompt(ctx, idea, pictureCount),
-    [ctx, idea, pictureCount]
-  );
+  useEffect(() => {
+    if (!urlMounted.current) { urlMounted.current = true; return; }
+    if (isLocked) return;
+    const t = window.setTimeout(() => {
+      saveFinalSiteUrlAction(finalUrl).then((r) => {
+        if ("error" in r) setError(r.error);
+      });
+    }, 500);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finalUrl]);
 
-  async function copyPromptAndOpen() {
+  function setBullet(i: number, value: string) {
+    if (isLocked) return;
+    setError(null);
+    setBullets((prev) => {
+      const next = [...prev];
+      next[i] = value.slice(0, MAX_BULLET_LEN);
+      return next;
+    });
+  }
+
+  // ── Rayda's pitch helper (manual-paste ChatGPT prompt) ──
+  const helperPrompt = useMemo(() => buildPitchHelperPrompt(ctx), [ctx]);
+
+  async function copyHelperAndOpen() {
     setError(null);
     try {
-      await navigator.clipboard.writeText(planPrompt);
+      await navigator.clipboard.writeText(helperPrompt);
       setHelperCopied(true);
       window.setTimeout(() => setHelperCopied(false), 3500);
-    } catch { /* still open */ }
+    } catch { /* fallthrough — still open the tool */ }
     window.open(CHATGPT_URL, "_blank", "noopener,noreferrer");
   }
 
-  function buildStoryboardFromPlan() {
-    setError(null);
-    const parsed = parseAdPlan(plan);
-    if (parsed) { setStoryboard(parsed); setParseMissed(false); }
-    else { setStoryboard(makeEmptyStoryboard(pictureCount)); setParseMissed(true); }
-  }
-
-  // ── Frame pictures (whole storyboard → Popcorn → upload) ──
-  function copyStoryboardAndOpen() {
-    if (!storyboard) return;
-    setError(null);
-    void navigator.clipboard
-      .writeText(buildStoryboardImagePrompt(ctx, storyboard))
-      .catch(() => {});
-    window.open(HIGGSFIELD_POPCORN_URL, "_blank", "noopener,noreferrer");
-  }
-  function handleKeyframeUpload(keyframeId: string, order: number) {
-    return async (dataUrl: string) => {
-      const r = await saveKeyframeImageAction({ keyframeId, order, dataUrl });
-      if ("url" in r) setThumbs((prev) => ({ ...prev, [keyframeId]: r.url }));
-      return r;
-    };
-  }
-  function setFramePrompt(keyframeId: string, value: string) {
-    if (!storyboard) return;
-    setError(null);
-    setStoryboard({
-      ...storyboard,
-      keyframes: storyboard.keyframes.map((k) =>
-        k.id === keyframeId
-          ? { ...k, imagePrompt: value.slice(0, MAX_IMAGE_PROMPT_LEN) }
-          : k
-      ),
-    });
-  }
-
-  // ── Submit / edit / redo ──
   function handleSubmit() {
     setError(null);
     startSubmit(async () => {
-      const r = await submitDay6Action();
-      if ("error" in r) { setError(r.error); return; }
+      const result = await submitDay5Action();
+      if ("error" in result) { setError(result.error); return; }
       setShowCelebration(true);
     });
   }
+
   function handleEdit() {
     setError(null);
     startEdit(async () => {
-      const r = await editDay6Action();
-      if ("error" in r) { setError(r.error); return; }
+      const result = await editDay5Action();
+      if ("error" in result) { setError(result.error); return; }
       router.refresh();
     });
   }
+
   function handleRedo() {
-    if (!window.confirm("Start your ad over? Your idea, plan, and storyboard will be cleared. All your earlier work stays.")) return;
+    const ok = window.confirm(
+      "Start your pitch over? Your 5 bullets and tagline will be cleared. Your site link and all earlier work stays."
+    );
+    if (!ok) return;
     setError(null);
     startRedo(async () => {
-      const r = await redoDay6Action();
-      if ("error" in r) { setError(r.error); return; }
+      const result = await redoDay5Action();
+      if ("error" in result) { setError(result.error); return; }
       router.refresh();
     });
   }
 
-  // ── Brand recap banner ──
-  const recap = (
-    <div className="d6-recap">
-      {logo2DUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={logo2DUrl} alt="Your logo" className="d6-recap-logo" />
-      )}
-      <div className="d6-recap-id">
-        <p className="d6-recap-name">{brandName}</p>
-        {tagline?.trim() && <p className="d6-recap-tag">&ldquo;{tagline.trim()}&rdquo;</p>}
-        {(description || targetAudience) && (
-          <p className="d6-recap-sub">{description || `For ${targetAudience}`}</p>
-        )}
-      </div>
-      <div className="d6-recap-colors">
-        <span style={{ background: colors.main }} />
-        <span style={{ background: colors.accent1 }} />
-        <span style={{ background: colors.accent2 }} />
-      </div>
-      {vibeImageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={vibeImageUrl} alt="Your vibe" className="d6-recap-vibe" />
-      )}
-    </div>
-  );
+  const filledCount = filledBulletCount(bullets);
+  const submitReady = filledCount >= 3;
+  const liveUrl = (finalUrl || siteUrl || siteUrlDraft || "").trim();
 
-  // ── Locked view ──
-  if (isLocked) {
-    return (
-      <div className="d6-shell">
-        {recap}
-        {storyboard && (
-          <section className="d6-block">
-            <header className="d6-block-head">
-              <span className="d6-block-n">✓</span>
-              <h2 className="d6-block-title">Your storyboard</h2>
-            </header>
-            <div className="d6-block-body">
-              <StoryboardChain storyboard={storyboard} disabled thumbs={thumbs} />
+  return (
+    <div className="d5-shell">
+      {/* ───────────── BLOCK 1 · Founder highlight reel ───────────── */}
+      <section className="d5-block">
+        <header className="d5-block-head">
+          <span className="d5-block-n">1</span>
+          <h2 className="d5-block-title">Your founder highlight reel</h2>
+        </header>
+        <div className="d5-block-body">
+          <p className="d5-helper">
+            Everything you&apos;ve built so far, on one card. This is what
+            you&apos;re about to pitch — read it before you write a word.
+          </p>
+
+          <div className="d5-reel">
+            <div className="d5-reel-top">
+              {logo2DUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logo2DUrl} alt="Your logo" className="d5-reel-logo" />
+              )}
+              <div className="d5-reel-id">
+                <p className="d5-reel-eyebrow">Your brand</p>
+                <p className="d5-reel-name">{brandName}</p>
+                {tagline.trim() && (
+                  <p className="d5-reel-tagline">&ldquo;{tagline.trim()}&rdquo;</p>
+                )}
+              </div>
             </div>
-          </section>
-        )}
+
+            <dl className="d5-reel-facts">
+              {description && (
+                <div className="d5-fact">
+                  <dt>What it is</dt>
+                  <dd>{description}</dd>
+                </div>
+              )}
+              {targetAudience && (
+                <div className="d5-fact">
+                  <dt>Who it&apos;s for</dt>
+                  <dd>{targetAudience}</dd>
+                </div>
+              )}
+              {brandStory && (
+                <div className="d5-fact">
+                  <dt>Why it exists</dt>
+                  <dd>{brandStory}</dd>
+                </div>
+              )}
+              {tone.length > 0 && (
+                <div className="d5-fact">
+                  <dt>Tone</dt>
+                  <dd>{tone.join(" · ")}</dd>
+                </div>
+              )}
+              {feelingWords.length > 0 && (
+                <div className="d5-fact">
+                  <dt>Feels</dt>
+                  <dd>{feelingWords.join(" · ")}</dd>
+                </div>
+              )}
+            </dl>
+
+            <div className="d5-reel-bottom">
+              <div className="d5-reel-colors">
+                <p className="d5-reel-eyebrow">Colors</p>
+                <div className="d5-swatches">
+                  <span style={{ background: colors.main }} title={colors.main} />
+                  <span style={{ background: colors.accent1 }} title={colors.accent1} />
+                  <span style={{ background: colors.accent2 }} title={colors.accent2} />
+                </div>
+              </div>
+              {vibeImageUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={vibeImageUrl} alt="Your vibe" className="d5-reel-vibe" />
+              )}
+            </div>
+
+            {/* Live site — read-only from Day 5 (screenshot + URL). */}
+            <div className="d5-reel-site">
+              <p className="d5-reel-eyebrow">Your live site</p>
+              {siteScreenshotUrl ? (
+                <a
+                  href={liveUrl || undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="d5-site-shot"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={siteScreenshotUrl} alt="Your website" />
+                </a>
+              ) : (
+                <p className="d5-site-empty">
+                  {day4Done
+                    ? "No screenshot saved yet — add one on Day 5."
+                    : "Finish Day 5 to put your site live — your screenshot shows up here."}
+                </p>
+              )}
+              {liveUrl && (
+                <a
+                  href={liveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="d5-site-url"
+                >
+                  {liveUrl} ↗
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ───────────── BLOCK 2 · What a pitch is ───────────── */}
+      <section className="d5-block">
+        <header className="d5-block-head">
+          <span className="d5-block-n">2</span>
+          <h2 className="d5-block-title">What a pitch is</h2>
+        </header>
+        <div className="d5-block-body">
+          <p className="d5-helper">
+            A pitch is <strong>90 seconds, max</strong>. You don&apos;t memorize
+            a script — you <i>know your story</i>. Every good pitch answers three
+            questions:
+          </p>
+          <div className="d5-q-grid">
+            {PITCH_THREE_QUESTIONS.map((item, i) => (
+              <div key={i} className="d5-q-card">
+                <span className="d5-q-n">{i + 1}</span>
+                <p className="d5-q-q">{item.q}</p>
+                <p className="d5-q-helper">{item.helper}</p>
+              </div>
+            ))}
+          </div>
+          <p className="d5-rule">
+            <strong>Bullets, not a script.</strong> If you write paragraphs,
+            you&apos;ll freeze. Five bullets you remember — the words you find in
+            the room.
+          </p>
+        </div>
+      </section>
+
+      {/* ───────────── BLOCK 3 · Rayda's pitch helper (optional) ───────────── */}
+      {!isLocked && (
+        <section className="d5-block">
+          <header className="d5-block-head">
+            <span className="d5-block-n">3</span>
+            <h2 className="d5-block-title">Stuck? Let&apos;s draft it together</h2>
+          </header>
+          <div className="d5-block-body">
+            <p className="d5-helper">
+              Optional. This prompt already knows your whole brand. Copy it into
+              ChatGPT and it&apos;ll hand you back 5 starter bullets — then you
+              rewrite them in <i>your</i> words below. Don&apos;t paste it back
+              as-is. Make it sound like you.
+            </p>
+            <div className="d5-preview">
+              <p className="d5-preview-eyebrow">Your pitch helper · ready to copy</p>
+              <pre className="d5-preview-body">{helperPrompt}</pre>
+            </div>
+            <div className="d5-actions">
+              <button type="button" className="v3-glossy" onClick={copyHelperAndOpen}>
+                Copy &amp; open ChatGPT →
+              </button>
+              {helperCopied && (
+                <span className="d5-copied">✓ Copied. Paste it into ChatGPT.</span>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ───────────── BLOCK 4 · Your 5 bullets + tagline ───────────── */}
+      <section className="d5-block">
+        <header className="d5-block-head">
+          <span className="d5-block-n">4</span>
+          <h2 className="d5-block-title">Your pitch — 5 bullets</h2>
+        </header>
+        <div className="d5-block-body">
+          <p className="d5-helper">
+            One line each. Short enough to remember, real enough to mean it.
+          </p>
+
+          <ol className="d5-bullets">
+            {PITCH_SLOTS.map((slot) => {
+              const value = bullets[slot.key] ?? "";
+              const filled = bulletFilled(value);
+              return (
+                <li key={slot.key} className={`d5-bullet${filled ? " is-filled" : ""}`}>
+                  <span className="d5-bullet-dot" aria-hidden>{filled ? "✓" : slot.key + 1}</span>
+                  <div className="d5-bullet-main">
+                    <label className="d5-bullet-label" htmlFor={`bullet-${slot.key}`}>
+                      {slot.label}
+                    </label>
+                    <p className="d5-bullet-help">{slot.helper}</p>
+                    <textarea
+                      id={`bullet-${slot.key}`}
+                      className="d5-bullet-input"
+                      value={value}
+                      onChange={(e) => setBullet(slot.key, e.target.value)}
+                      placeholder={slot.placeholder}
+                      rows={2}
+                      maxLength={MAX_BULLET_LEN}
+                      disabled={isLocked}
+                    />
+                    <span className="d5-bullet-count">
+                      {value.length}/{MAX_BULLET_LEN}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="d5-tagline">
+            <label className="d5-bullet-label" htmlFor="tagline">
+              Your tagline <span className="d5-optional">(optional)</span>
+            </label>
+            <p className="d5-bullet-help">
+              Six words or fewer. The line on your poster, the thing they
+              remember.
+            </p>
+            <input
+              id="tagline"
+              className="d5-tagline-input"
+              value={tagline}
+              onChange={(e) => setTagline(e.target.value.slice(0, MAX_TAGLINE_LEN))}
+              placeholder="Make something that's yours."
+              maxLength={MAX_TAGLINE_LEN}
+              disabled={isLocked}
+            />
+          </div>
+
+          <p className="d5-block-meta">
+            {filledCount} of 5 bullets written
+            {savingBullets && " · Saving…"}
+            {filledCount < 3 && !isLocked && (
+              <span className="d5-needed"> · {3 - filledCount} more to submit</span>
+            )}
+          </p>
+        </div>
+      </section>
+
+      {/* ───────────── BLOCK 5 · Lock your live site (light polish) ───────────── */}
+      <section className="d5-block">
+        <header className="d5-block-head">
+          <span className="d5-block-n">5</span>
+          <h2 className="d5-block-title">Lock your live link</h2>
+        </header>
+        <div className="d5-block-body">
+          <p className="d5-helper">
+            This is the official link you&apos;ll share on Demo Day. It&apos;s
+            filled in from the site you published on Day 5 — confirm it, or paste
+            a newer one if you re-published.
+          </p>
+          <input
+            className="d5-url-input"
+            value={finalUrl}
+            onChange={(e) => setFinalUrl(e.target.value)}
+            placeholder="https://your-site.replit.app"
+            inputMode="url"
+            spellCheck={false}
+            disabled={isLocked}
+          />
+          {!day4Done && (
+            <p className="d5-soft-note">
+              You haven&apos;t finished Day 5 yet — that&apos;s where your site
+              goes live. You can still draft your pitch now and come back to lock
+              the link.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* ───────────── BLOCK 6 · The Pitch (First Pass) spread ───────────── */}
+      <section className="d5-block d5-spread-block">
+        <header className="d5-block-head">
+          <span className="d5-block-n">6</span>
+          <h2 className="d5-block-title">The Pitch — first pass</h2>
+        </header>
+        <div className="d5-block-body">
+          <p className="d5-helper">
+            Your brand-book spread. This is what goes on the page: your 5
+            bullets, your site, your link.
+          </p>
+          <div className="d5-spread">
+            <div className="d5-spread-head">
+              <p className="d5-spread-brand">{brandName}</p>
+              {tagline.trim() && (
+                <p className="d5-spread-tagline">&ldquo;{tagline.trim()}&rdquo;</p>
+              )}
+            </div>
+            <ol className="d5-spread-bullets">
+              {PITCH_SLOTS.map((slot) => {
+                const value = (bullets[slot.key] ?? "").trim();
+                return (
+                  <li key={slot.key} className={value ? "" : "is-blank"}>
+                    <span className="d5-spread-beat">{slot.label}</span>
+                    <span className="d5-spread-text">
+                      {value || "…"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            {siteScreenshotUrl && (
+              <div className="d5-spread-site">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={siteScreenshotUrl} alt="Your website" />
+              </div>
+            )}
+            {liveUrl && <p className="d5-spread-url">{liveUrl}</p>}
+          </div>
+        </div>
+      </section>
+
+      {/* ───────────── Submit ───────────── */}
+      {!isLocked && (
+        <div className="d5-continue">
+          <button
+            type="button"
+            className="v3-glossy"
+            onClick={handleSubmit}
+            disabled={!submitReady || submitting}
+          >
+            {submitting ? "Saving…" : "Submit Day 6 →"}
+          </button>
+          {!submitReady && (
+            <p className="d5-continue-hint">
+              Write at least {3 - filledCount} more bullet
+              {3 - filledCount === 1 ? "" : "s"} to lock your pitch.
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* ───────────── Locked banner ───────────── */}
+      {isLocked && (
         <div className="pb-locked-banner" style={{ position: "relative", zIndex: 5 }}>
-          <span>Day 6. Done. Your ad exists on paper — idea, storyboard, pictures. Tomorrow it moves.</span>
+          <span>
+            Day 6. Done. Your pitch has its first pass — and Stage 3 is behind
+            you. Tomorrow you start telling the world.
+          </span>
           <div className="pb-locked-actions">
-            <button type="button" className="pb-edit-btn" onClick={handleEdit} disabled={pendingEdit || pendingRedo}>
+            <button
+              type="button"
+              className="pb-edit-btn"
+              onClick={handleEdit}
+              disabled={pendingEdit || pendingRedo}
+            >
               {pendingEdit ? "Opening…" : "✎ Edit"}
             </button>
-            <button type="button" className="pb-redo-btn" onClick={handleRedo} disabled={pendingEdit || pendingRedo}>
+            <button
+              type="button"
+              className="pb-redo-btn"
+              onClick={handleRedo}
+              disabled={pendingEdit || pendingRedo}
+            >
               {pendingRedo ? "Clearing…" : "↺ Start over"}
             </button>
           </div>
         </div>
-        {showCelebration && (
-          <Celebration
-            title="Day 6 done!"
-            message="Idea, storyboard, pictures — your ad exists. Tomorrow it moves."
-            ctaLabel="See your journey" ctaHref="/journey"
-            onClose={() => { setShowCelebration(false); router.refresh(); }}
-          />
-        )}
-      </div>
-    );
-  }
+      )}
 
-  // ── Flat, all-visible page ──
-  return (
-    <div className="d6-shell">
-      {recap}
-
-      {/* 1 · Ad idea */}
-      <section className="d6-block">
-        <header className="d6-block-head">
-          <span className="d6-block-n">1</span>
-          <h2 className="d6-block-title">Your ad idea</h2>
-        </header>
-        <div className="d6-block-body">
-          <p className="d6-helper">
-            An ad gets <strong>one person</strong> to feel <strong>one thing</strong>{" "}
-            and do <strong>one thing</strong>. Four taps and you&apos;ve got it.
-          </p>
-          <AdIdeaForm
-            idea={idea}
-            feelingChoices={feelingChips}
-            actionChoices={actionChips}
-            onChange={(next) => { setError(null); setIdea(next); }}
-          />
-        </div>
-      </section>
-
-      {/* 2 · Build your storyboard */}
-      <section className="d6-block">
-        <header className="d6-block-head">
-          <span className="d6-block-n">2</span>
-          <h2 className="d6-block-title">Build your storyboard</h2>
-        </header>
-        <div className="d6-block-body">
-          <p className="d6-helper">
-            Copy this into ChatGPT. It turns your idea into <strong>frames</strong>{" "}
-            and the <strong>movement</strong> between them — written for you. Paste
-            the plan back, then tweak anything.
-          </p>
-
-          <div className="d6-count">
-            <span className="d6-count-label">How many frames?</span>
-            {PICTURE_COUNTS.map((n) => (
-              <button
-                key={n}
-                type="button"
-                className={`d6-count-btn${pictureCount === n ? " is-active" : ""}`}
-                onClick={() => setPictureCount(n)}
-              >
-                {n} frames · {n - 1} scene{n - 1 === 1 ? "" : "s"}
-              </button>
-            ))}
-          </div>
-
-          <div className="d6-preview">
-            <p className="d6-preview-eyebrow">Your ad-plan prompt · ready to copy</p>
-            <pre className="d6-preview-body">{planPrompt}</pre>
-          </div>
-          <div className="d6-actions">
-            <button type="button" className="v3-glossy" onClick={copyPromptAndOpen}>
-              Copy &amp; open ChatGPT →
-            </button>
-            {helperCopied && <span className="d6-copied">✓ Copied. Paste it into ChatGPT.</span>}
-          </div>
-
-          <label className="d6-paste-label" htmlFor="d6-plan">
-            Paste the whole plan ChatGPT gave you
-          </label>
-          <textarea
-            id="d6-plan"
-            className="d6-paste"
-            value={plan}
-            onChange={(e) => setPlan(e.target.value.slice(0, MAX_PLAN_LEN))}
-            placeholder={"PICTURE 1 | ... | ...\nPICTURE 2 | ... | ...\nSCENE 1 | caption: ... | motion: ..."}
-            rows={6}
-          />
-          <div className="d6-actions">
-            <button
-              type="button"
-              className="v3-soft-btn"
-              onClick={buildStoryboardFromPlan}
-              disabled={plan.trim().length < 10}
-            >
-              {storyboard ? "Rebuild storyboard" : "Build my storyboard →"}
-            </button>
-            {parseMissed && (
-              <span className="d6-copied">Couldn&apos;t read it — fill the frames in below.</span>
-            )}
-          </div>
-
-          {storyboard && (
-            <StoryboardChain
-              storyboard={storyboard}
-              thumbs={thumbs}
-              onChange={(next) => { setError(null); setStoryboard(next); }}
-            />
-          )}
-        </div>
-      </section>
-
-      {/* 3 · Make your pictures */}
-      <section className="d6-block">
-        <header className="d6-block-head">
-          <span className="d6-block-n">3</span>
-          <h2 className="d6-block-title">Make your pictures</h2>
-        </header>
-        <div className="d6-block-body">
-          {storyboard ? (
-            <>
-              <p className="d6-helper">
-                Copy your whole storyboard into <strong>Higgsfield Popcorn</strong> —
-                it makes all your frames in one go, matching the character and style
-                across every picture. Then upload each frame below. (Optional now —
-                you can also finish on Day 7.)
-              </p>
-              <div className="d6-actions">
-                <button
-                  type="button"
-                  className="v3-soft-btn"
-                  onClick={copyStoryboardAndOpen}
-                >
-                  Copy full storyboard &amp; open Popcorn →
-                </button>
-              </div>
-              <div className="d6-frames">
-                {storyboard.keyframes.map((kf, i) => (
-                  <div key={kf.id} className="d6-frame">
-                    <div className="d6-frame-head">
-                      <span className="d6-frame-n">Frame {i + 1}</span>
-                      <span className="d6-frame-title">{kf.title}</span>
-                    </div>
-                    <label className="d6-frame-label" htmlFor={`fp-${kf.id}`}>
-                      Picture prompt
-                    </label>
-                    <textarea
-                      id={`fp-${kf.id}`}
-                      className="d6-frame-prompt"
-                      value={kf.imagePrompt}
-                      onChange={(e) => setFramePrompt(kf.id, e.target.value)}
-                      placeholder="ChatGPT wrote this — edit it if you want."
-                      rows={3}
-                      maxLength={MAX_IMAGE_PROMPT_LEN}
-                    />
-                    <KeyframeUploader
-                      label={`Upload Frame ${i + 1}`}
-                      current={thumbs[kf.id] ?? null}
-                      onUpload={handleKeyframeUpload(kf.id, i)}
-                    />
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p className="d6-soft-note">Build your storyboard above first — then you&apos;ll make a picture for each frame here.</p>
-          )}
-        </div>
-      </section>
-
-      {/* Submit */}
-      <div className="d6-continue">
-        <button type="button" className="v3-glossy" onClick={handleSubmit} disabled={!submitReady || submitting}>
-          {submitting ? "Saving…" : "Submit Day 6 →"}
-        </button>
-        {!submitReady && (
-          <p className="d6-continue-hint">
-            {!ideaDone ? "Finish your ad idea (Step 1)." : "Build your storyboard (Step 2) to finish."}
-          </p>
-        )}
-        {saving && <span className="d6-saving">Saving…</span>}
-      </div>
-
-      {error && <p className="d6-error" role="alert">{error}</p>}
+      {error && (
+        <p className="d5-error" role="alert">{error}</p>
+      )}
 
       {showCelebration && (
         <Celebration
-          title="Day 6 done!"
-          message="Idea, storyboard, pictures — your ad exists. Tomorrow it moves."
-          ctaLabel="See your journey" ctaHref="/journey"
-          onClose={() => { setShowCelebration(false); router.refresh(); }}
+          title="Stage 3 — done."
+          message="You built your brand, put it online, and you can pitch it in 90 seconds. Tomorrow we start telling the world."
+          ctaLabel="See your journey"
+          ctaHref="/journey"
+          onClose={() => {
+            setShowCelebration(false);
+            router.refresh();
+          }}
         />
       )}
     </div>

@@ -2,23 +2,30 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Day8View } from "./view";
+import { Day7View } from "./view";
 import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 import { getStageStatus } from "@/lib/stages";
-import { deriveBrandName } from "@/lib/day-2-types";
-import { hydratePitchBullets } from "@/lib/day-5-types";
-import { hydrateChecklist } from "@/lib/day-8-types";
+import { buildPromptContext } from "@/lib/prompt-builder/build-context";
+import { deriveBrandName, readColorPalette } from "@/lib/day-2-types";
+import { hydrateAdIdea, hydrateStoryboard } from "@/lib/day-6-types";
+import { ARTIFACT_KEYFRAME, ARTIFACT_VIDEO, ARTIFACT_POSTER } from "@/lib/day-7-types";
 
-export const metadata = { title: "Day 8 — Stage It · Girls Camp" };
+export const metadata = { title: "Day 8 — The Ad · Girls Camp" };
 export const dynamic = "force-dynamic";
 
-export default async function Day8Page() {
+function asObject(v: unknown): Record<string, unknown> | null {
+  return v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null;
+}
+
+export default async function Day7Page() {
   const session = await getSession();
   if (!session || session.userType !== "girl") redirect("/login");
 
   const girl = await prisma.girl.findUnique({
     where: { id: session.userId },
-    include: { brand: true, dayProgress: true },
+    include: { brand: true, dayProgress: true, artifacts: true },
   });
   if (!girl) redirect("/login");
 
@@ -27,20 +34,42 @@ export default async function Day8Page() {
     (p) => p.day === 0 && p.status === "COMPLETED"
   );
   if (!day0Done) redirect("/drop");
-  // Stage 5 unlocks only once Stage 4 (Days 6, 7) is complete.
-  if (getStageStatus(5, girl.dayProgress) === "locked") redirect("/journey");
+  if (getStageStatus(4, girl.dayProgress) === "locked") redirect("/journey");
+  const day6Done = girl.dayProgress.some(
+    (p) => p.day === 7 && p.status === "COMPLETED"
+  );
+  if (!day6Done) redirect("/day/7");
 
-  // ── Her pitch (written on Day 5) — recap only ──
-  const bullets = hydratePitchBullets(girl.brand?.pitchBullets);
-  const tagline = girl.brand?.tagline ?? "";
+  // ── The ad she planned on Day 7 ──
+  const storyboard = hydrateStoryboard(girl.brand?.adStoryboard);
+  if (!storyboard) redirect("/day/7"); // no plan → nothing to film
+  const idea = hydrateAdIdea(girl.brand?.adIdea);
+  const ctx = buildPromptContext(girl);
+
+  // ── Recap fields ──
   const brandName =
     deriveBrandName({ name: girl.brand?.name, description: girl.brand?.description }) ??
     "your brand";
+  const colors = readColorPalette(girl.brand?.brandColors, "#1a1a1a");
+  const logo2D =
+    girl.artifacts.find((a) => a.day === 2 && a.type === "logo-2d")?.url ?? null;
 
-  const initialChecklist = hydrateChecklist(girl.brand?.demoChecklist);
+  // ── Day 8 uploads ──
+  const keyframeThumbs: Record<string, string> = {};
+  for (const a of girl.artifacts) {
+    if (a.day === 8 && a.type === ARTIFACT_KEYFRAME) {
+      const meta = asObject(a.metadata);
+      const kfId = typeof meta?.keyframeId === "string" ? meta.keyframeId : null;
+      if (kfId) keyframeThumbs[kfId] = a.url;
+    }
+  }
+  const videoUrl =
+    girl.artifacts.find((a) => a.day === 8 && a.type === ARTIFACT_VIDEO)?.url ?? null;
+  const posterUrl =
+    girl.artifacts.find((a) => a.day === 8 && a.type === ARTIFACT_POSTER)?.url ?? null;
 
-  const day8 = girl.dayProgress.find((p) => p.day === 8);
-  const isLocked = day8?.status === "COMPLETED";
+  const day7 = girl.dayProgress.find((p) => p.day === 8);
+  const isLocked = day7?.status === "COMPLETED";
 
   return (
     <div className="relative space-y-5">
@@ -52,20 +81,25 @@ export default async function Day8Page() {
         >
           ← Back to Journey
         </Link>
-        <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--pink-berry)]">
-          Stage 5 · Day 8 · Pitch
+        <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--coral-dark)]">
+          Stage 4 · Day 8 · The Ad
         </p>
         <h1 className="mt-1 font-display text-4xl sm:text-5xl font-medium leading-tight tracking-tight text-[var(--charcoal)]">
           Day 8 —{" "}
-          <span className="italic text-[var(--pink-cherry)]">lock the pitch</span>
+          <span className="italic text-[var(--coral-dark)]">make it move</span>
         </h1>
       </div>
 
-      <Day8View
+      <Day7View
         brandName={brandName}
-        bullets={bullets}
-        tagline={tagline}
-        initialChecklist={initialChecklist}
+        colors={colors}
+        logo2DUrl={logo2D}
+        storyboard={storyboard}
+        idea={idea}
+        keyframeThumbs={keyframeThumbs}
+        videoUrl={videoUrl}
+        posterUrl={posterUrl}
+        ctx={ctx}
         isLocked={isLocked}
       />
     </div>

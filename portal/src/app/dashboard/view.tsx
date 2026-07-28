@@ -77,7 +77,7 @@ export function DashboardView({
 
             {allDone ? (
               <p className="mt-4 text-cream-200 text-[var(--cream)] text-lg sm:text-xl leading-snug">
-                Nine days. Six stages. One founder.
+                Nine days. Five stages. One founder.
               </p>
             ) : (
               <p className="mt-4 text-[var(--cream)] text-lg sm:text-xl leading-snug">
