@@ -53,7 +53,7 @@ const COOLORS_URL = "https://coolors.co/generate";
 const GEMINI_URL = "https://gemini.google.com/app";
 
 const RAYDA_INTRO =
-  "Day 1 in the bag. Today we give your brand a face — audience, tone, colors, feeling. Then we'll get Gemini to draw the vibe.";
+  "Day 1 in the bag. Today we give your brand a face — audience, tone, colors, feeling. Then we'll get Gemini to build your moodboard.";
 
 function audienceComplete(a: AudienceDetail): boolean {
   return (
@@ -184,7 +184,7 @@ export function Day2BrandIdentityView({
 
   function handleReplaceVibe() {
     const ok = window.confirm(
-      "Replace your vibe image? The current one will be deleted."
+      "Replace your moodboard? The current one will be deleted."
     );
     if (!ok) return;
     startSaveVibe(async () => {
@@ -349,10 +349,10 @@ export function Day2BrandIdentityView({
       </Block>
 
       {/* VIBE IMAGE STAGE */}
-      <Block n={5} title="The vibe image">
+      <Block n={5} title="The moodboard">
         <p className="d2-helper">
-          Now we ask Gemini to draw the FEELING of your brand. Not a logo —
-          just the vibe.
+          Now we ask Gemini to build a MOODBOARD of your brand — a collage of
+          photos, colors, and little icons. Not a logo — just the vibe.
         </p>
 
         <div className="d2-preview">
@@ -401,7 +401,7 @@ export function Day2BrandIdentityView({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={vibeImageUrl}
-                alt="Your vibe image"
+                alt="Your moodboard"
                 className="d2-vibe-thumb"
               />
               <button
@@ -423,7 +423,7 @@ export function Day2BrandIdentityView({
                 disabled={savingVibe}
               />
               <span className="v3-glossy" style={{ pointerEvents: "none" }}>
-                {savingVibe ? "Uploading…" : "Upload vibe image"}
+                {savingVibe ? "Uploading…" : "Upload moodboard"}
               </span>
             </label>
           )}
