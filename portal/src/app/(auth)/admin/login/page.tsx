@@ -18,12 +18,12 @@ export default function AdminLogin() {
         <form action={formAction} className="mt-6 space-y-4">
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-stone-700 mb-1">
-              Email
+              Email or username
             </label>
             <input
               id="email"
               name="email"
-              type="email"
+              type="text"
               required
               className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm focus:border-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900/10"
             />
