@@ -24,8 +24,16 @@ const girlSelectSchema = z.object({
   girlId: z.string().min(1),
 });
 
+// Admins sign in with EITHER an email (admin@coded.kw) or a plain username
+// (e.g. "mentornakhla"). Both are stored in — and looked up against —
+// Admin.email, always lowercased so matching is case-insensitive.
 const adminLoginSchema = z.object({
-  email: z.string().email().transform((s) => s.trim().toLowerCase()),
+  email: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .transform((s) => s.toLowerCase()),
   password: z.string().min(8),
 });
 
