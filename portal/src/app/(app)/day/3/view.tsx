@@ -25,6 +25,7 @@ import {
 } from "./actions";
 import "../2/day2.css";
 import "../2/logo/logo.css";
+import "./make3d.css";
 import "@/components/prompt-builder/prompt-builder.css";
 
 type Props = {
@@ -64,7 +65,7 @@ async function putToSignedUrl(uploadUrl: string, file: File): Promise<void> {
 }
 
 const RAYDA_INTRO =
-  "Your logo's flat right now. Today we give it depth — turn it into a real 3D model with Gemini and Meshy.";
+  "Your logo's flat right now. Today we give it depth in two parts — Part A: make 3D-looking pictures in Gemini. Part B: turn them into real 3D models on Meshy.";
 
 /**
  * Tells Gemini "take the 2D logo I'm uploading and re-render it as a sculpted
@@ -451,7 +452,18 @@ export function Day3View({
         </div>
       </section>
 
-      {/* 1 — 3D-RENDER PROMPT + UPLOAD */}
+      {/* ══════════ PART A — MAKE YOUR 3D IMAGES (GEMINI) ══════════ */}
+      <div className="d3-part">
+        <span className="d3-part-badge">Part A</span>
+        <div>
+          <p className="d3-part-title">Make your 3D images</p>
+          <p className="d3-part-sub">
+            Use Gemini to turn your logo (and a bonus) into 3D-looking pictures.
+          </p>
+        </div>
+      </div>
+
+      {/* A1 — LOGO 3D-RENDER PROMPT + UPLOAD */}
       <section className="d2-block">
         <header className="d2-block-head">
           <span className="d2-block-n">1</span>
@@ -462,7 +474,7 @@ export function Day3View({
             First we ask Gemini to turn your 2D logo into a sculpted
             3D-looking version. Copy the prompt below, open Gemini, paste it,{" "}
             <b>upload your 2D logo image too</b>, and Gemini will give back a
-            dimensional version. That&apos;s what Meshy needs.
+            dimensional version. That&apos;s the picture Meshy needs in Part B.
           </p>
 
           <div className="d2-preview">
@@ -524,72 +536,10 @@ export function Day3View({
               </label>
             )}
           </div>
-
-          {/* Meshy 3D model — right here with the render image (optional) */}
-          {logo3DRenderUrl && (
-            <div className="d2-upload">
-              <p className="d2-upload-eyebrow">
-                Then turn it into a real 3D model{" "}
-                <span className="d2-optional-badge">Optional</span>
-              </p>
-              <p className="d2-upload-sub">
-                Open Meshy → <i>Image to 3D</i>, upload the 3D-render image above,
-                then download the model (<i>.glb / .obj / .stl / .fbx</i>, or the{" "}
-                <i>.zip</i> bundle) and upload it here. Skippable if Meshy
-                won&apos;t cooperate.
-              </p>
-              <a
-                href={MESHY_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="v3-soft-btn"
-                style={{ alignSelf: "flex-start" }}
-              >
-                Open Meshy.ai ↗
-              </a>
-
-              {logo3DUrl ? (
-                <div className="d2-upload-done">
-                  <div className="d2l-3d-pill">
-                    <span aria-hidden>🧊</span> 3D logo saved
-                  </div>
-                  <a
-                    href={logo3DUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="v3-soft-btn"
-                  >
-                    Open file ↗
-                  </a>
-                  <button
-                    type="button"
-                    className="v3-soft-btn"
-                    onClick={handle3DReplace}
-                    disabled={saving3D || isLocked}
-                  >
-                    ↺ Replace
-                  </button>
-                </div>
-              ) : (
-                <label className="d2-upload-cta">
-                  <input
-                    type="file"
-                    accept={THREE_D_ACCEPT}
-                    onChange={handle3DUpload}
-                    hidden
-                    disabled={saving3D || isLocked}
-                  />
-                  <span className="v3-glossy" style={{ pointerEvents: "none" }}>
-                    {saving3D ? "Uploading…" : "Upload 3D file (.glb / .stl / .zip)"}
-                  </span>
-                </label>
-              )}
-            </div>
-          )}
         </div>
       </section>
 
-      {/* 2 — EXTRA PRINT: DESCRIBE (optional) */}
+      {/* A2 — EXTRA PRINT: DESCRIBE (optional) */}
       {logo3DRenderUrl && (
         <section className="d2-block">
           <header className="d2-block-head">
@@ -624,7 +574,7 @@ export function Day3View({
         </section>
       )}
 
-      {/* 3 — EXTRA PRINT: 3D RENDER */}
+      {/* A3 — EXTRA PRINT: 3D RENDER */}
       {extraPrintDesc.trim().length >= 2 && (
         <section className="d2-block">
           <header className="d2-block-head">
@@ -692,69 +642,148 @@ export function Day3View({
         </section>
       )}
 
-      {/* 4 — EXTRA PRINT: MESHY 3D MODEL */}
-      {extraPrint3DRenderUrl && (
-        <section className="d2-block">
-          <header className="d2-block-head">
-            <span className="d2-block-n">4</span>
-            <h2 className="d2-block-title">Turn it into a 3D model in Meshy</h2>
-          </header>
-          <div className="d2-block-body">
-            <p className="d2-helper">
-              Drop your extra-print 3D-render image into Meshy.ai Image-to-3D,
-              download the model (.glb / .obj / .stl / .fbx, or the .zip
-              bundle), and upload it here.
-            </p>
-            <a
-              href={MESHY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="v3-soft-btn"
-              style={{ alignSelf: "flex-start" }}
-            >
-              Open Meshy.ai ↗
-            </a>
+      {/* ══════════ PART B — CONVERT TO 3D MODELS (MESHY) ══════════ */}
+      {logo3DRenderUrl && (
+        <>
+          <div className="d3-part">
+            <span className="d3-part-badge">Part B</span>
+            <div>
+              <p className="d3-part-title">Convert to 3D models on Meshy</p>
+              <p className="d3-part-sub">
+                Now take those pictures and turn them into real 3D models on
+                Meshy.ai — Image to 3D.
+              </p>
+            </div>
+          </div>
 
-            {extraPrint3DUrl ? (
-              <div className="d2-upload-done">
-                <div className="d2l-3d-pill">
-                  <span aria-hidden>🎁</span> Extra print model saved
+          {/* B1 — LOGO: MESHY 3D MODEL (optional) */}
+          <section className="d2-block">
+            <header className="d2-block-head">
+              <span className="d2-block-n">1</span>
+              <h2 className="d2-block-title">Turn your logo into a 3D model</h2>
+              <span className="d2-optional-badge">Optional</span>
+            </header>
+            <div className="d2-block-body">
+              <p className="d2-helper">
+                Open Meshy → <i>Image to 3D</i>, upload your logo 3D-render image
+                from Part A, then download the model (<i>.glb / .obj / .stl /
+                .fbx</i>, or the <i>.zip</i> bundle) and upload it here. Skippable
+                if Meshy won&apos;t cooperate.
+              </p>
+              <a
+                href={MESHY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="v3-soft-btn"
+                style={{ alignSelf: "flex-start" }}
+              >
+                Open Meshy.ai ↗
+              </a>
+
+              {logo3DUrl ? (
+                <div className="d2-upload-done">
+                  <div className="d2l-3d-pill">
+                    <span aria-hidden>🧊</span> 3D logo saved
+                  </div>
+                  <a
+                    href={logo3DUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="v3-soft-btn"
+                  >
+                    Open file ↗
+                  </a>
+                  <button
+                    type="button"
+                    className="v3-soft-btn"
+                    onClick={handle3DReplace}
+                    disabled={saving3D || isLocked}
+                  >
+                    ↺ Replace
+                  </button>
                 </div>
+              ) : (
+                <label className="d2-upload-cta">
+                  <input
+                    type="file"
+                    accept={THREE_D_ACCEPT}
+                    onChange={handle3DUpload}
+                    hidden
+                    disabled={saving3D || isLocked}
+                  />
+                  <span className="v3-glossy" style={{ pointerEvents: "none" }}>
+                    {saving3D ? "Uploading…" : "Upload 3D file (.glb / .stl / .zip)"}
+                  </span>
+                </label>
+              )}
+            </div>
+          </section>
+
+          {/* B2 — EXTRA PRINT: MESHY 3D MODEL */}
+          {extraPrint3DRenderUrl && (
+            <section className="d2-block">
+              <header className="d2-block-head">
+                <span className="d2-block-n">2</span>
+                <h2 className="d2-block-title">Turn your extra print into a 3D model</h2>
+              </header>
+              <div className="d2-block-body">
+                <p className="d2-helper">
+                  Drop your extra-print 3D-render image into Meshy.ai Image-to-3D,
+                  download the model (.glb / .obj / .stl / .fbx, or the .zip
+                  bundle), and upload it here.
+                </p>
                 <a
-                  href={extraPrint3DUrl}
+                  href={MESHY_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="v3-soft-btn"
+                  style={{ alignSelf: "flex-start" }}
                 >
-                  Open file ↗
+                  Open Meshy.ai ↗
                 </a>
-                <button
-                  type="button"
-                  className="v3-soft-btn"
-                  onClick={handleExtra3DReplace}
-                  disabled={savingExtra3D || isLocked}
-                >
-                  ↺ Replace
-                </button>
+
+                {extraPrint3DUrl ? (
+                  <div className="d2-upload-done">
+                    <div className="d2l-3d-pill">
+                      <span aria-hidden>🎁</span> Extra print model saved
+                    </div>
+                    <a
+                      href={extraPrint3DUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="v3-soft-btn"
+                    >
+                      Open file ↗
+                    </a>
+                    <button
+                      type="button"
+                      className="v3-soft-btn"
+                      onClick={handleExtra3DReplace}
+                      disabled={savingExtra3D || isLocked}
+                    >
+                      ↺ Replace
+                    </button>
+                  </div>
+                ) : (
+                  <label className="d2-upload-cta">
+                    <input
+                      type="file"
+                      accept={THREE_D_ACCEPT}
+                      onChange={handleExtra3DUpload}
+                      hidden
+                      disabled={savingExtra3D || isLocked}
+                    />
+                    <span className="v3-glossy" style={{ pointerEvents: "none" }}>
+                      {savingExtra3D
+                        ? "Uploading…"
+                        : "Upload 3D file (.glb / .stl / .zip)"}
+                    </span>
+                  </label>
+                )}
               </div>
-            ) : (
-              <label className="d2-upload-cta">
-                <input
-                  type="file"
-                  accept={THREE_D_ACCEPT}
-                  onChange={handleExtra3DUpload}
-                  hidden
-                  disabled={savingExtra3D || isLocked}
-                />
-                <span className="v3-glossy" style={{ pointerEvents: "none" }}>
-                  {savingExtra3D
-                    ? "Uploading…"
-                    : "Upload 3D file (.glb / .stl / .zip)"}
-                </span>
-              </label>
-            )}
-          </div>
-        </section>
+            </section>
+          )}
+        </>
       )}
 
       {/* SUBMIT — shown once the required 3D-render image is uploaded. */}
