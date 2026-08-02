@@ -145,22 +145,65 @@ function uid(): string {
   return Math.random().toString(36).slice(2, 10);
 }
 
-export function makeLovablePage(type: string): LovablePage {
+/**
+ * Brand-aware starter text for a page's description — pre-filled into the field
+ * so it's editable AND ready to drop straight into the Lovable prompt. Custom
+ * pages stay blank (the girl describes those herself).
+ */
+const PAGE_DESC_TEMPLATES: Record<string, (brand: string) => string> = {
+  home: (b) => `A welcoming hero for ${b} with a short headline, one line on what we do, and a clear button — plus the vision and mission.`,
+  about: (b) => `The story of ${b}: why it started, who's behind it, and what it stands for. Warm and personal.`,
+  gallery: (b) => `A clean photo gallery showing ${b}'s work, products, or best moments.`,
+  contact: (b) => `An easy way to reach ${b} — a short contact form or email, plus social links.`,
+  faq: (b) => `A few common questions about ${b} with short, friendly answers.`,
+  shop: (b) => `A grid of ${b}'s products, each with a photo, name, price, and an add-to-cart button.`,
+  productPage: (b) => `One ${b} product shown big — photos, a description, the price, and a buy button.`,
+  collections: (b) => `${b}'s products grouped into themed collections, each with its own cover image.`,
+  services: (b) => `The services ${b} offers, each in its own card with what's included.`,
+  booking: (b) => `An easy way to book ${b} — pick a time or fill a short request form.`,
+  pricing: (b) => `${b}'s pricing options as clear cards showing what each one includes.`,
+  features: (b) => `The main things ${b}'s app does, each with an icon and a short line.`,
+  howItWorks: (b) => `How ${b} works, in 3–4 simple numbered steps.`,
+  download: (b) => `A section to get the ${b} app — download buttons and a phone mockup.`,
+  events: (b) => `Upcoming ${b} events and meetups, each with a date and short description.`,
+  join: (b) => `How to join the ${b} community, with a clear call to action.`,
+  members: (b) => `Spotlight the people in the ${b} community with photos and short bios.`,
+};
+
+export function defaultPageDescription(
+  type: string,
+  opts: { brandName?: string } = {}
+): string {
+  if (type === CUSTOM_PAGE_TYPE) return "";
+  const brand = (opts.brandName ?? "").trim() || "your brand";
+  const tmpl = PAGE_DESC_TEMPLATES[type];
+  const text = tmpl ? tmpl(brand) : pageTypeFor(type)?.blurb ?? "";
+  return text.slice(0, PAGE_DESC_MAX);
+}
+
+export function makeLovablePage(
+  type: string,
+  opts: { brandName?: string } = {}
+): LovablePage {
   const def = pageTypeFor(type);
   return {
     id: uid(),
     type,
     name: def?.defaultName ?? "New page",
-    description: "",
+    description: defaultPageDescription(type, opts),
   };
 }
 
 /**
  * A sensible 3-page starting plan for her brand kind — Home, Brand Story, and
- * the one "offers" page that fits (Shop / Services / Features / Events). She
- * can rename, delete, reorder, and add more.
+ * the one "offers" page that fits (Shop / Services / Features / Events). Each
+ * page comes with pre-filled, editable, brand-aware copy. She can rename,
+ * delete, reorder, and add more.
  */
-export function starterLovablePlan(brandKind: BrandKind | null): LovablePlan {
+export function starterLovablePlan(
+  brandKind: BrandKind | null,
+  brandName?: string
+): LovablePlan {
   const thirdByKind: Record<BrandKind, string> = {
     product: "shop",
     service: "services",
@@ -168,7 +211,9 @@ export function starterLovablePlan(brandKind: BrandKind | null): LovablePlan {
     community: "events",
   };
   const third = brandKind ? thirdByKind[brandKind] : "custom";
-  const pages = ["home", "about", third].map(makeLovablePage);
+  const pages = ["home", "about", third].map((t) =>
+    makeLovablePage(t, { brandName })
+  );
   // Give the third page a kind-aware name matching the rest of the app.
   if (brandKind) pages[2].name = thirdPageName(brandKind);
   return { pages };
@@ -237,7 +282,9 @@ export function buildLovablePrompt(
   const kind = opts.brandKind ?? brandKindFromCtx(ctx) ?? "product";
   const logo = brand.logoConfig ?? null;
 
-  const pages = plan.pages.length ? plan.pages : starterLovablePlan(kind).pages;
+  const pages = plan.pages.length
+    ? plan.pages
+    : starterLovablePlan(kind, name).pages;
   const navList = pages
     .map((p) => p.name.trim() || pageTypeFor(p.type)?.defaultName || "Page")
     .join(" · ");

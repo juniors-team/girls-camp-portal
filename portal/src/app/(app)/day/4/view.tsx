@@ -14,7 +14,9 @@ import {
   MAX_LOVABLE_PAGES,
   PAGE_NAME_MAX,
   PAGE_DESC_MAX,
+  CUSTOM_PAGE_TYPE,
   buildLovablePrompt,
+  defaultPageDescription,
   groupedPageTypes,
   makeLovablePage,
   pageTypeFor,
@@ -88,10 +90,20 @@ export function Day4FoundationView({
   const [stepIndex, setStepIndex] = useState<number>(isLocked ? steps.length - 1 : 0);
   const step = steps[stepIndex];
 
-  // ── Page plan (seed with a starter if she has nothing yet) ──
-  const [pages, setPages] = useState<LovablePage[]>(() =>
-    initialPlan.pages.length ? initialPlan.pages : starterLovablePlan(brandKind).pages
-  );
+  // ── Page plan ──
+  // Seed a starter when she has nothing yet, AND auto-fill any empty
+  // description with brand-aware, prompt-ready copy so no field is ever blank
+  // (custom pages stay blank — she writes those herself).
+  const [pages, setPages] = useState<LovablePage[]>(() => {
+    const base = initialPlan.pages.length
+      ? initialPlan.pages
+      : starterLovablePlan(brandKind, brandName).pages;
+    return base.map((p) =>
+      p.description.trim() || p.type === CUSTOM_PAGE_TYPE
+        ? p
+        : { ...p, description: defaultPageDescription(p.type, { brandName }) }
+    );
+  });
   const [showMore, setShowMore] = useState(false);
 
   // ── Email state ──
@@ -115,10 +127,15 @@ export function Day4FoundationView({
   const [showCelebration, setShowCelebration] = useState(false);
 
   // ── Auto-save the plan (debounced) ──
-  // If the DB had no plan yet we SEEDED a starter into state — so let the first
-  // effect run persist it (init the guard "mounted"). If the DB already matched
-  // state, skip that first redundant save.
-  const hasMounted = useRef(initialPlan.pages.length === 0);
+  // Persist on mount when we changed the plan vs what's in the DB — i.e. we
+  // seeded a starter (empty DB) or backfilled an empty description. Otherwise
+  // skip that first redundant save.
+  const needsInitialSave =
+    initialPlan.pages.length === 0 ||
+    initialPlan.pages.some(
+      (p) => p.type !== CUSTOM_PAGE_TYPE && !p.description.trim()
+    );
+  const hasMounted = useRef(needsInitialSave);
   useEffect(() => {
     if (!hasMounted.current) { hasMounted.current = true; return; }
     if (isLocked) return;
@@ -146,7 +163,9 @@ export function Day4FoundationView({
     if (isLocked) return;
     setError(null);
     setPages((prev) =>
-      prev.length >= MAX_LOVABLE_PAGES ? prev : [...prev, makeLovablePage(type)]
+      prev.length >= MAX_LOVABLE_PAGES
+        ? prev
+        : [...prev, makeLovablePage(type, { brandName })]
     );
   }
   function removePage(id: string) {
@@ -237,7 +256,7 @@ export function Day4FoundationView({
     startRedo(async () => {
       const result = await redoDay4FoundationAction();
       if ("error" in result) { setError(result.error); return; }
-      setPages(starterLovablePlan(brandKind).pages);
+      setPages(starterLovablePlan(brandKind, brandName).pages);
       router.refresh();
     });
   }
