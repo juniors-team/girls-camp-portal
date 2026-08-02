@@ -8,6 +8,7 @@ import { getDayTitle } from "@/components/day-nav";
 import { STAGE_NAMES } from "@/lib/stages";
 import { GirlAdminControls } from "./girl-admin-controls";
 import { normalizeHex } from "@/lib/day-2-types";
+import { decryptSecret, secretsEnabled } from "@/lib/secrets";
 
 export const metadata = { title: "Girl detail — Girls Camp Admin" };
 
@@ -117,6 +118,19 @@ export default async function GirlDetailPage({
     (p) => p.status === "COMPLETED"
   ).length;
 
+  // Website (Lovable) account — Day 4. Password is stored encrypted; decrypt
+  // for the admin view only. Shown when her squad creates emails OR she's
+  // already saved one.
+  const showWebsiteAccount =
+    Boolean(periodSquad?.createsEmail) || Boolean(girl.lovableEmail);
+  const decryptedPassword = decryptSecret(girl.lovablePasswordEnc);
+  const passwordDisplay = girl.lovablePasswordEnc
+    ? decryptedPassword ??
+      (secretsEnabled()
+        ? "⚠ couldn't decrypt"
+        : "🔒 set SECRETS_ENCRYPTION_KEY to read")
+    : "—";
+
   return (
     <main className="min-h-dvh bg-stone-100">
       <header className="bg-white border-b border-stone-200">
@@ -185,6 +199,33 @@ export default async function GirlDetailPage({
             </dl>
           </div>
         </section>
+
+        {/* Website account (Lovable / Gmail) — Day 4 */}
+        {showWebsiteAccount && (
+          <section className="bg-white rounded-lg border border-stone-200 p-6">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <h2 className="font-display text-lg font-semibold">
+                Website account
+              </h2>
+              <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-amber-800">
+                Admin only · sensitive
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-stone-500">
+              The Gmail she made on Day 4 to sign into Lovable. The password is
+              stored encrypted and shown here only to you.
+            </p>
+            <dl className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-6 text-sm">
+              <Field label="Email" value={girl.lovableEmail ?? "—"} mono span2 />
+              <Field label="Password" value={passwordDisplay} mono span2 />
+            </dl>
+            {!girl.lovableEmail && (
+              <p className="mt-2 text-xs italic text-stone-500">
+                Her squad creates emails, but she hasn&apos;t saved one yet.
+              </p>
+            )}
+          </section>
+        )}
 
         {/* Manage — edit name / delete */}
         <GirlAdminControls

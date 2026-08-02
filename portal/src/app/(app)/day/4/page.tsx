@@ -2,17 +2,14 @@ import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Day3View } from "./view";
+import { Day4FoundationView } from "./view";
 import { StickerDeco } from "@/components/sticker-deco/StickerDeco";
 import { getStageStatus } from "@/lib/stages";
 import { buildPromptContext } from "@/lib/prompt-builder/build-context";
 import { deriveBrandName, readColorPalette } from "@/lib/day-2-types";
-import {
-  normalizeBrandKind,
-  normalizeSiteStructure,
-  type SiteStructure,
-  type BrandKind,
-} from "@/lib/day-3-types";
+import { normalizeBrandKind, type BrandKind } from "@/lib/day-3-types";
+import { normalizeLovablePlan, type LovablePlan } from "@/lib/lovable";
+import { secretsEnabled } from "@/lib/secrets";
 
 export const metadata = { title: "Day 4 — Build the Foundation · Girls Camp" };
 export const dynamic = "force-dynamic";
@@ -23,13 +20,13 @@ function asObject(v: unknown): Record<string, unknown> | null {
     : null;
 }
 
-export default async function Day3Page() {
+export default async function Day4Page() {
   const session = await getSession();
   if (!session || session.userType !== "girl") redirect("/login");
 
   const girl = await prisma.girl.findUnique({
     where: { id: session.userId },
-    include: { brand: true, dayProgress: true, artifacts: true },
+    include: { brand: true, dayProgress: true, artifacts: true, slot: true },
   });
   if (!girl) redirect("/login");
 
@@ -60,24 +57,23 @@ export default async function Day3Page() {
     deriveBrandName({ name: girl.brand?.name, description: girl.brand?.description }) ??
     "your brand";
 
-  // ── Brand kind from Day 1 worldDump (the source of truth) ──
+  // ── Brand kind from Day 1 worldDump (drives which page pills show first) ──
   const worldDump = asObject(girl.brand?.worldDump);
-  const brandKindFromDay1: BrandKind | null = normalizeBrandKind(
+  const brandKind: BrandKind | null = normalizeBrandKind(
     typeof worldDump?.brandKind === "string" ? worldDump.brandKind : null
   );
 
-  // ── Day 4 hydration ── (migrates old single-page data → multi-page)
-  const siteStructure = normalizeSiteStructure(girl.brand?.siteStructure);
+  // ── Lovable page plan ──
+  const initialPlan: LovablePlan = normalizeLovablePlan(girl.brand?.lovablePlan);
 
-  // If Day 4 already has a brandKind saved, use it. Otherwise fall back to Day 1.
-  const resolvedBrandKind: BrandKind | null =
-    siteStructure.brandKind ?? brandKindFromDay1;
-
-  // Merge resolved brandKind into the structure so the view has a single source
-  const initialSiteStructure: SiteStructure = {
-    brandKind: resolvedBrandKind,
-    pages: siteStructure.pages,
-  };
+  // ── Does her squad create emails in the portal? ──
+  const periodSquad = await prisma.periodSquad.findUnique({
+    where: {
+      periodId_squadId: { periodId: girl.periodId, squadId: girl.slot.squadId },
+    },
+    select: { createsEmail: true },
+  });
+  const emailStepOn = Boolean(periodSquad?.createsEmail);
 
   const day4 = girl.dayProgress.find((p) => p.day === 4);
   const isLocked = day4?.status === "COMPLETED";
@@ -105,15 +101,18 @@ export default async function Day3Page() {
         </h1>
       </div>
 
-      <Day3View
+      <Day4FoundationView
         brandName={brandName}
         vibeImageUrl={vibeImage}
         logo2DUrl={logo2D}
         colors={colors}
         tone={tone}
-        initialSiteStructure={initialSiteStructure}
-        initialStitchCode={girl.brand?.stitchCode ?? ""}
-        brandKindFromDay1={brandKindFromDay1}
+        brandKind={brandKind}
+        initialPlan={initialPlan}
+        emailStepOn={emailStepOn}
+        secretsReady={secretsEnabled()}
+        initialEmail={girl.lovableEmail ?? ""}
+        hasPassword={Boolean(girl.lovablePasswordEnc)}
         ctx={ctx}
         isLocked={isLocked}
       />

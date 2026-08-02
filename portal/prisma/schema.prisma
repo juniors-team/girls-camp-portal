@@ -38,6 +38,10 @@ model PeriodSquad {
   // Optional Supabase Storage URL for the squad lead's photo. Uploaded by
   // admin from the period edit page; surfaces on the Day 0 polaroid card.
   leadPhotoUrl String?
+  // Per-squad toggle (admin, on the period edit page): do the girls in this
+  // squad create a Gmail inside the portal on Day 4 (Foundation) before they
+  // build on Lovable? Off = skip the email step entirely.
+  createsEmail Boolean    @default(false)
   createdAt    DateTime   @default(now())
 
   @@unique([periodId, squadId])
@@ -94,6 +98,13 @@ model Girl {
   // Supabase Storage URL for the founder photo captured on Day 0.
   photoUrl      String?
 
+  // Website account (Day 4, only if her squad's createsEmail is on).
+  // The Gmail she creates to sign into Lovable. Password is stored
+  // ENCRYPTED (AES-256-GCM, see lib/secrets.ts) — never plaintext — so an
+  // admin can recover it for her, while the girl only ever sees it masked.
+  lovableEmail       String?
+  lovablePasswordEnc String?
+
   brand         Brand?
   artifacts     Artifact[]
   dayProgress   DayProgress[]
@@ -128,8 +139,9 @@ model Brand {
   siteUrl         String?  // Day 5 (final, official URL)
   siteUrlDraft    String?  // Day 4 (first publish, may differ from final)
   siteFormat      String?  // "landing" | "multipage" | "app" | "social" — Day 3
-  siteStructure   Json?    // { brandKind, blocks: [{id,type,props,align}] } — Day 3 wireframe builder
-  stitchCode      String?  // Day 3 — exported Google Stitch code, pasted back (Day 4 deploys it)
+  siteStructure   Json?    // legacy — Day 3 wireframe builder (pre-Lovable). Kept for archived girls.
+  stitchCode      String?  // legacy — exported Google Stitch code (pre-Lovable). Kept for archived girls.
+  lovablePlan     Json?    // { pageCount, pages: [{id,type,name,description}] } — Day 4 (Lovable page plan)
   siteObservations Json?   // { tappedFirst, gotStuck, surprise, observedAt } — Day 5
   oneFix          String?  // Day 5 — the one thing she'll change after observation
   worldDump       Json?    // { problem, audience, whyDifferent, extraDetail, ideaCount } — Day 1

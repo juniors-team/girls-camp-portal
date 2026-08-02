@@ -8,14 +8,12 @@ import { useRayda } from "@/components/rayda-context";
 import { fileToJpegDataUrl } from "@/lib/photo";
 import type { ColorPalette } from "@/lib/day-2-types";
 import type { PromptContext } from "@/lib/prompt-builder/types";
+import { isValidSiteUrl } from "@/lib/day-4-types";
 import {
-  DAY4_STEP_TITLES,
-  REPLIT_URL,
-  STITCH_URL,
-  buildReplitContext,
-  isValidSiteUrl,
-  looksLikeReplit,
-} from "@/lib/day-4-types";
+  LOVABLE_URL,
+  LOVABLE_DAILY_CREDITS,
+  lovableRefinements,
+} from "@/lib/lovable";
 import {
   clearSiteScreenshotAction,
   editDay4Action,
@@ -28,7 +26,14 @@ import "./day4.css";
 import "@/components/prompt-builder/prompt-builder.css";
 
 const RAYDA_INTRO =
-  "Day 5. A design is a promise — today you keep it. We take your code live on Replit. By the end you'll have a real link anyone in the world can open.";
+  "Day 5. Your credits are back — 5 fresh ones. Today isn't about starting over; it's about making yesterday's site better, one change at a time.";
+
+const STEP_TITLES = [
+  "Fresh credits",
+  "Refine on Lovable",
+  "While it builds…",
+  "Save your progress",
+] as const;
 
 type Props = {
   brandName: string;
@@ -36,8 +41,6 @@ type Props = {
   logo2DUrl: string | null;
   colors: ColorPalette;
   tone: string[];
-  /** Her exported Google Stitch code, saved on Day 4. */
-  stitchCode: string;
   initialSiteUrl: string;
   initialScreenshotUrl: string | null;
   ctx: PromptContext;
@@ -50,7 +53,6 @@ export function Day4View({
   logo2DUrl,
   colors,
   tone,
-  stitchCode,
   initialSiteUrl,
   initialScreenshotUrl,
   ctx,
@@ -69,8 +71,7 @@ export function Day4View({
     initialScreenshotUrl
   );
 
-  const [copiedCode, setCopiedCode] = useState(false);
-  const [copiedContext, setCopiedContext] = useState(false);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
 
@@ -82,35 +83,30 @@ export function Day4View({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const replitContext = useMemo(
-    () => buildReplitContext(ctx, brandName),
+  const refinements = useMemo(
+    () => lovableRefinements(ctx, brandName),
     [ctx, brandName]
   );
-  const codeChars = stitchCode.trim().length;
-  const hasCode = codeChars > 0;
   const urlValid = isValidSiteUrl(siteUrl);
 
   // ── Step flow ──
-  const lastStep = DAY4_STEP_TITLES.length - 1;
+  const lastStep = STEP_TITLES.length - 1;
   const [step, setStep] = useState<number>(isLocked ? lastStep : 0);
   function goNext() {
     setError(null);
-    setStep((s) => Math.min(DAY4_STEP_TITLES.length - 1, s + 1));
+    setStep((s) => Math.min(lastStep, s + 1));
   }
   function goBack() {
     setError(null);
     setStep((s) => Math.max(0, s - 1));
   }
 
-  async function copyText(
-    text: string,
-    setFlag: (v: boolean) => void
-  ) {
+  async function copyText(text: string, idx: number) {
     setError(null);
     try {
       await navigator.clipboard.writeText(text);
-      setFlag(true);
-      window.setTimeout(() => setFlag(false), 3500);
+      setCopiedIdx(idx);
+      window.setTimeout(() => setCopiedIdx((v) => (v === idx ? null : v)), 3000);
     } catch {
       setError("Couldn't copy automatically — select the text and copy it.");
     }
@@ -124,8 +120,7 @@ export function Day4View({
     });
   }
 
-  // ── Auto-save the live link (debounced) — onBlur alone loses it if the
-  // page reloads while the input still has focus. ──
+  // ── Auto-save the link (debounced) ──
   const urlMounted = useRef(false);
   useEffect(() => {
     if (!urlMounted.current) { urlMounted.current = true; return; }
@@ -151,10 +146,7 @@ export function Day4View({
     }
     startUpload(async () => {
       const result = await saveSiteScreenshotAction(dataUrl);
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
+      if ("error" in result) { setError(result.error); return; }
       setScreenshotUrl(result.url);
     });
   }
@@ -162,10 +154,7 @@ export function Day4View({
   function clearScreenshot() {
     startUpload(async () => {
       const result = await clearSiteScreenshotAction();
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
+      if ("error" in result) { setError(result.error); return; }
       setScreenshotUrl(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     });
@@ -175,10 +164,7 @@ export function Day4View({
     setError(null);
     startSubmit(async () => {
       const result = await submitDay4Action(siteUrl);
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
+      if ("error" in result) { setError(result.error); return; }
       setShowCelebration(true);
     });
   }
@@ -187,26 +173,20 @@ export function Day4View({
     setError(null);
     startEdit(async () => {
       const result = await editDay4Action();
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
+      if ("error" in result) { setError(result.error); return; }
       router.refresh();
     });
   }
 
   function handleRedo() {
     const ok = window.confirm(
-      "Start Day 5 over? Your live link and screenshot will be cleared. Your earlier work stays."
+      "Start Day 5 over? Your saved link and screenshot will be cleared. Your Lovable site and earlier work stay."
     );
     if (!ok) return;
     setError(null);
     startRedo(async () => {
       const result = await redoDay4Action();
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
+      if ("error" in result) { setError(result.error); return; }
       setSiteUrl("");
       setScreenshotUrl(null);
       router.refresh();
@@ -222,12 +202,10 @@ export function Day4View({
           <img src={vibeImageUrl} alt="Your vibe" className="d4-recap-vibe" />
         )}
         <div className="d4-recap-meta">
-          <p className="d4-recap-eyebrow">Building on Days 1–3</p>
+          <p className="d4-recap-eyebrow">Building on Days 1–4</p>
           <p className="d4-recap-brand">{brandName}</p>
           {tone.length > 0 && (
-            <p className="d4-recap-tone">
-              <i>Tone:</i> {tone.join(", ")}
-            </p>
+            <p className="d4-recap-tone"><i>Tone:</i> {tone.join(", ")}</p>
           )}
           <div className="d4-recap-swatches">
             <span style={{ background: colors.main }} title={colors.main} />
@@ -245,13 +223,13 @@ export function Day4View({
       <div className="d4-steps">
         <div className="d4-steps-meta">
           <p className="d4-steps-eyebrow">
-            Step {step + 1} of {DAY4_STEP_TITLES.length}
+            Step {step + 1} of {STEP_TITLES.length}
           </p>
-          <p className="d4-steps-title">{DAY4_STEP_TITLES[step]}</p>
+          <p className="d4-steps-title">{STEP_TITLES[step]}</p>
         </div>
         <div className="d4-steps-nav">
           <span className="d4-steps-dots" aria-hidden>
-            {DAY4_STEP_TITLES.map((_, i) => (
+            {STEP_TITLES.map((_, i) => (
               <span key={i} className={`d4-dot${i <= step ? " is-on" : ""}`} />
             ))}
           </span>
@@ -260,7 +238,7 @@ export function Day4View({
               ← Back
             </button>
           )}
-          {step < DAY4_STEP_TITLES.length - 1 && (
+          {step < lastStep && (
             <button type="button" className="v3-glossy" onClick={goNext}>
               Next →
             </button>
@@ -268,173 +246,83 @@ export function Day4View({
         </div>
       </div>
 
-      {/* ── STEP 1 — grab your code ── */}
+      {/* ── STEP 1 — fresh credits ── */}
       {step === 0 && (
         <section className="d4-block">
           <header className="d4-block-head">
             <span className="d4-block-n">1</span>
-            <h2 className="d4-block-title">Grab your code</h2>
+            <h2 className="d4-block-title">Your credits are back</h2>
           </header>
           <div className="d4-block-body">
             <p className="d4-helper">
-              Remember the code you exported from Google Stitch yesterday? You
-              saved it here — so you don&apos;t have to find it again. Tap{" "}
-              <strong>Copy my code</strong> and it&apos;s on your clipboard,
-              ready for Replit.
-            </p>
-            {hasCode ? (
-              <>
-                <div className="d4-codecard">
-                  <span className="d4-codecard-icon" aria-hidden>
-                    📦
-                  </span>
-                  <div>
-                    <p className="d4-codecard-title">Your Stitch code is saved</p>
-                    <p className="d4-codecard-meta">
-                      {codeChars.toLocaleString()} characters · from Day 4
-                    </p>
-                  </div>
-                </div>
-                <div className="d4-actions">
-                  <button
-                    type="button"
-                    className="v3-glossy"
-                    onClick={() => copyText(stitchCode, setCopiedCode)}
-                  >
-                    Copy my code
-                  </button>
-                  {copiedCode && (
-                    <span className="d4-copied">✓ Copied. Keep it for Step 3.</span>
-                  )}
-                </div>
-                <p className="d4-fineprint">
-                  Want to re-export instead? Open{" "}
-                  <a href={STITCH_URL} target="_blank" rel="noopener noreferrer">
-                    Stitch
-                  </a>{" "}
-                  → <strong>Export → Select all → Code to clipboard</strong>.
-                </p>
-              </>
-            ) : (
-              <div className="d4-codecard is-empty">
-                <span className="d4-codecard-icon" aria-hidden>
-                  ⚠️
-                </span>
-                <div>
-                  <p className="d4-codecard-title">No code saved yet</p>
-                  <p className="d4-codecard-meta">
-                    Go back to{" "}
-                    <a href={STITCH_URL} target="_blank" rel="noopener noreferrer">
-                      Stitch
-                    </a>
-                    , then <strong>Export → Select all → Code to clipboard</strong>{" "}
-                    and bring it to Replit.
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* ── STEP 2 — open Replit ── */}
-      {step === 1 && (
-        <section className="d4-block">
-          <header className="d4-block-head">
-            <span className="d4-block-n">2</span>
-            <h2 className="d4-block-title">Open Replit</h2>
-          </header>
-          <div className="d4-block-body">
-            <p className="d4-helper">
-              Replit is free and runs right in your browser — nothing to
-              install. Open it, sign up, and say hi to your building partner.
+              Overnight, Lovable gave you <strong>{LOVABLE_DAILY_CREDITS} fresh
+              credits</strong>. Each message you send uses one — so today the game
+              is: look carefully, then ask for the changes that matter most.
             </p>
             <ol className="d4-numlist">
-              <li>
-                <strong>Open replit.com</strong> in a new tab.
-              </li>
-              <li>
-                Choose <strong>Sign up with Google</strong>.
-              </li>
-              <li>
-                You&apos;re now talking to <strong>Replit Agent</strong> — it
-                builds whatever you describe.
-              </li>
+              <li>Open your Lovable project from yesterday.</li>
+              <li>Read every page slowly — what feels off?</li>
+              <li>Pick your top few fixes. Don&apos;t spend a credit on a maybe.</li>
             </ol>
             <div className="d4-actions">
               <a
                 className="v3-glossy d4-linkbtn"
-                href={REPLIT_URL}
+                href={LOVABLE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Open Replit →
+                Open Lovable →
               </a>
             </div>
           </div>
         </section>
       )}
 
-      {/* ── STEP 3 — paste + give context ── */}
-      {step === 2 && (
+      {/* ── STEP 2 — refine ── */}
+      {step === 1 && (
         <section className="d4-block">
           <header className="d4-block-head">
-            <span className="d4-block-n">3</span>
-            <h2 className="d4-block-title">Paste + give it context</h2>
+            <span className="d4-block-n">2</span>
+            <h2 className="d4-block-title">Ask for one change at a time</h2>
           </header>
           <div className="d4-block-body">
             <p className="d4-helper">
-              Before you paste your code, tell Replit Agent what you&apos;re
-              building. We wrote it for you from your brand — copy this first,
-              paste it in Replit, then paste your code right after.
+              Here are strong changes to ask Lovable for — each one costs a credit,
+              so copy the ones you need and skip the rest. Paste one, see the
+              result, then decide the next.
             </p>
-            <div className="d4-preview">
-              <p className="d4-preview-eyebrow">Your brand context · paste this first</p>
-              <pre className="d4-preview-body">{replitContext}</pre>
+            <div className="d5-ref-list">
+              {refinements.map((r, i) => (
+                <div key={i} className="d5-ref-card">
+                  <div className="d5-ref-top">
+                    <p className="d5-ref-title">{r.title}</p>
+                    <button
+                      type="button"
+                      className="v3-soft-btn"
+                      onClick={() => copyText(r.prompt, i)}
+                    >
+                      {copiedIdx === i ? "✓ Copied" : "Copy"}
+                    </button>
+                  </div>
+                  <p className="d5-ref-prompt">{r.prompt}</p>
+                </div>
+              ))}
             </div>
-            <div className="d4-actions">
-              <button
-                type="button"
-                className="v3-glossy"
-                onClick={() => copyText(replitContext, setCopiedContext)}
-              >
-                Copy context
-              </button>
-              {copiedContext && (
-                <span className="d4-copied">✓ Copied. Paste it in Replit first.</span>
-              )}
-              {hasCode && (
-                <button
-                  type="button"
-                  className="v3-soft-btn"
-                  onClick={() => copyText(stitchCode, setCopiedCode)}
-                >
-                  {copiedCode ? "✓ Code copied" : "Copy my code again"}
-                </button>
-              )}
-            </div>
-            <p className="d4-fineprint">
-              Order matters: <strong>context first, then your code</strong>. The
-              more Replit knows, the better it builds. Then press{" "}
-              <strong>Run</strong>.
-            </p>
           </div>
         </section>
       )}
 
-      {/* ── STEP 4 — while it builds: brand memory game ── */}
-      {step === 3 && (
+      {/* ── STEP 3 — while it builds ── */}
+      {step === 2 && (
         <section className="d4-block">
           <header className="d4-block-head">
-            <span className="d4-block-n">4</span>
+            <span className="d4-block-n">3</span>
             <h2 className="d4-block-title">While it builds…</h2>
           </header>
           <div className="d4-block-body">
             <p className="d4-helper">
-              Replit Agent is building your site right now — that takes a few
-              minutes. <strong>Leave it working</strong> in its tab. While you
-              wait, play with your brand: tap two cards, find the matching
-              pairs. When your site&apos;s ready, hit <strong>Next</strong>.
+              Lovable takes a moment after each change. Leave it working. While you
+              wait, play with your brand — tap two cards, find the matching pairs.
             </p>
             <BrandMemory
               brandName={brandName}
@@ -447,22 +335,22 @@ export function Day4View({
         </section>
       )}
 
-      {/* ── STEP 5 — publish + capture ── */}
-      {step === 4 && (
+      {/* ── STEP 4 — save progress ── */}
+      {step === 3 && (
         <section className="d4-block">
           <header className="d4-block-head">
-            <span className="d4-block-n">5</span>
-            <h2 className="d4-block-title">Publish your live link</h2>
+            <span className="d4-block-n">4</span>
+            <h2 className="d4-block-title">Save today&apos;s progress</h2>
           </header>
           <div className="d4-block-body">
             <p className="d4-helper">
-              Once it runs, hit <strong>Publish</strong> (or Deploy) in Replit.
-              It gives you a <strong>real URL</strong> — not a screenshot, not a
-              mockup. Anyone, anywhere, on any device can open it. Paste it here.
+              Paste your Lovable link so you can jump straight back tomorrow — in
+              Lovable, copy the link from the preview (or Publish) at the top.
+              Tomorrow you get 5 more credits for the final polish.
             </p>
 
             <label className="d4-field-label" htmlFor="d4-url">
-              Your live link
+              Your Lovable link
             </label>
             <input
               id="d4-url"
@@ -472,26 +360,22 @@ export function Day4View({
               value={siteUrl}
               onChange={(e) => setSiteUrl(e.target.value)}
               onBlur={saveUrl}
-              placeholder="https://your-app.replit.app"
+              placeholder="https://your-project.lovable.app"
               spellCheck={false}
               disabled={isLocked}
               autoComplete="off"
             />
             <p className="d4-url-meta">
-              {siteUrl.trim() === "" ? (
-                "Paste the link Replit gave you."
-              ) : urlValid ? (
-                <>
-                  ✓ Looks like a real link
-                  {!looksLikeReplit(siteUrl) && " (double-check it's your Replit URL)"}
-                  {savingUrl && " · Saving…"}
-                </>
-              ) : (
-                <span className="d4-url-bad">
-                  That doesn&apos;t look like a link yet — it should start with
-                  https://
-                </span>
-              )}
+              {siteUrl.trim() === ""
+                ? "Paste your Lovable link."
+                : urlValid
+                ? <>✓ Looks like a real link{savingUrl && " · Saving…"}</>
+                : (
+                  <span className="d4-url-bad">
+                    That doesn&apos;t look like a link yet — it should start with
+                    https://
+                  </span>
+                )}
             </p>
 
             {urlValid && (
@@ -502,22 +386,22 @@ export function Day4View({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Open my live site ↗
+                  Open my site ↗
                 </a>
               </div>
             )}
 
             {/* Screenshot capture */}
             <div className="d4-shot">
-              <p className="d4-substep-title">Add a screenshot of your live app</p>
+              <p className="d4-substep-title">Add a screenshot of your site</p>
               <p className="d4-helper">
-                Snap or upload a picture of your app running — it goes on your
-                founder dashboard. (Optional, but it looks great later.)
+                Snap or upload a picture of your site so far — it goes on your
+                founder dashboard. (Optional.)
               </p>
               {screenshotUrl ? (
                 <div className="d4-shot-preview">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={screenshotUrl} alt="Your live app" />
+                  <img src={screenshotUrl} alt="Your site" />
                   {!isLocked && (
                     <button
                       type="button"
@@ -550,7 +434,7 @@ export function Day4View({
       )}
 
       {/* ── Submit (last step) ── */}
-      {step === 4 && !isLocked && (
+      {step === lastStep && !isLocked && (
         <div className="d4-continue">
           <button
             type="button"
@@ -562,7 +446,7 @@ export function Day4View({
           </button>
           {!urlValid && (
             <p className="d4-continue-hint">
-              Paste your live link above to finish.
+              Paste your Lovable link above to finish.
             </p>
           )}
         </div>
@@ -575,8 +459,8 @@ export function Day4View({
           style={{ position: "relative", zIndex: 5 }}
         >
           <span>
-            Day 5. Done. Your brand is live on the internet. Tomorrow you test it
-            and make it better.
+            Day 5. Done. Your site got better today. Tomorrow: 5 more credits, then
+            you publish it for real.
           </span>
           <div className="pb-locked-actions">
             <button
@@ -600,15 +484,13 @@ export function Day4View({
       )}
 
       {error && (
-        <p className="d4-error" role="alert">
-          {error}
-        </p>
+        <p className="d4-error" role="alert">{error}</p>
       )}
 
       {showCelebration && (
         <Celebration
-          title="You're live!"
-          message="Your brand is on the internet — a real link anyone can open. Tomorrow you test it on someone and make it even better."
+          title="Even better!"
+          message="Your site got sharper today. Tomorrow you get 5 more credits for the final polish — then you publish it for the world."
           ctaLabel="See your journey"
           ctaHref="/journey"
           onClose={() => {

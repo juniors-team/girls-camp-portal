@@ -4,34 +4,38 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Celebration } from "@/components/celebration/Celebration";
 import { useRayda } from "@/components/rayda-context";
-import { WireframeBuilder } from "@/components/wireframe-builder/WireframeBuilder";
-import {
-  BRAND_KINDS,
-  FIXED_PAGES,
-  buildStitchPrompt,
-  starterPages,
-  thirdPageName,
-  totalBlocks,
-  type BrandKind,
-  type SiteStructure,
-  type WireframePage,
-} from "@/lib/day-3-types";
 import type { ColorPalette } from "@/lib/day-2-types";
+import type { BrandKind } from "@/lib/day-3-types";
 import type { PromptContext } from "@/lib/prompt-builder/types";
 import {
-  editDay3Action,
-  redoDay3Action,
-  saveSiteStructureAction,
-  saveStitchCodeAction,
-  submitDay3Action,
+  LOVABLE_URL,
+  LOVABLE_DAILY_CREDITS,
+  GOOGLE_SIGNUP_URL,
+  MAX_LOVABLE_PAGES,
+  PAGE_NAME_MAX,
+  PAGE_DESC_MAX,
+  buildLovablePrompt,
+  groupedPageTypes,
+  makeLovablePage,
+  pageTypeFor,
+  starterLovablePlan,
+  type LovablePage,
+  type LovablePlan,
+} from "@/lib/lovable";
+import {
+  saveGmailAction,
+  saveLovablePlanAction,
+  submitDay4FoundationAction,
+  editDay4FoundationAction,
+  redoDay4FoundationAction,
 } from "./actions";
 import "./day3.css";
 import "@/components/prompt-builder/prompt-builder.css";
 
-const STITCH_URL = "https://stitch.withgoogle.com";
-
 const RAYDA_INTRO =
-  "Day 4. Every brand needs a home on the internet. Today you build yours — three pages, your brand, your words.";
+  "Day 4. Every brand needs a home on the internet. Today you plan your pages, and Lovable builds the whole site from one prompt. You get 5 free credits a day — so start now, and keep going tomorrow.";
+
+type StepKey = "email" | "pages" | "prompt";
 
 type Props = {
   brandName: string;
@@ -39,23 +43,28 @@ type Props = {
   logo2DUrl: string | null;
   colors: ColorPalette;
   tone: string[];
-  initialSiteStructure: SiteStructure;
-  initialStitchCode: string;
-  /** Brand kind from Day 1's worldDump. Used to skip the picker if already known. */
-  brandKindFromDay1: BrandKind | null;
+  brandKind: BrandKind | null;
+  initialPlan: LovablePlan;
+  emailStepOn: boolean;
+  secretsReady: boolean;
+  initialEmail: string;
+  hasPassword: boolean;
   ctx: PromptContext;
   isLocked: boolean;
 };
 
-export function Day3View({
+export function Day4FoundationView({
   brandName,
   vibeImageUrl,
   logo2DUrl,
   colors,
   tone,
-  initialSiteStructure,
-  initialStitchCode,
-  brandKindFromDay1,
+  brandKind,
+  initialPlan,
+  emailStepOn,
+  secretsReady,
+  initialEmail,
+  hasPassword,
   ctx,
   isLocked,
 }: Props) {
@@ -67,154 +76,174 @@ export function Day3View({
     return () => setPageDefault(null);
   }, [setPageDefault]);
 
-  const [brandKind, setBrandKind] = useState<BrandKind | null>(
-    initialSiteStructure.brandKind
-  );
-  // Seed the 3 fixed camp pages when a brand kind is already known (from Day 1)
-  // but nothing has been built yet — so she opens onto a real starting layout.
-  const [pages, setPages] = useState<WireframePage[]>(() =>
-    initialSiteStructure.pages.length === 0 && initialSiteStructure.brandKind
-      ? starterPages(initialSiteStructure.brandKind)
-      : initialSiteStructure.pages
-  );
-  const [stitchCode, setStitchCode] = useState<string>(initialStitchCode);
+  // ── Which steps exist (email is conditional) ──
+  const steps: StepKey[] = emailStepOn
+    ? ["email", "pages", "prompt"]
+    : ["pages", "prompt"];
+  const stepTitles: Record<StepKey, string> = {
+    email: "Create your Gmail",
+    pages: "Plan your pages",
+    prompt: "Build it on Lovable",
+  };
+  const [stepIndex, setStepIndex] = useState<number>(isLocked ? steps.length - 1 : 0);
+  const step = steps[stepIndex];
 
-  // Show the brand-kind picker only if Day 1 didn't capture it
-  const [showKindPicker, setShowKindPicker] = useState(
-    brandKindFromDay1 === null && brandKind === null
+  // ── Page plan (seed with a starter if she has nothing yet) ──
+  const [pages, setPages] = useState<LovablePage[]>(() =>
+    initialPlan.pages.length ? initialPlan.pages : starterLovablePlan(brandKind).pages
   );
+  const [showMore, setShowMore] = useState(false);
 
-  const [savingStructure, startSaveStructure] = useTransition();
+  // ── Email state ──
+  const [emailLocal, setEmailLocal] = useState<string>(
+    initialEmail ? initialEmail.replace(/@gmail\.com$/i, "") : ""
+  );
+  const [password, setPassword] = useState<string>("");
+  const [showPw, setShowPw] = useState(false);
+  const [savedEmail, setSavedEmail] = useState<string>(initialEmail);
+  const [pwOnFile, setPwOnFile] = useState<boolean>(hasPassword);
+  const [emailSaved, setEmailSaved] = useState(false);
+
+  const [savingPlan, startSavePlan] = useTransition();
+  const [savingEmail, startSaveEmail] = useTransition();
   const [submitting, startSubmit] = useTransition();
   const [pendingEdit, startEdit] = useTransition();
   const [pendingRedo, startRedo] = useTransition();
 
   const [error, setError] = useState<string | null>(null);
-  const [stitchCopied, setStitchCopied] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
 
-  // Skip the first effect run on mount — the initial state already matches
-  // the server data and we don't want an immediate save on every page load.
-  const hasMounted = useRef(false);
-
-  // ── Auto-save structure on change ──
+  // ── Auto-save the plan (debounced) ──
+  // If the DB had no plan yet we SEEDED a starter into state — so let the first
+  // effect run persist it (init the guard "mounted"). If the DB already matched
+  // state, skip that first redundant save.
+  const hasMounted = useRef(initialPlan.pages.length === 0);
   useEffect(() => {
     if (!hasMounted.current) { hasMounted.current = true; return; }
     if (isLocked) return;
     const t = window.setTimeout(() => {
-      startSaveStructure(async () => {
-        const payload: SiteStructure = { brandKind, pages };
-        const result = await saveSiteStructureAction(payload);
+      startSavePlan(async () => {
+        const result = await saveLovablePlanAction({ pages });
         if ("error" in result) setError(result.error);
       });
-    }, 400);
+    }, 500);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [brandKind, pages]);
+  }, [pages]);
 
-  // ── Auto-save the pasted Stitch code (debounced) — onBlur alone loses
-  // the paste if the page reloads while the textarea still has focus. ──
-  const stitchMounted = useRef(false);
-  useEffect(() => {
-    if (!stitchMounted.current) { stitchMounted.current = true; return; }
-    if (isLocked) return;
-    const t = window.setTimeout(() => {
-      void saveStitchCodeAction(stitchCode);
-    }, 700);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stitchCode]);
+  const groups = useMemo(() => groupedPageTypes(brandKind), [brandKind]);
+  const primaryGroups = groups.filter((g) => g.primary);
+  const moreGroups = groups.filter((g) => !g.primary);
 
-  // ── Confirm brand kind (from picker or from Day 1) ──
-  function confirmBrandKind(k: BrandKind) {
-    if (isLocked) return;
-    const isFirst = brandKind === null && pages.length === 0;
-    setBrandKind(k);
-    setShowKindPicker(false);
-    if (isFirst) setPages(starterPages(k));
-  }
-
-  // ── Stitch prompt (live) ──
-  const stitchPrompt = useMemo(
-    () => buildStitchPrompt(ctx, { brandKind, pages }),
-    [ctx, brandKind, pages]
+  const lovablePrompt = useMemo(
+    () => buildLovablePrompt(ctx, { pages }, { brandName, brandKind }),
+    [ctx, pages, brandName, brandKind]
   );
 
-  async function copyStitchAndOpen() {
+  // ── Plan editing ──
+  function addPage(type: string) {
+    if (isLocked) return;
+    setError(null);
+    setPages((prev) =>
+      prev.length >= MAX_LOVABLE_PAGES ? prev : [...prev, makeLovablePage(type)]
+    );
+  }
+  function removePage(id: string) {
+    setPages((prev) => prev.filter((p) => p.id !== id));
+  }
+  function movePage(id: string, dir: -1 | 1) {
+    setPages((prev) => {
+      const i = prev.findIndex((p) => p.id === id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= prev.length) return prev;
+      const next = [...prev];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+  }
+  function editPage(id: string, patch: Partial<LovablePage>) {
+    setPages((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  }
+  function countOfType(type: string): number {
+    return pages.filter((p) => p.type === type).length;
+  }
+
+  // ── Email ──
+  function saveEmail() {
+    if (isLocked) return;
+    setError(null);
+    setEmailSaved(false);
+    startSaveEmail(async () => {
+      const result = await saveGmailAction({
+        email: emailLocal,
+        password,
+      });
+      if ("error" in result) { setError(result.error); return; }
+      const full = `${emailLocal.trim().toLowerCase()}@gmail.com`;
+      setSavedEmail(full);
+      if (password.trim()) setPwOnFile(true);
+      setPassword("");
+      setEmailSaved(true);
+      window.setTimeout(() => setEmailSaved(false), 3500);
+    });
+  }
+
+  // ── Prompt ──
+  async function copyPromptAndOpen() {
     setError(null);
     try {
-      await navigator.clipboard.writeText(stitchPrompt);
-      setStitchCopied(true);
-      window.setTimeout(() => setStitchCopied(false), 3500);
-    } catch { /* fallthrough */ }
-    window.open(STITCH_URL, "_blank", "noopener,noreferrer");
+      await navigator.clipboard.writeText(lovablePrompt);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 3500);
+    } catch {
+      setError("Couldn't copy automatically — select the text and copy it.");
+    }
+    window.open(LOVABLE_URL, "_blank", "noopener,noreferrer");
+  }
+
+  // ── Nav ──
+  function goNext() {
+    setError(null);
+    setStepIndex((s) => Math.min(steps.length - 1, s + 1));
+  }
+  function goBack() {
+    setError(null);
+    setStepIndex((s) => Math.max(0, s - 1));
   }
 
   function handleSubmit() {
     setError(null);
     startSubmit(async () => {
-      const result = await submitDay3Action(stitchCode);
+      const result = await submitDay4FoundationAction();
       if ("error" in result) { setError(result.error); return; }
       setShowCelebration(true);
     });
   }
-
-  function saveStitchCode() {
-    void saveStitchCodeAction(stitchCode);
-  }
-
   function handleEdit() {
     setError(null);
     startEdit(async () => {
-      const result = await editDay3Action();
+      const result = await editDay4FoundationAction();
       if ("error" in result) { setError(result.error); return; }
       router.refresh();
     });
   }
-
   function handleRedo() {
     const ok = window.confirm(
-      "Start Day 4 over? Your wireframe will be cleared. Your brand name and all earlier work stays."
+      "Start Day 4 over? Your pages will be cleared. Your Gmail and all earlier work stays."
     );
     if (!ok) return;
     setError(null);
     startRedo(async () => {
-      const result = await redoDay3Action();
+      const result = await redoDay4FoundationAction();
       if ("error" in result) { setError(result.error); return; }
+      setPages(starterLovablePlan(brandKind).pages);
       router.refresh();
     });
   }
 
-  const blockCount = totalBlocks(pages);
-  const submitReady =
-    Boolean(brandKind) && blockCount >= 3 && stitchCode.trim().length > 0;
-  const currentKindMeta = BRAND_KINDS.find((k) => k.value === brandKind);
-  const thirdTab = thirdPageName(brandKind);
-
-  // ── Step flow (a "next page" inside Day 4) ──
-  const [step, setStep] = useState<number>(isLocked ? 2 : 0);
-  const stepTitles = [
-    "Your site — 3 pages, one brand",
-    "Build your layout",
-    "Run it through Google Stitch",
-  ];
-  function goNext() {
-    setError(null);
-    if (step === 0) {
-      if (!brandKind) {
-        setShowKindPicker(true);
-        setError("Pick what kind of brand it is first.");
-        return;
-      }
-      setStep(1);
-    } else if (step === 1) {
-      setStep(2);
-    }
-  }
-  function goBack() {
-    setError(null);
-    setStep((s) => Math.max(0, s - 1));
-  }
+  const emailReady = !emailStepOn || Boolean(savedEmail);
+  const submitReady = pages.length > 0 && emailReady;
 
   return (
     <div className="d3-shell">
@@ -242,24 +271,26 @@ export function Day3View({
         )}
       </section>
 
-      {/* ── Step bar — Day 4 is a 3-step flow ── */}
+      {/* ── Step bar ── */}
       <div className="d3-steps">
         <div className="d3-steps-meta">
-          <p className="d3-steps-eyebrow">Step {step + 1} of 3</p>
+          <p className="d3-steps-eyebrow">
+            Step {stepIndex + 1} of {steps.length}
+          </p>
           <p className="d3-steps-title">{stepTitles[step]}</p>
         </div>
         <div className="d3-steps-nav">
           <span className="d3-steps-dots" aria-hidden>
-            {[0, 1, 2].map((i) => (
-              <span key={i} className={`d3-dot${i <= step ? " is-on" : ""}`} />
+            {steps.map((s, i) => (
+              <span key={s} className={`d3-dot${i <= stepIndex ? " is-on" : ""}`} />
             ))}
           </span>
-          {step > 0 && (
+          {stepIndex > 0 && (
             <button type="button" className="v3-soft-btn" onClick={goBack}>
               ← Back
             </button>
           )}
-          {step < 2 && (
+          {stepIndex < steps.length - 1 && (
             <button type="button" className="v3-glossy" onClick={goNext}>
               Next →
             </button>
@@ -267,193 +298,348 @@ export function Day3View({
         </div>
       </div>
 
-      {/* ── STEP 1 — pages + brand kind ── */}
-      {step === 0 && (
-      <>
-      <section className="d3-block">
-        <header className="d3-block-head">
-          <span className="d3-block-n">1</span>
-          <h2 className="d3-block-title">Your site — 3 pages, one brand</h2>
-        </header>
-        <div className="d3-block-body">
-          <p className="d3-helper">
-            Every brand needs a home on the internet. Yours will be a{" "}
-            <strong>landing page</strong> — think of it as your campaign page.
-            It introduces your vision and mission to the world.
-            <br /><br />
-            Your site has <strong>three pages</strong>:
-          </p>
-          <div className="d3-pages-preview">
-            {FIXED_PAGES.map((page, i) => {
-              const isThird = page.id === "thirdPage";
-              const name = isThird ? (thirdTab || "Your Offers") : page.name;
-              const description = isThird
-                ? (currentKindMeta?.thirdPageHelper ?? "Your offers — products, services, app, or events.")
-                : page.description;
-              return (
-                <div key={page.id} className="d3-page-card">
-                  <span className="d3-page-n">{i + 1}</span>
-                  <span className="d3-page-emoji" aria-hidden>{page.emoji}</span>
-                  <div>
-                    <p className="d3-page-name">{name}</p>
-                    <p className="d3-page-desc">{description}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {brandKind && (
-            <p className="d3-kind-confirmed">
-              <span className="d3-kind-chip">
-                {currentKindMeta?.emoji} {currentKindMeta?.label} brand
-              </span>
-              {" "}— from Day 1 · your third page is called{" "}
-              <strong>&ldquo;{thirdTab}&rdquo;</strong>
-              {!isLocked && (
+      {/* ── STEP · Create your Gmail ── */}
+      {step === "email" && (
+        <section className="d3-block">
+          <header className="d3-block-head">
+            <span className="d3-block-n">1</span>
+            <h2 className="d3-block-title">Create your Gmail</h2>
+          </header>
+          <div className="d3-block-body">
+            <p className="d3-helper">
+              To build on Lovable you need an email. Let&apos;s make a fresh one
+              named after your brand — you&apos;ll use it to sign in. First,
+              choose your email and a password here so we keep them safe for you.
+            </p>
+
+            {!secretsReady && (
+              <p className="d3-soft-note">
+                Saving isn&apos;t fully set up yet — ask your camp lead. You can
+                still see the steps below.
+              </p>
+            )}
+
+            {/* Email address */}
+            <div className="d3-email-field">
+              <label className="d3-field-label" htmlFor="d3-email">
+                Your brand email
+              </label>
+              <div className="d3-email-wrap">
+                <input
+                  id="d3-email"
+                  className="d3-input d3-input-local"
+                  value={emailLocal}
+                  onChange={(e) => setEmailLocal(e.target.value.replace(/\s/g, ""))}
+                  placeholder="mybrand"
+                  spellCheck={false}
+                  autoComplete="off"
+                  disabled={isLocked}
+                />
+                <span className="d3-email-suffix">@gmail.com</span>
+              </div>
+            </div>
+
+            {/* Password */}
+            <div className="d3-email-field">
+              <label className="d3-field-label" htmlFor="d3-pw">
+                A password you&apos;ll remember
+              </label>
+              <div className="d3-pw-wrap">
+                <input
+                  id="d3-pw"
+                  className="d3-input"
+                  type={showPw ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={pwOnFile ? "•••••••• (saved — type to change)" : "at least 8 characters"}
+                  autoComplete="new-password"
+                  disabled={isLocked}
+                />
                 <button
                   type="button"
-                  className="d3-kind-change-btn"
-                  onClick={() => setShowKindPicker(true)}
+                  className="d3-pw-eye"
+                  onClick={() => setShowPw((v) => !v)}
+                  aria-label={showPw ? "Hide password" : "Show password"}
                 >
-                  Change
+                  {showPw ? "🙈" : "👁️"}
                 </button>
-              )}
-            </p>
-          )}
-        </div>
-      </section>
-
-      {/* ── Brand kind picker — only shown if Day 1 left it blank or Change clicked ── */}
-      {(showKindPicker || !brandKind) && !isLocked && (
-        <section className="d3-block">
-          <header className="d3-block-head">
-            <span className="d3-block-n">1b</span>
-            <h2 className="d3-block-title">What kind of brand is it?</h2>
-          </header>
-          <div className="d3-block-body">
-            <p className="d3-helper">
-              {brandKindFromDay1
-                ? "Day 1 had this — confirm or change it."
-                : "You didn't pick this in Day 1 yet. Pick the closest one — it sets your third page."}
-            </p>
-            <div className="d3-card-grid">
-              {BRAND_KINDS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`d3-card${brandKind === opt.value ? " is-picked" : ""}`}
-                  onClick={() => confirmBrandKind(opt.value)}
-                >
-                  <span className="d3-card-emoji" aria-hidden>{opt.emoji}</span>
-                  <span className="d3-card-label">{opt.label}</span>
-                  <span className="d3-card-helper">{opt.helper}</span>
-                  <span className="d3-card-third">→ &ldquo;{opt.thirdPageName}&rdquo; tab</span>
-                </button>
-              ))}
+              </div>
+              <p className="d3-code-meta">
+                Your camp lead keeps this safe. You&apos;ll see it as dots — nobody
+                else sees it on your screen.
+              </p>
             </div>
-          </div>
-        </section>
-      )}
-      </>
-      )}
 
-      {/* ── STEP 2 — builder ── */}
-      {step === 1 && brandKind && (
-        <section className="d3-block">
-          <header className="d3-block-head">
-            <span className="d3-block-n">2</span>
-            <h2 className="d3-block-title">Build your layout</h2>
-          </header>
-          <div className="d3-block-body">
-            <p className="d3-helper">
-              Each tab up top is a <strong>page</strong> — switch between them,
-              rename, reorder, or hit <strong>+ New page</strong> to add one (like
-              Figma). Drag pieces from the palette onto the open page —{" "}
-              <strong>full</strong> sections stack, <strong>small</strong> pieces
-              take only their space and sit left / center / right. Drag the handle
-              to reorder, ✕ to remove.
-            </p>
-            <WireframeBuilder
-              pages={pages}
-              brandKind={brandKind}
-              brandColor={colors.main}
-              disabled={isLocked}
-              onChange={setPages}
-            />
-            <p className="d3-block-meta">
-              {pages.length} page{pages.length === 1 ? "" : "s"} ·{" "}
-              {blockCount} section{blockCount === 1 ? "" : "s"} placed
-              {savingStructure && " · Saving…"}
-              {blockCount < 3 && !isLocked && (
-                <span className="d3-blocks-needed">
-                  {" "}· need {3 - blockCount} more to submit
-                </span>
-              )}
-            </p>
-          </div>
-        </section>
-      )}
-
-      {/* ── STEP 3 — Stitch prompt ── */}
-      {step === 2 && brandKind && (
-        <section className="d3-block">
-          <header className="d3-block-head">
-            <span className="d3-block-n">3</span>
-            <h2 className="d3-block-title">Run it through Google Stitch</h2>
-          </header>
-          <div className="d3-block-body">
-            <p className="d3-helper">
-              This prompt tells Google Stitch exactly what to build — your
-              brand, your 3 pages, your color palette. Copy it and paste it
-              in Stitch. You&apos;ll get a first-pass design you can iterate on.
-            </p>
-            <div className="d3-preview">
-              <p className="d3-preview-eyebrow">Stitch prompt · live</p>
-              <pre className="d3-preview-body">{stitchPrompt}</pre>
-            </div>
             <div className="d3-actions">
               <button
                 type="button"
                 className="v3-glossy"
-                onClick={copyStitchAndOpen}
-                disabled={isLocked}
+                onClick={saveEmail}
+                disabled={isLocked || savingEmail || !emailLocal.trim()}
               >
-                Copy prompt &amp; open Stitch →
+                {savingEmail ? "Saving…" : savedEmail ? "Update email" : "Save email"}
               </button>
-              {stitchCopied && (
-                <span className="d3-copied">✓ Copied. Paste it in Stitch.</span>
+              {emailSaved && <span className="d3-copied">✓ Saved.</span>}
+              {savedEmail && !emailSaved && (
+                <span className="d3-saved-chip">
+                  ✓ {savedEmail}
+                  {pwOnFile ? " · password saved" : ""}
+                </span>
               )}
             </div>
 
-            {/* Bring the exported code back to submit Day 4 */}
-            <div className="d3-stitch-back">
-              <p className="d3-substep-title">Then bring your code back ↓</p>
+            {/* Guided Google account creation */}
+            <div className="d3-guide">
+              <p className="d3-substep-title">Now make it real ↓</p>
               <p className="d3-helper">
-                Once your design looks good, in Stitch tap{" "}
-                <strong>Export → Select all → Code to clipboard</strong>. Then
-                paste it here — tomorrow we put it live on Replit.
+                Open Google&apos;s sign-up and follow along using the email and
+                password you just picked. Do this with your camp lead.
               </p>
-              <textarea
-                className="d3-code-input"
-                value={stitchCode}
-                onChange={(e) => setStitchCode(e.target.value)}
-                onBlur={saveStitchCode}
-                placeholder="Paste your Google Stitch code here…"
-                spellCheck={false}
-                disabled={isLocked}
-              />
-              <p className="d3-code-meta">
-                {stitchCode.trim()
-                  ? `✓ ${stitchCode.trim().length.toLocaleString()} characters ready`
-                  : "Paste your exported code to finish Day 4."}
+              <ol className="d3-numlist">
+                <li>
+                  Tap <strong>Open Google sign-up</strong> below.
+                </li>
+                <li>
+                  For first name, use your <strong>brand name</strong>. (A last
+                  name isn&apos;t important — ask your lead.)
+                </li>
+                <li>
+                  When it asks for a username, type{" "}
+                  <strong>{savedEmail ? savedEmail.replace(/@gmail\.com$/i, "") : "your email"}</strong>{" "}
+                  — the part before <em>@gmail.com</em>.
+                </li>
+                <li>
+                  Set the <strong>same password</strong> you saved here.
+                </li>
+                <li>
+                  Finish the steps with your camp lead (they&apos;ll help with any
+                  phone or birthday questions).
+                </li>
+              </ol>
+              <div className="d3-actions">
+                <a
+                  className="v3-glossy d3-linkbtn"
+                  href={GOOGLE_SIGNUP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open Google sign-up →
+                </a>
+              </div>
+              <p className="d3-fineprint">
+                Done? Next you&apos;ll use <strong>{savedEmail || "your new email"}</strong>{" "}
+                to sign into Lovable.
               </p>
             </div>
           </div>
         </section>
       )}
 
-      {/* ── Submit (step 3) ── */}
-      {step === 2 && !isLocked && (
+      {/* ── STEP · Plan your pages ── */}
+      {step === "pages" && (
+        <section className="d3-block">
+          <header className="d3-block-head">
+            <span className="d3-block-n">{emailStepOn ? 2 : 1}</span>
+            <h2 className="d3-block-title">Plan your pages</h2>
+          </header>
+          <div className="d3-block-body">
+            <p className="d3-helper">
+              How many pages does your site have, and what&apos;s on each one? Tap
+              a page type to add it — the ones for a{" "}
+              <strong>{brandKind ?? "brand"}</strong> are up top. Then rename it and
+              say what goes on it in your own words.
+            </p>
+
+            {/* Pills — primary groups (universal + her kind) always shown */}
+            <div className="d3-pill-groups">
+              {primaryGroups.map((g) => (
+                <div key={g.group} className="d3-pill-group">
+                  <p className="d3-pill-group-label">{g.label}</p>
+                  <div className="d3-pills">
+                    {g.items.map((it) => {
+                      const n = countOfType(it.value);
+                      return (
+                        <button
+                          key={it.value}
+                          type="button"
+                          className={`d3-pill${n > 0 ? " is-in" : ""}`}
+                          onClick={() => addPage(it.value)}
+                          disabled={isLocked || pages.length >= MAX_LOVABLE_PAGES}
+                          title={it.blurb}
+                        >
+                          <span aria-hidden>{it.emoji}</span> {it.label}
+                          {n > 0 && <span className="d3-pill-count">{n}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+
+              {/* Other brand kinds collapse under "More" */}
+              {moreGroups.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    className="d3-more-toggle"
+                    onClick={() => setShowMore((v) => !v)}
+                  >
+                    {showMore ? "Hide" : "More page types"} {showMore ? "▲" : "▾"}
+                  </button>
+                  {showMore &&
+                    moreGroups.map((g) => (
+                      <div key={g.group} className="d3-pill-group">
+                        <p className="d3-pill-group-label">{g.label}</p>
+                        <div className="d3-pills">
+                          {g.items.map((it) => {
+                            const n = countOfType(it.value);
+                            return (
+                              <button
+                                key={it.value}
+                                type="button"
+                                className={`d3-pill${n > 0 ? " is-in" : ""}`}
+                                onClick={() => addPage(it.value)}
+                                disabled={isLocked || pages.length >= MAX_LOVABLE_PAGES}
+                                title={it.blurb}
+                              >
+                                <span aria-hidden>{it.emoji}</span> {it.label}
+                                {n > 0 && <span className="d3-pill-count">{n}</span>}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                </>
+              )}
+            </div>
+
+            {/* The plan */}
+            <p className="d3-count">
+              Your site: <strong>{pages.length}</strong> page{pages.length === 1 ? "" : "s"}
+              {savingPlan && " · Saving…"}
+              {pages.length >= MAX_LOVABLE_PAGES && " · that's the max"}
+            </p>
+
+            <div className="d3-planlist">
+              {pages.map((p, i) => {
+                const def = pageTypeFor(p.type);
+                return (
+                  <div key={p.id} className="d3-planrow">
+                    <div className="d3-planrow-head">
+                      <span className="d3-page-n">{i + 1}</span>
+                      <span className="d3-page-emoji" aria-hidden>{def?.emoji ?? "📄"}</span>
+                      <input
+                        className="d3-planrow-name"
+                        value={p.name}
+                        maxLength={PAGE_NAME_MAX}
+                        onChange={(e) => editPage(p.id, { name: e.target.value })}
+                        placeholder={def?.defaultName ?? "Page name"}
+                        disabled={isLocked}
+                      />
+                      <div className="d3-planrow-move">
+                        <button
+                          type="button"
+                          onClick={() => movePage(p.id, -1)}
+                          disabled={isLocked || i === 0}
+                          aria-label="Move up"
+                        >↑</button>
+                        <button
+                          type="button"
+                          onClick={() => movePage(p.id, 1)}
+                          disabled={isLocked || i === pages.length - 1}
+                          aria-label="Move down"
+                        >↓</button>
+                        <button
+                          type="button"
+                          className="d3-planrow-remove"
+                          onClick={() => removePage(p.id)}
+                          disabled={isLocked}
+                          aria-label="Remove page"
+                        >✕</button>
+                      </div>
+                    </div>
+                    <textarea
+                      className="d3-planrow-desc"
+                      value={p.description}
+                      maxLength={PAGE_DESC_MAX}
+                      onChange={(e) => editPage(p.id, { description: e.target.value })}
+                      placeholder={def?.blurb ?? "What goes on this page?"}
+                      disabled={isLocked}
+                      rows={2}
+                    />
+                  </div>
+                );
+              })}
+              {pages.length === 0 && (
+                <p className="d3-soft-note">
+                  No pages yet — tap a page type above to start.
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── STEP · Build it on Lovable ── */}
+      {step === "prompt" && (
+        <section className="d3-block">
+          <header className="d3-block-head">
+            <span className="d3-block-n">{emailStepOn ? 3 : 2}</span>
+            <h2 className="d3-block-title">Build it on Lovable</h2>
+          </header>
+          <div className="d3-block-body">
+            <p className="d3-helper">
+              Here&apos;s your whole site described in one prompt — your brand,
+              your colors, your {pages.length} page{pages.length === 1 ? "" : "s"}.
+              Copy it, open Lovable{savedEmail ? ` (sign in with ${savedEmail})` : ""},
+              and paste it into the chat. Lovable builds the site for you.
+            </p>
+
+            <div className="d3-preview">
+              <p className="d3-preview-eyebrow">Your Lovable prompt · live</p>
+              <pre className="d3-preview-body">{lovablePrompt}</pre>
+            </div>
+
+            <div className="d3-actions">
+              <button
+                type="button"
+                className="v3-glossy"
+                onClick={copyPromptAndOpen}
+                disabled={isLocked || pages.length === 0}
+              >
+                Copy prompt &amp; open Lovable →
+              </button>
+              {copied && <span className="d3-copied">✓ Copied. Paste it into Lovable.</span>}
+            </div>
+
+            {/* Credits explainer — the heart of the Days 4–6 rhythm */}
+            <div className="d3-credits">
+              <p className="d3-credits-title">
+                <span aria-hidden>⚡</span> You get {LOVABLE_DAILY_CREDITS} free
+                credits every day
+              </p>
+              <p className="d3-helper">
+                Each message you send Lovable uses one credit. When they run out,
+                they come back <strong>tomorrow</strong> — that&apos;s why we build
+                across three days:
+              </p>
+              <ul className="d3-credits-list">
+                <li><strong>Today (Day 4):</strong> paste your prompt — Lovable makes your first site.</li>
+                <li><strong>Day 5:</strong> fresh credits — fix the words, colors, and add pages.</li>
+                <li><strong>Day 6:</strong> fresh credits — final polish, then publish your live link.</li>
+              </ul>
+              <p className="d3-fineprint">
+                Tip: look at what you got before spending the next credit. Ask for
+                one clear change at a time.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── Submit (last step) ── */}
+      {stepIndex === steps.length - 1 && !isLocked && (
         <div className="d3-continue">
           <button
             type="button"
@@ -465,11 +651,9 @@ export function Day3View({
           </button>
           {!submitReady && (
             <p className="d3-continue-hint">
-              {!brandKind
-                ? "Confirm your brand kind first."
-                : blockCount < 3
-                ? `Place at least ${3 - blockCount} more piece${3 - blockCount === 1 ? "" : "s"}.`
-                : "Paste your Stitch code above to finish."}
+              {pages.length === 0
+                ? "Add at least one page first."
+                : "Create your Gmail first — that's your Lovable login."}
             </p>
           )}
         </div>
@@ -479,7 +663,8 @@ export function Day3View({
       {isLocked && (
         <div className="pb-locked-banner" style={{ position: "relative", zIndex: 5 }}>
           <span>
-            Day 4. Done. The foundation is locked. Tomorrow you push it live.
+            Day 4. Done. Your site is building on Lovable. Tomorrow you get 5 fresh
+            credits to make it better.
           </span>
           <div className="pb-locked-actions">
             <button
@@ -509,7 +694,7 @@ export function Day3View({
       {showCelebration && (
         <Celebration
           title="Day 4 done!"
-          message="The foundation is locked. Tomorrow you push it live on Replit."
+          message="Your site is building on Lovable. Tomorrow you get 5 fresh credits to make it even better."
           ctaLabel="See your journey"
           ctaHref="/journey"
           onClose={() => {

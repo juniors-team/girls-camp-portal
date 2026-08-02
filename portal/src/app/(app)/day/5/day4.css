@@ -401,3 +401,39 @@
   position: relative;
   z-index: 5;
 }
+
+/* ── Day 5 · Lovable refinement cards ── */
+.d5-ref-list { display: flex; flex-direction: column; gap: 10px; }
+.d5-ref-card {
+  padding: 12px 14px;
+  background: var(--cream, #fffaf3);
+  border: 1.5px solid rgba(229, 74, 98, 0.15);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.d5-ref-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.d5-ref-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--charcoal);
+}
+.d5-ref-prompt {
+  margin: 0;
+  padding: 8px 10px;
+  background: white;
+  border-radius: 10px;
+  border: 1.5px solid rgba(229, 74, 98, 0.1);
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--charcoal);
+  line-height: 1.45;
+}

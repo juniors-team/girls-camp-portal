@@ -4,87 +4,191 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/session";
 import { z } from "zod";
-import { normalizeSiteStructure, totalBlocks, type SiteStructure } from "@/lib/day-3-types";
+import { encryptSecret, secretsEnabled } from "@/lib/secrets";
+import {
+  normalizeLovablePlan,
+  MAX_LOVABLE_PAGES,
+  PAGE_NAME_MAX,
+  PAGE_DESC_MAX,
+  type LovablePlan,
+} from "@/lib/lovable";
 
 type Result = { error: string } | { ok: true };
 
-// All girls build a landing page — format is fixed, not chosen.
-// Brand kind aligns with Day 1's worldDump.brandKind.
-const brandKindSchema = z.enum([
-  "product",
-  "service",
-  "app",
-  "community",
-]);
+// ── Lovable page plan ──
 
-const wireframeBlockSchema = z.object({
+const lovablePageSchema = z.object({
   id: z.string().min(1).max(40),
   type: z.string().min(1).max(40),
-  props: z
-    .object({
-      title: z.string().trim().max(60).optional(),
-    })
-    .default({}),
-  align: z.enum(["left", "center", "right"]).optional(),
+  name: z.string().trim().max(PAGE_NAME_MAX).default(""),
+  description: z.string().trim().max(PAGE_DESC_MAX).default(""),
 });
 
-const wireframePageSchema = z.object({
-  id: z.string().min(1).max(40),
-  name: z.string().trim().max(24).default(""),
-  blocks: z.array(wireframeBlockSchema).max(40),
-});
-
-const siteStructureSchema = z.object({
-  brandKind: brandKindSchema.nullable(),
-  pages: z.array(wireframePageSchema).max(8),
+const lovablePlanSchema = z.object({
+  pages: z.array(lovablePageSchema).max(MAX_LOVABLE_PAGES),
 });
 
 /**
- * Save the wireframe structure: brandKind + ordered list of blocks.
- * This is the centerpiece of Day 4 — saved on every change (debounced
- * client-side).
+ * Save her Lovable page plan (Brand.lovablePlan). Debounced client-side, so
+ * fired on every change. Marks Day 4 in progress the moment she starts.
  */
-export async function saveSiteStructureAction(
-  payload: unknown
-): Promise<Result> {
+export async function saveLovablePlanAction(payload: unknown): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
   }
-  const parsed = siteStructureSchema.safeParse(payload);
+  const parsed = lovablePlanSchema.safeParse(payload);
   if (!parsed.success) {
-    return { error: "Couldn't save your wireframe." };
+    return { error: "Couldn't save your pages." };
   }
-  const structure: SiteStructure = {
-    brandKind: parsed.data.brandKind,
-    pages: parsed.data.pages.map((p) => ({
-      id: p.id,
-      name: p.name ?? "",
-      blocks: p.blocks.map((b) => ({
-        id: b.id,
-        type: b.type,
-        props: { title: b.props?.title ?? "" },
-        ...(b.align ? { align: b.align } : {}),
-      })),
-    })),
-  };
-  const json = structure as unknown as Prisma.InputJsonValue;
+  const plan: LovablePlan = normalizeLovablePlan(parsed.data);
+  const json = plan as unknown as Prisma.InputJsonValue;
   await prisma.brand.upsert({
     where: { girlId: session.userId },
-    update: { siteStructure: json },
+    update: { lovablePlan: json },
+    create: { girlId: session.userId, lovablePlan: json },
+  });
+  await prisma.dayProgress.upsert({
+    where: { girlId_day: { girlId: session.userId, day: 4 } },
+    update: { status: "IN_PROGRESS" },
+    create: { girlId: session.userId, day: 4, status: "IN_PROGRESS" },
+  });
+  return { ok: true };
+}
+
+// ── Gmail creation (only when her squad's createsEmail is on) ──
+
+// She types a local part; the UI appends @gmail.com. Accept either, then
+// normalize to a lowercase gmail.com address.
+const gmailSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Type the email address.")
+    .max(120),
+  // Empty password = "leave what's saved" (she may set email first).
+  password: z.string().max(200).default(""),
+});
+
+function normalizeGmail(input: string): string | null {
+  const raw = input.trim().toLowerCase();
+  const local = raw.includes("@") ? raw.split("@")[0] : raw;
+  // Gmail local-part rules (loose): letters, numbers, dots; 3+ chars.
+  if (!/^[a-z0-9](\.?[a-z0-9]){2,}$/.test(local)) return null;
+  return `${local}@gmail.com`;
+}
+
+/**
+ * Save the girl's self-created Gmail address + password. The password is
+ * ENCRYPTED at rest so an admin can recover it; it is never returned to the
+ * girl (she only ever sees it masked). Guarded: her squad must have
+ * createsEmail on, and a valid encryption key must be configured.
+ */
+export async function saveGmailAction(payload: unknown): Promise<Result> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+
+  const girl = await prisma.girl.findUnique({
+    where: { id: session.userId },
+    include: { slot: true },
+  });
+  if (!girl) return { error: "We couldn't find your account." };
+
+  const periodSquad = await prisma.periodSquad.findUnique({
+    where: {
+      periodId_squadId: { periodId: girl.periodId, squadId: girl.slot.squadId },
+    },
+  });
+  if (!periodSquad?.createsEmail) {
+    return { error: "The email step isn't turned on for your squad." };
+  }
+  if (!secretsEnabled()) {
+    return {
+      error:
+        "Saving passwords isn't set up yet — ask your camp lead to finish setup.",
+    };
+  }
+
+  const parsed = gmailSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Check the details." };
+  }
+  const email = normalizeGmail(parsed.data.email);
+  if (!email) {
+    return {
+      error:
+        "That email doesn't look right — use letters, numbers and dots (like mybrand.co).",
+    };
+  }
+
+  const data: { lovableEmail: string; lovablePasswordEnc?: string } = {
+    lovableEmail: email,
+  };
+  const pw = parsed.data.password;
+  if (pw.trim()) {
+    if (pw.length < 8) {
+      return { error: "Make your password at least 8 characters." };
+    }
+    try {
+      data.lovablePasswordEnc = encryptSecret(pw);
+    } catch {
+      return { error: "Couldn't save your password securely. Try again." };
+    }
+  }
+
+  await prisma.girl.update({ where: { id: girl.id }, data });
+  return { ok: true };
+}
+
+// ── Submit / edit / redo ──
+
+/**
+ * Finish Day 4. Requires a page plan; if her squad creates emails, requires a
+ * saved Gmail too. Flips DayProgress(day=4) to COMPLETED, unlocking Day 5.
+ */
+export async function submitDay4FoundationAction(): Promise<Result> {
+  const session = await getSession();
+  if (!session || session.userType !== "girl") {
+    return { error: "Not signed in." };
+  }
+  const girl = await prisma.girl.findUnique({
+    where: { id: session.userId },
+    include: { brand: true, slot: true },
+  });
+  if (!girl) return { error: "We couldn't find your account." };
+
+  const plan = normalizeLovablePlan(girl.brand?.lovablePlan);
+  if (plan.pages.length === 0) {
+    return { error: "Pick at least one page for your site first." };
+  }
+
+  const periodSquad = await prisma.periodSquad.findUnique({
+    where: {
+      periodId_squadId: { periodId: girl.periodId, squadId: girl.slot.squadId },
+    },
+  });
+  if (periodSquad?.createsEmail && !girl.lovableEmail) {
+    return { error: "Create your Gmail first — that's your Lovable login." };
+  }
+
+  const now = new Date();
+  await prisma.dayProgress.upsert({
+    where: { girlId_day: { girlId: session.userId, day: 4 } },
+    update: { status: "COMPLETED", completedAt: now },
     create: {
       girlId: session.userId,
-      siteStructure: json,
+      day: 4,
+      status: "COMPLETED",
+      completedAt: now,
     },
   });
   return { ok: true };
 }
 
-/**
- * Edit Day 4 — reopens without clearing any data.
- * Flips DayProgress back to IN_PROGRESS so the wireframe builder is editable.
- */
-export async function editDay3Action(): Promise<Result> {
+/** Reopen Day 4 without clearing anything. */
+export async function editDay4FoundationAction(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
@@ -97,10 +201,10 @@ export async function editDay3Action(): Promise<Result> {
 }
 
 /**
- * Start Day 4 over — clears the wireframe (siteStructure)
- * and reverts DayProgress to IN_PROGRESS. Brand name + all prior work kept.
+ * Start Day 4 over — clears the page plan only. Her Gmail + all earlier work
+ * stay (we never wipe an account she created).
  */
-export async function redoDay3Action(): Promise<Result> {
+export async function redoDay4FoundationAction(): Promise<Result> {
   const session = await getSession();
   if (!session || session.userType !== "girl") {
     return { error: "Not signed in." };
@@ -108,85 +212,12 @@ export async function redoDay3Action(): Promise<Result> {
   await prisma.$transaction(async (tx) => {
     await tx.brand.update({
       where: { girlId: session.userId },
-      data: {
-        siteStructure: undefined,
-      },
+      data: { lovablePlan: Prisma.DbNull },
     });
     await tx.dayProgress.update({
       where: { girlId_day: { girlId: session.userId, day: 4 } },
       data: { status: "IN_PROGRESS", completedAt: null },
     });
-  });
-  return { ok: true };
-}
-
-/**
- * Save the exported Google Stitch code she pasted back (Day 4 deliverable).
- * Called on blur so the paste isn't lost. Day 5 deploys this to Replit.
- */
-const stitchCodeSchema = z.string().max(600_000);
-export async function saveStitchCodeAction(code: unknown): Promise<Result> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  const parsed = stitchCodeSchema.safeParse(code);
-  if (!parsed.success) {
-    return { error: "That code is too long to save." };
-  }
-  await prisma.brand.upsert({
-    where: { girlId: session.userId },
-    update: { stitchCode: parsed.data },
-    create: { girlId: session.userId, stitchCode: parsed.data },
-  });
-  return { ok: true };
-}
-
-/** Final Day 4 submit — saves the Stitch code, flips DayProgress, unlocks Day 5. */
-export async function submitDay3Action(code: unknown): Promise<Result> {
-  const session = await getSession();
-  if (!session || session.userType !== "girl") {
-    return { error: "Not signed in." };
-  }
-  const parsedCode = stitchCodeSchema.safeParse(code);
-  if (!parsedCode.success) {
-    return { error: "That code is too long to save." };
-  }
-  const girl = await prisma.girl.findUnique({
-    where: { id: session.userId },
-    include: { brand: true },
-  });
-  if (!girl) return { error: "Girl not found." };
-
-  const structure = normalizeSiteStructure(girl.brand?.siteStructure);
-  if (!structure.brandKind) {
-    return { error: "Pick what kind of brand it is." };
-  }
-  const blockCount = totalBlocks(structure.pages);
-  if (blockCount < 3) {
-    return { error: "Place at least 3 blocks on your wireframe." };
-  }
-  if (!parsedCode.data.trim()) {
-    return { error: "Paste your code from Google Stitch first." };
-  }
-
-  // Persist the pasted Stitch code with the submission.
-  await prisma.brand.upsert({
-    where: { girlId: session.userId },
-    update: { stitchCode: parsedCode.data },
-    create: { girlId: session.userId, stitchCode: parsedCode.data },
-  });
-
-  const now = new Date();
-  await prisma.dayProgress.upsert({
-    where: { girlId_day: { girlId: session.userId, day: 4 } },
-    update: { status: "COMPLETED", completedAt: now },
-    create: {
-      girlId: session.userId,
-      day: 4,
-      status: "COMPLETED",
-      completedAt: now,
-    },
   });
   return { ok: true };
 }

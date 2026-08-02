@@ -33,12 +33,14 @@ const existingSquadSchema = z.object({
   squadId: z.string().min(1),
   squadName: z.string().min(1),
   leadName: z.string().trim().min(1).max(80).nullable(),
+  createsEmail: z.boolean().default(false),
   addRoster: z.array(rosterEntrySchema).max(50),
 });
 
 const newSquadSchema = z.object({
   name: z.string().trim().min(2).max(40),
   leadName: z.string().trim().min(1).max(80).nullable(),
+  createsEmail: z.boolean().default(false),
   addRoster: z.array(rosterEntrySchema).max(50),
 });
 
@@ -121,7 +123,7 @@ export async function updatePeriodAction(
     for (const sq of parsed.existingSquads) {
       await tx.periodSquad.update({
         where: { id: sq.periodSquadId },
-        data: { leadName: sq.leadName },
+        data: { leadName: sq.leadName, createsEmail: sq.createsEmail },
       });
 
       if (sq.addRoster.length === 0) continue;
@@ -185,6 +187,7 @@ export async function updatePeriodAction(
           periodId: parsed.periodId,
           squadId: squad.id,
           leadName: sq.leadName,
+          createsEmail: sq.createsEmail,
         },
       });
 

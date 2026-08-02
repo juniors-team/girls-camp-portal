@@ -14,9 +14,9 @@ import {
 import "./day5.css";
 import "@/components/prompt-builder/prompt-builder.css";
 
-// Tone A (Opener) — the brand is built + online; today is polish + lock.
+// Tone A (Opener) — last day of credits; today is final polish, publish + lock.
 const RAYDA_INTRO =
-  "Day 6. Your brand's built and online. Today we polish it and lock your official link — the one you'll share on Demo Day.";
+  "Day 6. Last set of credits. Today we do the final polish on Lovable, hit Publish, and lock your official link — the one you'll share on Demo Day.";
 
 type Props = {
   brandName: string;
@@ -234,15 +234,16 @@ export function Day5View({
         </header>
         <div className="d5-block-body">
           <p className="d5-helper">
-            Open your live site on your phone and run through this. Little fixes
-            now are what make it feel finished.
+            Use today&apos;s credits on Lovable for the last fixes, then run
+            through this. When it looks right, hit <strong>Publish</strong> in
+            Lovable to get your final shareable link.
           </p>
           <ul className="d5-checklist">
-            <li>Does your site actually load when you tap the link?</li>
             <li>Are your colors right — the ones you picked, not defaults?</li>
             <li>Is your logo there and clear?</li>
             <li>Read every line out loud — any typos or leftover placeholder text?</li>
             <li>Does it look good on a phone screen, not just a laptop?</li>
+            <li>Did you press <strong>Publish</strong> on Lovable to make it live?</li>
           </ul>
         </div>
       </section>
@@ -256,22 +257,22 @@ export function Day5View({
         <div className="d5-block-body">
           <p className="d5-helper">
             This is the official link you&apos;ll share on Demo Day. It&apos;s
-            filled in from the site you published on Day 5 — confirm it, or paste
-            a newer one if you re-published.
+            filled in from your Lovable link so far — confirm it, or paste the
+            fresh <strong>Publish</strong> link from Lovable.
           </p>
           <input
             className="d5-url-input"
             value={finalUrl}
             onChange={(e) => { setError(null); setFinalUrl(e.target.value); }}
-            placeholder="https://your-site.replit.app"
+            placeholder="https://your-project.lovable.app"
             inputMode="url"
             spellCheck={false}
             disabled={isLocked}
           />
           {!day4Done && (
             <p className="d5-soft-note">
-              You haven&apos;t finished Day 5 yet — that&apos;s where your site
-              goes live. Come back to lock your link once it&apos;s published.
+              You haven&apos;t finished Day 5 yet — keep building there first. Come
+              back to lock your link once you&apos;ve published on Lovable.
             </p>
           )}
         </div>

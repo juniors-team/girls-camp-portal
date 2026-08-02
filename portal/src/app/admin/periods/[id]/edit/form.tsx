@@ -68,6 +68,7 @@ export type ExistingSquadInitial = {
   squadName: string;
   leadName: string;
   leadPhotoUrl: string | null;
+  createsEmail: boolean;
   girls: GirlSnap[];
 };
 
@@ -108,6 +109,7 @@ export function EditPeriodForm({
   type ExistingEdit = {
     leadName: string;
     addRoster: string;
+    createsEmail: boolean;
   };
   const [existingEdits, setExistingEdits] = useState<
     Record<string, ExistingEdit>
@@ -115,7 +117,7 @@ export function EditPeriodForm({
     Object.fromEntries(
       existingSquads.map((s) => [
         s.periodSquadId,
-        { leadName: s.leadName, addRoster: "" },
+        { leadName: s.leadName, addRoster: "", createsEmail: s.createsEmail },
       ])
     )
   );
@@ -128,7 +130,13 @@ export function EditPeriodForm({
   }
 
   // New squads to add
-  type NewSquad = { id: number; name: string; leadName: string; roster: string };
+  type NewSquad = {
+    id: number;
+    name: string;
+    leadName: string;
+    roster: string;
+    createsEmail: boolean;
+  };
   const [newSquads, setNewSquads] = useState<NewSquad[]>([]);
   const [nextNewId, setNextNewId] = useState(1);
   // Custom squad name entry
@@ -144,7 +152,7 @@ export function EditPeriodForm({
     if (alreadyIn) return;
     setNewSquads((prev) => [
       ...prev,
-      { id: nextNewId, name, leadName: "", roster: "" },
+      { id: nextNewId, name, leadName: "", roster: "", createsEmail: false },
     ]);
     setNextNewId((n) => n + 1);
   }
@@ -200,12 +208,14 @@ export function EditPeriodForm({
           squadId: s.squadId,
           squadName: s.squadName,
           leadName: edit?.leadName.trim() || null,
+          createsEmail: Boolean(edit?.createsEmail),
           addRoster: roster,
         };
       }),
       newSquads: newSquads.map((s) => ({
         name: s.name,
         leadName: s.leadName.trim() || null,
+        createsEmail: s.createsEmail,
         addRoster: parseRosterText(s.roster).map((e) => ({
           firstName: e.firstName,
           lastName: e.lastName ?? null,
@@ -436,6 +446,31 @@ export function EditPeriodForm({
                     />
                   </div>
 
+                  <div className="pt-2 border-t border-stone-200">
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(edit?.createsEmail)}
+                        onChange={(e) =>
+                          updateExisting(s.periodSquadId, {
+                            createsEmail: e.target.checked,
+                          })
+                        }
+                        className="mt-0.5 size-4 accent-[var(--coral)]"
+                      />
+                      <span>
+                        <span className="block text-sm font-semibold text-[var(--charcoal)]">
+                          Girls create a Gmail in the portal
+                        </span>
+                        <span className="block text-xs text-[var(--brown)]">
+                          On Day 4, girls in {s.squadName} pick a brand email +
+                          password (saved for you) before building on Lovable. Off
+                          = skip straight to Lovable.
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+
                   {s.girls.length > 0 && (
                     <details className="text-sm">
                       <summary className="cursor-pointer text-[var(--brown)] font-semibold">
@@ -608,6 +643,20 @@ export function EditPeriodForm({
                       className="w-full border-2 border-[var(--charcoal)] rounded-lg px-3 py-2 text-sm bg-white font-mono"
                     />
                   </div>
+
+                  <label className="flex items-start gap-3 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={sq.createsEmail}
+                      onChange={(e) =>
+                        updateNewSquad(sq.id, { createsEmail: e.target.checked })
+                      }
+                      className="mt-0.5 size-4 accent-[var(--coral)]"
+                    />
+                    <span className="text-sm text-[var(--charcoal)]">
+                      Girls create a Gmail in the portal on Day 4
+                    </span>
+                  </label>
                 </div>
               );
             })}
