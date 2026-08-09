@@ -293,6 +293,12 @@
   outline: none;
   border-color: var(--pink-cherry);
 }
+.d6-frame-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
 
 /* ── Submit / status ── */
 .d6-continue {

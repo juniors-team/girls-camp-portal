@@ -21,10 +21,8 @@ import {
   buildAdPlanPrompt,
   parseAdPlan,
   makeEmptyStoryboard,
-  buildStoryboardImagePrompt,
   MAX_IMAGE_PROMPT_LEN,
 } from "@/lib/day-6-types";
-import { HIGGSFIELD_POPCORN_URL } from "@/lib/day-7-types";
 import {
   saveAdIdeaAction,
   saveAdPlanAction,
@@ -93,6 +91,7 @@ export function Day6View(props: Props) {
   const [pendingRedo, startRedo] = useTransition();
 
   const [helperCopied, setHelperCopied] = useState(false);
+  const [copiedFrame, setCopiedFrame] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
 
@@ -161,14 +160,13 @@ export function Day6View(props: Props) {
     else { setStoryboard(makeEmptyStoryboard(pictureCount)); setParseMissed(true); }
   }
 
-  // ── Frame pictures (whole storyboard → Popcorn → upload) ──
-  function copyStoryboardAndOpen() {
-    if (!storyboard) return;
+  // ── Frame pictures (one prompt per frame → ChatGPT → upload) ──
+  function copyFramePromptAndOpen(keyframeId: string, prompt: string) {
     setError(null);
-    void navigator.clipboard
-      .writeText(buildStoryboardImagePrompt(ctx, storyboard))
-      .catch(() => {});
-    window.open(HIGGSFIELD_POPCORN_URL, "_blank", "noopener,noreferrer");
+    void navigator.clipboard.writeText(prompt).catch(() => {});
+    setCopiedFrame(keyframeId);
+    window.setTimeout(() => setCopiedFrame((cur) => (cur === keyframeId ? null : cur)), 3500);
+    window.open(CHATGPT_URL, "_blank", "noopener,noreferrer");
   }
   function handleKeyframeUpload(keyframeId: string, order: number) {
     return async (dataUrl: string) => {
@@ -390,20 +388,11 @@ export function Day6View(props: Props) {
           {storyboard ? (
             <>
               <p className="d6-helper">
-                Copy your whole storyboard into <strong>Higgsfield Popcorn</strong> —
-                it makes all your frames in one go, matching the character and style
-                across every picture. Then upload each frame below. (Optional now —
-                you can also finish on Day 8.)
+                Make your frames one at a time. For each frame, tap the button to
+                copy its picture prompt and open <strong>ChatGPT</strong> — paste
+                it there to create the picture, then upload it below. (Optional now
+                — you can also finish on Day 8.)
               </p>
-              <div className="d6-actions">
-                <button
-                  type="button"
-                  className="v3-soft-btn"
-                  onClick={copyStoryboardAndOpen}
-                >
-                  Copy full storyboard &amp; open Popcorn →
-                </button>
-              </div>
               <div className="d6-frames">
                 {storyboard.keyframes.map((kf, i) => (
                   <div key={kf.id} className="d6-frame">
@@ -423,6 +412,19 @@ export function Day6View(props: Props) {
                       rows={3}
                       maxLength={MAX_IMAGE_PROMPT_LEN}
                     />
+                    <div className="d6-frame-actions">
+                      <button
+                        type="button"
+                        className="v3-soft-btn"
+                        onClick={() => copyFramePromptAndOpen(kf.id, kf.imagePrompt)}
+                        disabled={!kf.imagePrompt.trim()}
+                      >
+                        Copy this frame &amp; open ChatGPT →
+                      </button>
+                      {copiedFrame === kf.id && (
+                        <span className="d6-copied">✓ Copied. Paste it into ChatGPT.</span>
+                      )}
+                    </div>
                     <KeyframeUploader
                       label={`Upload Frame ${i + 1}`}
                       current={thumbs[kf.id] ?? null}

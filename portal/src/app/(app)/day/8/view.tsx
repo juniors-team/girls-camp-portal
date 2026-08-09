@@ -12,14 +12,12 @@ import type { PromptContext } from "@/lib/prompt-builder/types";
 import {
   type AdIdea,
   type AdStoryboard,
-  buildStoryboardImagePrompt,
 } from "@/lib/day-6-types";
 import {
   scenePairs,
   allKeyframesUploaded,
   buildMagnificMotionPrompt,
   buildCapcutShotList,
-  HIGGSFIELD_POPCORN_URL,
   MAGNIFIC_URL,
   CAPCUT_URL,
   CAPCUT_LOGIN_URL,
@@ -38,6 +36,8 @@ import "@/components/prompt-builder/prompt-builder.css";
 
 const RAYDA_INTRO =
   "Day 8. Stage 4 closes today. Make the pictures, make them move, join them. Fifteen seconds that make someone stop scrolling.";
+
+const CHATGPT_URL = "https://chat.openai.com/";
 
 type Props = {
   brandName: string;
@@ -200,51 +200,48 @@ export function Day7View({
         </header>
         <div className="d7-block-body">
           <p className="d7-helper">
-            Copy your whole storyboard into <strong>Higgsfield Popcorn</strong> — it
-            makes all your frames in one go, matching the character and style across
-            every picture. Then upload each frame into its slot below.
+            Make your pictures one at a time. For each one, tap the button to copy
+            its picture prompt and open <strong>ChatGPT</strong> — paste it there to
+            create the picture, then upload it into its slot below.
           </p>
-          {!isLocked && (
-            <>
-              <div className="d7-preview">
-                <pre className="d7-preview-body">
-                  {buildStoryboardImagePrompt(ctx, storyboard)}
-                </pre>
-              </div>
-              <div className="d7-actions">
-                <button
-                  type="button"
-                  className="v3-soft-btn"
-                  onClick={() =>
-                    copyAndOpen(
-                      "storyboard",
-                      buildStoryboardImagePrompt(ctx, storyboard),
-                      HIGGSFIELD_POPCORN_URL
-                    )
-                  }
-                >
-                  Copy full storyboard &amp; open Popcorn →
-                </button>
-                {copiedKey === "storyboard" && (
-                  <span className="d7-copied">✓ Copied</span>
+          {storyboard.keyframes.map((kf, i) => {
+            const key = `kf-${kf.id}`;
+            return (
+              <div key={kf.id} className="d7-kf">
+                <div className="d7-kf-head">
+                  <span className="d7-kf-n">Picture {i + 1}</span>
+                  <span className="d7-kf-title">{kf.title}</span>
+                </div>
+                {kf.imagePrompt.trim() && (
+                  <>
+                    <div className="d7-preview">
+                      <pre className="d7-preview-body">{kf.imagePrompt}</pre>
+                    </div>
+                    {!isLocked && (
+                      <div className="d7-actions">
+                        <button
+                          type="button"
+                          className="v3-soft-btn"
+                          onClick={() => copyAndOpen(key, kf.imagePrompt, CHATGPT_URL)}
+                        >
+                          Copy this picture &amp; open ChatGPT →
+                        </button>
+                        {copiedKey === key && (
+                          <span className="d7-copied">✓ Copied</span>
+                        )}
+                      </div>
+                    )}
+                  </>
                 )}
+                <KeyframeUploader
+                  label={`Upload Picture ${i + 1}`}
+                  current={thumbs[kf.id] ?? null}
+                  disabled={isLocked}
+                  onUpload={handleKeyframeUpload(kf.id, i)}
+                />
               </div>
-            </>
-          )}
-          {storyboard.keyframes.map((kf, i) => (
-            <div key={kf.id} className="d7-kf">
-              <div className="d7-kf-head">
-                <span className="d7-kf-n">Picture {i + 1}</span>
-                <span className="d7-kf-title">{kf.title}</span>
-              </div>
-              <KeyframeUploader
-                label={`Upload Picture ${i + 1}`}
-                current={thumbs[kf.id] ?? null}
-                disabled={isLocked}
-                onUpload={handleKeyframeUpload(kf.id, i)}
-              />
-            </div>
-          ))}
+            );
+          })}
           {!allUploaded && (
             <p className="d7-soft-note">
               Upload all {storyboard.keyframes.length} pictures to keep going.
