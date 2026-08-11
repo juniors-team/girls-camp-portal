@@ -23,7 +23,7 @@ const DAY_TITLES: Record<number, string> = {
   5: "Go Live",
   6: "The Polish",
   7: "The Story",
-  8: "The Ad",
+  8: "Girlstagram",
   9: "Launch Day",
 };
 

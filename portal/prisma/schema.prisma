@@ -148,6 +148,8 @@ model Brand {
   adIdea          Json?    // { audience, feeling, message, action, decidedAt } — Day 6 (the ad's marketing concepts)
   adPlan          String?  // Day 6 — raw ChatGPT plan paste (source of truth / parser fallback)
   adStoryboard    Json?    // { keyframes: [{id,title,imagePrompt}], scenes: [{id,caption,motion}] } — Day 6 keyframe chain
+  igUsername       String?  // Day 8 — Girlstagram username
+  igCaption        String?  // Day 8 — Girlstagram post caption
 
   updatedAt       DateTime @updatedAt
 }

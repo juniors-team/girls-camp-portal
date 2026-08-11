@@ -1,67 +1,88 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Celebration } from "@/components/celebration/Celebration";
 import { useRayda } from "@/components/rayda-context";
-import { StoryboardChain } from "@/components/storyboard-chain/StoryboardChain";
-import { KeyframeUploader } from "@/components/keyframe-uploader/KeyframeUploader";
-import { AdVideoUploader } from "@/components/ad-video-uploader/AdVideoUploader";
-import type { ColorPalette } from "@/lib/day-2-types";
-import type { PromptContext } from "@/lib/prompt-builder/types";
 import {
-  type AdIdea,
-  type AdStoryboard,
-} from "@/lib/day-6-types";
+  defaultUsername,
+  MAX_IG_USERNAME_LEN,
+  MAX_IG_CAPTION_LEN,
+  SUGGESTED_HASHTAGS,
+} from "@/lib/day-8-types";
 import {
-  scenePairs,
-  allKeyframesUploaded,
-  buildMagnificMotionPrompt,
-  buildCapcutShotList,
-  MAGNIFIC_URL,
-  CAPCUT_URL,
-  CAPCUT_LOGIN_URL,
-} from "@/lib/day-7-types";
-import {
-  saveKeyframeImageAction,
-  createAdVideoUploadUrlAction,
-  recordAdVideoAction,
-  uploadAdPosterAction,
-  submitDay7Action,
-  editDay7Action,
-  redoDay7Action,
+  saveIgProfileAction,
+  saveIgCaptionAction,
+  submitDay8Action,
+  editDay8Action,
+  redoDay8Action,
 } from "./actions";
-import "./day7.css";
+import "./girlstagram.css";
 import "@/components/prompt-builder/prompt-builder.css";
 
 const RAYDA_INTRO =
-  "Day 8. Stage 4 closes today. Make the pictures, make them move, join them. Fifteen seconds that make someone stop scrolling.";
-
-const CHATGPT_URL = "https://chat.openai.com/";
+  "Day 8. Every brand needs a social media moment. Today you’re creating your first Girlstagram post — carousel, caption, hashtags, the whole thing.";
 
 type Props = {
   brandName: string;
-  colors: ColorPalette;
   logo2DUrl: string | null;
-  storyboard: AdStoryboard;
-  idea: AdIdea;
-  keyframeThumbs: Record<string, string>;
-  videoUrl: string | null;
-  posterUrl: string | null;
-  ctx: PromptContext;
+  carouselImages: string[];
+  initialUsername: string | null;
+  initialCaption: string | null;
+  likeCount: number;
   isLocked: boolean;
 };
 
-export function Day7View({
+/* ── SVG icons (Instagram-style outlines) ── */
+
+function HeartIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+    </svg>
+  );
+}
+function CommentIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  );
+}
+function ShareIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="22" y1="2" x2="11" y2="13" />
+      <polygon points="22 2 15 22 11 13 2 9 22 2" />
+    </svg>
+  );
+}
+function BookmarkIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+    </svg>
+  );
+}
+
+function formatCaption(text: string) {
+  if (!text) return null;
+  return text.split(/(#\w+)/g).map((part, i) =>
+    part.startsWith("#") ? (
+      <span key={i} className="ig-hashtag-text">{part}</span>
+    ) : (
+      <span key={i}>{part}</span>
+    )
+  );
+}
+
+export function Day8View({
   brandName,
-  colors,
   logo2DUrl,
-  storyboard,
-  idea,
-  keyframeThumbs,
-  videoUrl,
-  posterUrl,
-  ctx,
+  carouselImages,
+  initialUsername,
+  initialCaption,
+  likeCount,
   isLocked,
 }: Props) {
   const router = useRouter();
@@ -72,68 +93,98 @@ export function Day7View({
     return () => setPageDefault(null);
   }, [setPageDefault]);
 
-  const [thumbs, setThumbs] = useState<Record<string, string>>(keyframeThumbs);
-  const [clipsReady, setClipsReady] = useState(false);
-  const [video, setVideo] = useState<string | null>(videoUrl);
-  const [poster, setPoster] = useState<string | null>(posterUrl);
+  const [username, setUsername] = useState(
+    initialUsername || defaultUsername(brandName)
+  );
+  const [caption, setCaption] = useState(initialCaption || "");
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [touchX, setTouchX] = useState<number | null>(null);
 
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
 
+  const [savingUsername, startSaveUsername] = useTransition();
+  const [savingCaption, startSaveCaption] = useTransition();
   const [submitting, startSubmit] = useTransition();
   const [pendingEdit, startEdit] = useTransition();
   const [pendingRedo, startRedo] = useTransition();
 
-  const uploadedSet = useMemo(() => new Set(Object.keys(thumbs)), [thumbs]);
-  const allUploaded = allKeyframesUploaded(storyboard, uploadedSet);
-  const pairs = useMemo(() => scenePairs(storyboard), [storyboard]);
-  const capcutList = useMemo(
-    () => buildCapcutShotList(storyboard, idea, ctx),
-    [storyboard, idea, ctx]
-  );
+  const usernameMounted = useRef(false);
+  const captionMounted = useRef(false);
 
-  function copyAndOpen(key: string, text: string, url: string) {
-    setError(null);
-    void navigator.clipboard
-      .writeText(text)
-      .then(() => {
-        setCopiedKey(key);
-        window.setTimeout(() => setCopiedKey((k) => (k === key ? null : k)), 3000);
-      })
-      .catch(() => {});
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
-
-  // ── Upload handlers ──
-  function handleKeyframeUpload(keyframeId: string, order: number) {
-    return async (dataUrl: string) => {
-      const r = await saveKeyframeImageAction({ keyframeId, order, dataUrl });
-      if ("url" in r) {
-        setThumbs((prev) => ({ ...prev, [keyframeId]: r.url }));
+  // ── Debounced auto-save ──
+  useEffect(() => {
+    if (!usernameMounted.current) {
+      usernameMounted.current = true;
+      // Derived default that isn't in the DB yet — save it now
+      if (!initialUsername && username) {
+        startSaveUsername(async () => {
+          const r = await saveIgProfileAction(username);
+          if ("error" in r) setError(r.error);
+        });
       }
-      return r;
-    };
+      return;
+    }
+    if (isLocked) return;
+    const t = window.setTimeout(() => {
+      startSaveUsername(async () => {
+        const r = await saveIgProfileAction(username);
+        if ("error" in r) setError(r.error);
+      });
+    }, 450);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [username]);
+
+  useEffect(() => {
+    if (!captionMounted.current) {
+      captionMounted.current = true;
+      return;
+    }
+    if (isLocked) return;
+    const t = window.setTimeout(() => {
+      startSaveCaption(async () => {
+        const r = await saveIgCaptionAction(caption);
+        if ("error" in r) setError(r.error);
+      });
+    }, 600);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caption]);
+
+  // ── Carousel touch ──
+  function handleTouchStart(e: React.TouchEvent) {
+    setTouchX(e.touches[0].clientX);
+  }
+  function handleTouchEnd(e: React.TouchEvent) {
+    if (touchX === null) return;
+    const diff = touchX - e.changedTouches[0].clientX;
+    if (diff > 50 && currentSlide < carouselImages.length - 1) {
+      setCurrentSlide((s) => s + 1);
+    } else if (diff < -50 && currentSlide > 0) {
+      setCurrentSlide((s) => s - 1);
+    }
+    setTouchX(null);
   }
 
-  async function handleRecordVideo(path: string, ext: string) {
-    const r = await recordAdVideoAction(path, ext);
-    if ("url" in r) setVideo(r.url);
-    return r;
-  }
-
-  async function handlePosterUpload(dataUrl: string) {
-    const r = await uploadAdPosterAction(dataUrl);
-    if ("url" in r) setPoster(r.url);
-    return r;
+  // ── Hashtag chip insertion ──
+  function insertHashtag(tag: string) {
+    if (caption.includes(tag)) return;
+    setCaption((prev) => {
+      const trimmed = prev.trimEnd();
+      return trimmed ? `${trimmed} ${tag}` : tag;
+    });
   }
 
   // ── Submit / edit / redo ──
   function handleSubmit() {
     setError(null);
     startSubmit(async () => {
-      const r = await submitDay7Action();
-      if ("error" in r) { setError(r.error); return; }
+      const r = await submitDay8Action();
+      if ("error" in r) {
+        setError(r.error);
+        return;
+      }
       setShowCelebration(true);
     });
   }
@@ -141,278 +192,290 @@ export function Day7View({
   function handleEdit() {
     setError(null);
     startEdit(async () => {
-      const r = await editDay7Action();
-      if ("error" in r) { setError(r.error); return; }
+      const r = await editDay8Action();
+      if ("error" in r) {
+        setError(r.error);
+        return;
+      }
       router.refresh();
     });
   }
 
   function handleRedo() {
-    const ok = window.confirm(
-      "Start the ad over? Your pictures, video, and poster will be cleared. Your idea and storyboard from Day 7 stay."
-    );
-    if (!ok) return;
+    if (
+      !window.confirm(
+        "Start your Girlstagram over? Your username and caption will be cleared. Your pictures from Day 7 stay."
+      )
+    )
+      return;
     setError(null);
     startRedo(async () => {
-      const r = await redoDay7Action();
-      if ("error" in r) { setError(r.error); return; }
+      const r = await redoDay8Action();
+      if ("error" in r) {
+        setError(r.error);
+        return;
+      }
       router.refresh();
     });
   }
 
-  const submitReady = Boolean(video || poster);
+  const submitReady =
+    username.trim().length >= 1 && caption.trim().length >= 1;
+  const saving = savingUsername || savingCaption;
+  const displayUser = username.trim() || "yourbrand";
+
+  const brandTag = `#${(brandName || "mybrand").replace(/[^a-zA-Z0-9]/g, "")}`;
+  const allTags = [brandTag, ...SUGGESTED_HASHTAGS];
 
   return (
-    <div className="d7-shell">
-      {/* ───────────── BLOCK 1 · Storyboard recap ───────────── */}
-      <section className="d7-block">
-        <header className="d7-block-head">
-          <span className="d7-block-n">1</span>
-          <h2 className="d7-block-title">Your storyboard</h2>
+    <div className="ig-shell">
+      {/* ───────────── BLOCK 1 · Profile setup ───────────── */}
+      <section className="ig-block">
+        <header className="ig-block-head">
+          <span className="ig-block-n">1</span>
+          <h2 className="ig-block-title">Set up your Girlstagram</h2>
         </header>
-        <div className="d7-block-body">
-          <div className="d7-reel-top">
-            {logo2DUrl && (
+        <div className="ig-block-body">
+          <p className="ig-helper">
+            Every brand needs a social media presence. Pick your username and see
+            your logo as your profile picture.
+          </p>
+          <div className="ig-profile-setup">
+            {logo2DUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logo2DUrl} alt="Your logo" className="d7-reel-logo" />
+              <img src={logo2DUrl} alt="Your logo" className="ig-setup-avatar" />
+            ) : (
+              <div className="ig-setup-avatar-placeholder">
+                {displayUser.charAt(0).toUpperCase()}
+              </div>
             )}
-            <div>
-              <p className="d7-reel-eyebrow">{brandName}</p>
-              <p className="d7-helper" style={{ margin: 0 }}>
-                The plan you made yesterday. Today you bring it to life.
-              </p>
-            </div>
-            <div className="d7-swatches">
-              <span style={{ background: colors.main }} />
-              <span style={{ background: colors.accent1 }} />
-              <span style={{ background: colors.accent2 }} />
+            <div className="ig-setup-fields">
+              <label className="ig-setup-label" htmlFor="ig-username">
+                Username
+              </label>
+              <div className="ig-username-wrap">
+                <span className="ig-at">@</span>
+                <input
+                  id="ig-username"
+                  type="text"
+                  className="ig-username-input"
+                  value={username}
+                  onChange={(e) =>
+                    setUsername(
+                      e.target.value
+                        .toLowerCase()
+                        .replace(/[^a-z0-9._]/g, "")
+                        .slice(0, MAX_IG_USERNAME_LEN)
+                    )
+                  }
+                  placeholder="yourbrand"
+                  disabled={isLocked}
+                  maxLength={MAX_IG_USERNAME_LEN}
+                />
+              </div>
             </div>
           </div>
-          <StoryboardChain storyboard={storyboard} disabled thumbs={thumbs} />
         </div>
       </section>
 
-      {/* ───────────── BLOCK 2 · Make your pictures (Popcorn) ───────────── */}
-      <section className="d7-block">
-        <header className="d7-block-head">
-          <span className="d7-block-n">2</span>
-          <h2 className="d7-block-title">Make your pictures</h2>
+      {/* ───────────── BLOCK 2 · Caption ───────────── */}
+      <section className="ig-block">
+        <header className="ig-block-head">
+          <span className="ig-block-n">2</span>
+          <h2 className="ig-block-title">Write your caption</h2>
         </header>
-        <div className="d7-block-body">
-          <p className="d7-helper">
-            Make your pictures one at a time. For each one, tap the button to copy
-            its picture prompt and open <strong>ChatGPT</strong> — paste it there to
-            create the picture, then upload it into its slot below.
+        <div className="ig-block-body">
+          <p className="ig-helper">
+            Write something that makes people want to follow your brand. Add
+            hashtags so more people discover you.
           </p>
-          {storyboard.keyframes.map((kf, i) => {
-            const key = `kf-${kf.id}`;
-            return (
-              <div key={kf.id} className="d7-kf">
-                <div className="d7-kf-head">
-                  <span className="d7-kf-n">Picture {i + 1}</span>
-                  <span className="d7-kf-title">{kf.title}</span>
-                </div>
-                {kf.imagePrompt.trim() && (
-                  <>
-                    <div className="d7-preview">
-                      <pre className="d7-preview-body">{kf.imagePrompt}</pre>
-                    </div>
-                    {!isLocked && (
-                      <div className="d7-actions">
-                        <button
-                          type="button"
-                          className="v3-soft-btn"
-                          onClick={() => copyAndOpen(key, kf.imagePrompt, CHATGPT_URL)}
-                        >
-                          Copy this picture &amp; open ChatGPT →
-                        </button>
-                        {copiedKey === key && (
-                          <span className="d7-copied">✓ Copied</span>
-                        )}
-                      </div>
-                    )}
-                  </>
-                )}
-                <KeyframeUploader
-                  label={`Upload Picture ${i + 1}`}
-                  current={thumbs[kf.id] ?? null}
-                  disabled={isLocked}
-                  onUpload={handleKeyframeUpload(kf.id, i)}
-                />
+          <textarea
+            className="ig-caption-input"
+            value={caption}
+            onChange={(e) =>
+              setCaption(e.target.value.slice(0, MAX_IG_CAPTION_LEN))
+            }
+            placeholder="Launch day is here! We made something special just for you..."
+            rows={4}
+            disabled={isLocked}
+            maxLength={MAX_IG_CAPTION_LEN}
+          />
+          {!isLocked && (
+            <div className="ig-hashtag-chips">
+              <p className="ig-chips-label">Tap to add:</p>
+              <div className="ig-chips-row">
+                {allTags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    className={`ig-chip${caption.includes(tag) ? " is-used" : ""}`}
+                    onClick={() => insertHashtag(tag)}
+                    disabled={caption.includes(tag)}
+                  >
+                    {tag}
+                  </button>
+                ))}
               </div>
-            );
-          })}
-          {!allUploaded && (
-            <p className="d7-soft-note">
-              Upload all {storyboard.keyframes.length} pictures to keep going.
-            </p>
+            </div>
           )}
         </div>
       </section>
 
-      {/* ───────────── BLOCK 3 · Make each scene move (Magnific) ───────────── */}
-      {allUploaded && (
-        <section className="d7-block">
-          <header className="d7-block-head">
-            <span className="d7-block-n">3</span>
-            <h2 className="d7-block-title">Make each scene move</h2>
-          </header>
-          <div className="d7-block-body">
-            <p className="d7-helper">
-              In <strong>Magnific</strong>, each scene uses a{" "}
-              <strong>start frame</strong> and an <strong>end frame</strong>. Upload
-              the two pictures, paste the motion line, and it fills in the
-              movement. The end of one scene is the start of the next — that&apos;s
-              the flow.
-            </p>
-            {pairs.map((p) => {
-              const startLabel = `Picture ${p.startIndex + 1}`;
-              const endLabel = `Picture ${p.endIndex + 1}`;
-              const motion = buildMagnificMotionPrompt(p.scene, startLabel, endLabel);
-              const key = `sc-${p.scene.id}`;
-              return (
-                <div key={p.scene.id} className="d7-scene">
-                  <p className="d7-scene-route">
-                    <span className="d7-scene-n">Scene {p.sceneNo}</span>
-                    start = {startLabel} → end = {endLabel}
-                  </p>
-                  <div className="d7-scene-thumbs">
-                    {thumbs[p.startKeyframe.id] && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={thumbs[p.startKeyframe.id]} alt={startLabel} />
-                    )}
-                    <span className="d7-scene-arrow" aria-hidden>→</span>
-                    {thumbs[p.endKeyframe.id] && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={thumbs[p.endKeyframe.id]} alt={endLabel} />
-                    )}
-                  </div>
-                  {!isLocked && (
+      {/* ───────────── BLOCK 3 · The Girlstagram post ───────────── */}
+      <section className="ig-block">
+        <header className="ig-block-head">
+          <span className="ig-block-n">3</span>
+          <h2 className="ig-block-title">Your Girlstagram post</h2>
+        </header>
+        <div className="ig-block-body">
+          <p className="ig-helper">
+            This is how your post looks. {carouselImages.length > 1 ? "Swipe through your pictures." : ""}
+          </p>
+
+          <div className="ig-mockup">
+            {/* App header bar */}
+            <div className="ig-app-bar">
+              <span className="ig-app-logo">Girlstagram</span>
+            </div>
+
+            {/* Post header */}
+            <div className="ig-post-header">
+              {logo2DUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={logo2DUrl}
+                  alt=""
+                  className="ig-post-avatar"
+                />
+              ) : (
+                <div className="ig-post-avatar-placeholder">
+                  {displayUser.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <span className="ig-post-username">{displayUser}</span>
+              <span className="ig-post-menu">•••</span>
+            </div>
+
+            {/* Carousel */}
+            <div
+              className="ig-carousel"
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+            >
+              {carouselImages.length > 0 ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={carouselImages[currentSlide]}
+                    alt={`Slide ${currentSlide + 1}`}
+                    className="ig-carousel-img"
+                  />
+                  {carouselImages.length > 1 && (
                     <>
-                      <div className="d7-preview">
-                        <pre className="d7-preview-body">{motion}</pre>
-                      </div>
-                      <div className="d7-actions">
+                      {currentSlide > 0 && (
                         <button
-                          type="button"
-                          className="v3-soft-btn"
-                          onClick={() => copyAndOpen(key, motion, MAGNIFIC_URL)}
+                          className="ig-carousel-btn ig-carousel-prev"
+                          onClick={() => setCurrentSlide((s) => s - 1)}
+                          aria-label="Previous"
                         >
-                          Copy &amp; open Magnific →
+                          ‹
                         </button>
-                        {copiedKey === key && <span className="d7-copied">✓ Copied</span>}
-                      </div>
+                      )}
+                      {currentSlide < carouselImages.length - 1 && (
+                        <button
+                          className="ig-carousel-btn ig-carousel-next"
+                          onClick={() => setCurrentSlide((s) => s + 1)}
+                          aria-label="Next"
+                        >
+                          ›
+                        </button>
+                      )}
+                      <span className="ig-carousel-counter">
+                        {currentSlide + 1}/{carouselImages.length}
+                      </span>
                     </>
                   )}
+                </>
+              ) : (
+                <div className="ig-carousel-empty">
+                  <p>Your pictures from Day 7 will appear here</p>
                 </div>
-              );
-            })}
-            {!isLocked && (
-              <label className="d7-attest">
-                <input
-                  type="checkbox"
-                  checked={clipsReady}
-                  onChange={(e) => setClipsReady(e.target.checked)}
-                />
-                I made a clip for each scene.
-              </label>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* ───────────── BLOCK 4 · Join them (CapCut) ───────────── */}
-      {allUploaded && (clipsReady || isLocked) && (
-        <section className="d7-block">
-          <header className="d7-block-head">
-            <span className="d7-block-n">4</span>
-            <h2 className="d7-block-title">Join them in CapCut</h2>
-          </header>
-          <div className="d7-block-body">
-            <p className="d7-helper">
-              Bring your clips into <strong>CapCut</strong> and follow this shot
-              list — clips in order, captions on top, music, and your end card.
-            </p>
-            <p className="d7-helper" style={{ marginTop: 0 }}>
-              New to CapCut?{" "}
-              <a
-                href={CAPCUT_LOGIN_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="d7-link"
-              >
-                Log in to CapCut →
-              </a>{" "}
-              first, then come back and put your clips together.
-            </p>
-            <div className="d7-preview">
-              <p className="d7-preview-eyebrow">Your CapCut shot list</p>
-              <pre className="d7-preview-body">{capcutList}</pre>
+              )}
             </div>
-            {!isLocked && (
-              <div className="d7-actions">
-                <button
-                  type="button"
-                  className="v3-soft-btn"
-                  onClick={() => copyAndOpen("capcut", capcutList, CAPCUT_URL)}
-                >
-                  Copy &amp; open CapCut →
-                </button>
-                {copiedKey === "capcut" && <span className="d7-copied">✓ Copied</span>}
+
+            {/* Carousel dots (outside the image area) */}
+            {carouselImages.length > 1 && (
+              <div className="ig-carousel-dots">
+                {carouselImages.map((_, i) => (
+                  <span
+                    key={i}
+                    className={`ig-dot${i === currentSlide ? " is-active" : ""}`}
+                  />
+                ))}
               </div>
             )}
-          </div>
-        </section>
-      )}
 
-      {/* ───────────── BLOCK 5 · Upload your ad ───────────── */}
-      {allUploaded && (clipsReady || isLocked) && (
-        <section className="d7-block">
-          <header className="d7-block-head">
-            <span className="d7-block-n">5</span>
-            <h2 className="d7-block-title">Upload your ad</h2>
-          </header>
-          <div className="d7-block-body">
-            <p className="d7-helper">
-              This is it — your finished 15-second ad. Drop it in.
-            </p>
-            <AdVideoUploader
-              videoUrl={video}
-              posterUrl={poster}
-              disabled={isLocked}
-              onCreateVideoUploadUrl={createAdVideoUploadUrlAction}
-              onRecordVideo={handleRecordVideo}
-              onUploadPoster={handlePosterUpload}
-            />
+            {/* Action icons */}
+            <div className="ig-post-actions">
+              <div className="ig-post-actions-left">
+                <HeartIcon />
+                <CommentIcon />
+                <ShareIcon />
+              </div>
+              <BookmarkIcon />
+            </div>
+
+            {/* Likes */}
+            <div className="ig-post-likes">
+              {likeCount.toLocaleString()} likes
+            </div>
+
+            {/* Caption */}
+            <div className="ig-post-caption">
+              <span className="ig-post-caption-user">{displayUser}</span>{" "}
+              {formatCaption(caption) || (
+                <span className="ig-post-caption-empty">
+                  Your caption will appear here...
+                </span>
+              )}
+            </div>
+
+            {/* Timestamp */}
+            <div className="ig-post-time">2 minutes ago</div>
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
       {/* ───────────── Submit ───────────── */}
       {!isLocked && (
-        <div className="d7-continue">
+        <div className="ig-continue">
           <button
             type="button"
             className="v3-glossy"
             onClick={handleSubmit}
             disabled={!submitReady || submitting}
           >
-            {submitting ? "Saving…" : "Finish Stage 4 →"}
+            {submitting ? "Posting…" : "Post it →"}
           </button>
           {!submitReady && (
-            <p className="d7-continue-hint">
-              Upload your video (or a poster) to finish.
+            <p className="ig-continue-hint">
+              {!username.trim()
+                ? "Pick your username first."
+                : "Write your caption to finish."}
             </p>
           )}
+          {saving && <span className="ig-saving">Saving…</span>}
         </div>
       )}
 
-      {/* ───────────── Locked banner ───────────── */}
+      {/* ───────────── Locked ───────────── */}
       {isLocked && (
-        <div className="pb-locked-banner" style={{ position: "relative", zIndex: 5 }}>
+        <div
+          className="pb-locked-banner"
+          style={{ position: "relative", zIndex: 5 }}
+        >
           <span>
-            Stage 4. Done. You made an ad — people can feel your brand now, not
-            just see it. Next: the pitch.
+            Posted. Your brand has a social media presence now. Next: the pitch.
           </span>
           <div className="pb-locked-actions">
             <button
@@ -435,12 +498,16 @@ export function Day7View({
         </div>
       )}
 
-      {error && <p className="d7-error" role="alert">{error}</p>}
+      {error && (
+        <p className="ig-error" role="alert">
+          {error}
+        </p>
+      )}
 
       {showCelebration && (
         <Celebration
-          title="Stage 4 complete."
-          message="You made an ad. People can feel your brand now, not just see it. Next: the pitch."
+          title="Posted!"
+          message="Your brand has a social media presence. People can see what you’re building. Next: the pitch."
           ctaLabel="See your journey"
           ctaHref="/journey"
           onClose={() => {
